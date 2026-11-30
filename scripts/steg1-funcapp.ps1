@@ -309,16 +309,15 @@ Write-Host @"
      1. Hent deploy-tokenet:
           az staticwebapp secrets list --name $Swa --resource-group $Rg --query "properties.apiKey" -o tsv
 
-     2. Legg det i en GitHub-hemmelighet. Velg et navn som sier hvilken SWA
-        det gjelder, f.eks. AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3.
+     2. Legg det i GitHub-hemmeligheten «Deploy v3 (dev, prod eller preview)» leser for miljøet:
+          dev:     AZURE_STATIC_WEB_APPS_API_TOKEN_DEV
+          prod:    AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3
+          preview: AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW
         IKKE bytt verdien på en hemmelighet som alt er i bruk - da går neste
         deploy av det andre miljøet til denne SWA-en.
 
-     3. Kjør frontend-arbeidsflyten og oppgi hemmeligheten under
-        «swa_token_secret»:
-          dev-tenanten:  «Deploy frontend til dev-SWA»
-          prod-tenanten: «Deploy prod eller pilot», miljo=prod
-          (bekreft med DEPLOY-PROD)
+     3. Kjør «Deploy v3 (dev, prod eller preview)» for miljøet, med API-et
+        AV. Frontenden må stå før lenkingen; API-et kommer etterpå.
 
         Arbeidsflyten «Deploy innhold til prøve-SWA (steg 1)» sto her til
         21.10.2026. Den fulgte steg 1-forsøket og ble revet med det, mens

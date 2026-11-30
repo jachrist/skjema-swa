@@ -578,13 +578,13 @@ steg 13 i stedet.
 
 ## Steg 12. Deploy frontend
 
-Kokeboka **5.2**. PR-en fra steg 4 må være merget. `deploy_api=false` er
-påkrevd: v3 har API-et i Function App-en, ikke på SWA-en.
+Kokeboka **5.2**. PR-en fra steg 4 må være merget. API-et **av**: frontenden
+må stå før lenkingen i steg 13.
 
 ```powershell
-gh workflow run "Deploy prod eller pilot" --repo $GHREPO --ref main -f miljo=prod -f bekreft=DEPLOY-PROD -f deploy_api=false -f swa_token_secret=$SWATOKEN
+gh workflow run "Deploy v3 (dev, prod eller preview)" --repo $GHREPO --ref main -f miljo=prod -f deploy_api=false
 Start-Sleep -Seconds 10
-gh run watch --repo $GHREPO (gh run list --repo $GHREPO --workflow deploy-prod.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --repo $GHREPO (gh run list --repo $GHREPO --workflow deploy-v3.yml --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Jobben venter på godkjenning hvis miljøet `prod` krever det. Når den er grønn:
@@ -610,9 +610,9 @@ az staticwebapp backends show --name $SWA --resource-group $RG -o table
 **13a — med publiseringsprofilen fra steg 11:**
 
 ```powershell
-gh workflow run "Deploy API til Function App" --repo $GHREPO --ref main -f appnavn=$FA -f miljo=prod -f verifiser_url=$ADRESSE
+gh workflow run "Deploy v3 (dev, prod eller preview)" --repo $GHREPO --ref main -f miljo=prod -f deploy_api=true
 Start-Sleep -Seconds 10
-gh run watch --repo $GHREPO (gh run list --repo $GHREPO --workflow deploy-funcapp-pilot.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+gh run watch --repo $GHREPO (gh run list --repo $GHREPO --workflow deploy-v3.yml --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
 Får jobben 401 mot Kudu: **8.1**, «Får du 401 likevel».

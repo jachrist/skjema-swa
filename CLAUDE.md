@@ -50,8 +50,8 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
 > Den trenger bare **Key Vault Secrets User** og **Key Vault Certificate User**
 > på `fhs-kv-01` — ingen storage-roller.
 - **Auth:** Static Web Apps innebygd Entra ID — UPN leses fra `x-ms-client-principal`-header via `api/src/lib/auth.js`.
-- **Deploy:** GitHub Actions, «Deploy v3 (dev eller prod)» (`deploy-v3.yml`),
-  med Environments (`dev`, `prod`).
+- **Deploy:** GitHub Actions, «Deploy v3 (dev, prod eller preview)» (`deploy-v3.yml`),
+  med Environments (`dev`, `prod`, `preview`). Den eneste deploy-veien.
 
 ## Viktige konvensjoner
 

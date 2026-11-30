@@ -678,8 +678,8 @@ som faktisk må være nytt, er ressursnavnene — og de er parametre, ikke kode:
 
 | Hva | Hvordan |
 |---|---|
-| Function App | `appnavn` er et input til «Deploy API til Function App». Velg `miljo: dev` |
-| SWA | `swa_token_secret` er et input til frontend-workflowen (5.2). Legg v3-tokenet i en EGEN hemmelighet — ikke bytt verdien på den faste |
+| Function App | Følger av miljøet i «Deploy v3 (dev, prod eller preview)» (`fa-skjema-3-<miljø>`, preview `fa-skjema-3-preview-we`). Til 30.11.2026 var `appnavn` et input til en egen API-arbeidsflyt |
+| SWA | Tokenet følger av miljøet i «Deploy v3 (dev, prod eller preview)» — én hemmelighet per SWA. Til 30.11.2026 var `swa_token_secret` et input |
 | Lagringskonto, Key Vault | Opprettes av kokeboka. Isolasjonen mellom prøveoppsettet og det ekte dev-miljøet ligger HER, ikke i miljønavnet |
 
 To ting som deler på tvers av miljønavnet, og som må vurderes bevisst:
@@ -1365,18 +1365,17 @@ Remove-Variable token
 
 ### 5.2 Deploy frontend
 
-Frontend-workflowene tar navnet på token-hemmeligheten som et valg, nettopp
-fordi en tenant kan ha mer enn én SWA. Kjør **«Deploy frontend til dev-SWA»**
-(dev-tenanten) eller **«Deploy prod eller pilot»** med `miljo = prod`
-(prod-tenanten, bekreft med
-`DEPLOY-PROD`), og oppgi hemmeligheten du satte i 5.1 under
-`swa_token_secret`.
+Kjør **«Deploy v3 (dev, prod eller preview)»** med miljøet, og **API-et av**:
+frontenden må stå før lenkingen i 5.3, og API-et kommer etter den. Tokenet
+følger av miljøet — det er hemmeligheten du satte i 5.1.
 
-> **`deploy_api` MÅ settes til `false` for v3.** «Deploy prod eller pilot» er skrevet for
-> v2, som kjører API-et PÅ SWA-en. v3 har arkitekturen fra dev: API-et bor i
-> en lenket Function App, og app settingene står DER.
->
-> Rulles API-et likevel ut som managed functions, svarer den kopien på
+Til 30.11.2026 gikk dette gjennom «Deploy frontend til dev-SWA» og
+«Deploy prod eller pilot», med navnet på hemmeligheten og `deploy_api` som valg. Den
+siste var skrevet for v2, som kjørte API-et PÅ SWA-en; «Deploy v3 (dev, prod eller preview)» ruller
+aldri ut API-et der (`api_location` er tom).
+
+> **Hvorfor API-et aldri skal på SWA-en i v3.** Rulles det ut som managed
+> functions, svarer den kopien på
 > `/api/*` — med SWA-ressursens app settings, som ikke har lagringsoppsettet.
 > Utslaget 22.10.2026: forsiden og innloggingen virket, og `/api/skjematyper`
 > svarte **«Lagring er ikke konfigurert»**. Det leses som at Function App-en
@@ -1385,16 +1384,14 @@ fordi en tenant kan ha mer enn én SWA. Kjør **«Deploy frontend til dev-SWA»*
 > En SWA kan dessuten ikke både ha managed functions og en lenket backend.
 > Står kopien der, er **5.3 stengt**.
 
-**Står kopien der alt?** Rull ut på nytt med `deploy_api = false` FØR du går
+**Står kopien der alt?** Rull ut på nytt med «Deploy v3 (dev, prod eller preview)» FØR du går
 videre til 5.3. **Målt 22.10.2026: det er nok.** En ny utrulling med tom
 `api_location` fjerner managed functions-kopien, og lenkingen i 5.3 gikk
 rett igjennom etterpå — ingen egen riving trengs.
 
 > **Ikke bytt verdien på en hemmelighet som alt er i bruk.** `AZURE_STATIC_WEB_APPS_API_TOKEN_PROD`
-> peker på v2 sin SWA. Skriver du v3-tokenet dit, går neste ordinære
-> prod-deploy til v3 — altså til et miljø ingen brukere skal se ennå, mens v2
-> står uendret og ser ut som om deployen ikke virket. Egen hemmelighet, og
-> `swa_token_secret` på kjøringen.
+> peker på v2 sin SWA (videresendingen på gentle-dune). Skriver du v3-tokenet
+> dit, går neste videresendings-deploy til v3. Én hemmelighet per SWA.
 
 Finnes ikke hemmeligheten, stopper jobben med
 «Hemmeligheten «…» finnes ikke, eller er tom» — ikke med SWA-actionens
@@ -1896,8 +1893,8 @@ på en ekte v2-ressurs.
 > ikke, er neste trinn `Reader` på ressursgruppa **i tillegg** til
 > `contributor` på appen — ikke `contributor` på gruppa.
 
-Kjør så workflowen **Deploy API til Function App** med
-`appnavn = fa-skjema-3-prod` og `miljo = prod`.
+Kjør så **«Deploy v3 (dev, prod eller preview)»** med `miljo = prod` og
+API-et **på**.
 
 ---
 
@@ -2214,7 +2211,8 @@ Går fint, og er i praksis det form A er — men bare med fire ting på plass:
 
 2. **De tre hemmelighetene i 7b er like.**
 3. **Samme kode.** De to deployes hver for seg:
-   - v2-prod med «Deploy prod eller pilot» (standard-token, `deploy_api` på)
+   - v2-prod med «Deploy prod eller pilot» (standard-token, `deploy_api` på;
+     slettet 30.11.2026)
    - v3-prod med begge jobbene
 
    Deployes bare den ene, kan den nye koden skrive noe den gamle ikke leser.
@@ -2235,8 +2233,10 @@ hvor ren koden er.
 
 Tilbakeveien er sjekklisten baklengs:
 
-0. Ble valg A i 7c brukt: rull ut v2-appen på nytt til v2-prod med
-   «Deploy prod eller pilot» (`miljo = prod`, uten `swa_token_secret`).
+0. Ble valg A i 7c brukt: rull ut v2-appen på nytt til v2-prod. Arbeidsflyten
+   for det (`deploy-prod.yml`, «Deploy prod eller pilot») ble slettet
+   30.11.2026 — hent den fra git-historikken (`git show c93877b:.github/workflows/deploy-prod.yml`)
+   og kjør med `miljo = prod`, uten `swa_token_secret`.
    Videresendingssiden står der ellers, og sender alt til `www` — som da er v3.
 1. `www.fskjema.no` fra v3-prod tilbake til v2-prod (trinn 13 med navnene
    byttet), og `SWA_URL` tilbake på begge. Sett `www` som standarddomene på
@@ -2516,7 +2516,7 @@ versjoner kjører samtidig, eller fordi pilot har en annen arkitektur:
 | Kan strykes | Hvorfor det står der nå |
 |---|---|
 | `--velg`-mekanismen og begge enten/eller-parene | Inventaret bærer både hemmelighet og sertifikat, både tilkoblingsstreng og kontonavn, fordi pilot og v2 bruker den ene og v3 den andre. Steg 6 i `BESLUTNING-EGEN-FUNCTION-APP.md` river gaffelen |
-| `deploy_api`-valget i `deploy-prod.yml` | Finnes bare fordi v2 kjører API-et på SWA-en og v3 ikke gjør det |
+| ~~`deploy_api`-valget i `deploy-prod.yml`~~ — **borte 30.11.2026** med arbeidsflyten | Finnes bare fordi v2 kjører API-et på SWA-en og v3 ikke gjør det |
 | ~~`KUN_I_MILJO` for `AAD_CLIENT_ID`~~ — **fjernet 30.11.2026**, sammen med `AAD_*` i helsesjekken | Erklæringen beskriver v2-arkitekturen, inventaret v3. De kan ikke bli enige før v2 er borte |
 | ~~`AAD_CLIENT_SECRET` i prod-inventaret~~ — **fjernet 30.11.2026** | Står igjen bare fordi pilot bruker secret-navnet |
 | `SWA_URL` som instansspesifikk | Relevant bare under parallellkjøring |
@@ -2524,7 +2524,7 @@ versjoner kjører samtidig, eller fordi pilot har en annen arkitektur:
 | ~~**Pilot-konfigurasjonen**~~ — **fjernet 30.11.2026**: `env.pilot.json`, `staticwebapp.config.pilot.json`, `pilot` i `build-config.js` og `KJENTE_MILJOER`, CI bygger dev. Prod står nå i `LØSER_KEYVAULT_REFERANSER`, så helsesjekken gir riktig råd der | Pilot var v2-dev |
 | ~~`production` i `MILJO_ALIAS`~~ — **fjernet 30.11.2026**, med hele aliaset og `pilot` i miljølistene | v2-prods `MILJO`. Aliaset får den til å lese som pilot, og må stå så lenge v2-prod finnes |
 | ~~**De åtte cron-workflowene**~~ — **slettet 30.11.2026**, med `workflow`/`workflowCron` i `lib/jobber.js` og cron-sammenligningen i testen (`refresh-fs.yml`, `refresh-postnumre.yml`, `refresh-oppslagsliste.yml`, `team-synk.yml`, `sjekk-nokler.yml`, `send-utsendinger.yml`, `purre-utsendinger.yml`, `backup.yml`) | De kjører jobbene der plattformen ikke har timere — pilot og v2-prod. Når begge er revet, har alle miljøene timere. Ta med det som leser workflowene: `workflow` og `workflowCron` i `lib/jobber.js`, cron-sammenligningen i `api/test/timer-trigger.test.js`, og GitHub Actions-merknaden i `functions/jobber.js`. `SCHEDULER_KEY` og HTTP-veien inn til jobbene kan stå — «Kjør nå» bruker den |
-| **Tre deploy-workflows → én** (`deploy-dev.yml`, `deploy-prod.yml`, `deploy-funcapp-pilot.yml`) | Tre fordi tre arkitekturer: frontend til dev-SWA, SWA med Managed Functions, og API til Function App. **Den ene finnes fra 28.11.2026:** `deploy-v3.yml`, med `miljo: dev \| prod` og en bryter for API-et, ruller ut API-et og frontenden fra samme commit. Slett `deploy-dev.yml` og `deploy-funcapp-pilot.yml` når den er prøvd i dev og prod. `deploy-prod.yml` (med `swa_token_secret` og `deploy_api`) står så lenge pilot og v2-prod finnes |
+| ~~**Tre deploy-workflows → én**~~ | **Gjort 30.11.2026**: `deploy-dev.yml`, `deploy-prod.yml` og `deploy-funcapp-pilot.yml` er slettet; `deploy-v3.yml` er eneste vei (dev, prod, preview). Tilbakeveien til v2-prod finnes i git-historikken (se «Tilbakevei») |
 | ~~`refresh-fs-diag.yml` og `refresh-fs-diag-lu.yml`~~ — **slettet 30.11.2026** | Kaller pilot (`vars.SWA_URL`). Diagnostikk-knappen i FS-panelet gjør det samme fra appen |
 | **Jobbrutene som er anonyme i gatewayen** (`/api/refresh-fs`, `/api/team-synk`, `/api/backup/kjor` m.fl. i `staticwebapp.config.*.json`) og `x-scheduler-key` i handlerne | Anonyme fordi en GitHub-runner ikke har noen Entra-identitet. Ingen kaller dem med nøkkelen etter 30.11.2026 — «Kjør nå» går med admin-innlogging. De kan legges bak innlogging, og `SCHEDULER_KEY` kan da fjernes fra inventaret og nøkkelkalenderen |
 | **Linux Consumption og Node 22** (prod og preview) | Ikke v2-rydding, men meldt av Azure 30.11.2026 da preview ble opprettet: Linux Consumption er støttet til 30.09.2028 (anbefalt vei videre er Flex Consumption, som ikke har deployment slots), og Node 22 til 30.04.2027. Node-versjonen må opp først |
