@@ -13,11 +13,12 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   app-sidene skal fortsatt kunne åpnes og endres uten verktøykjede.
 - **Backend:** Azure Functions v4 i `api/`, kun HTTP-triggere.
 - **Datalagring:** Azure Table Storage + Blob Storage, lest i `lib/storage.js`
-  og `lib/blob.js`. **To veier inn, og valget står ett sted:**
-  `lib/lagringsvalg.js` velger managed identity når `STORAGE_ACCOUNT_NAME` er
-  satt og `STORAGE_CONNECTION_STRING` ikke er det — ellers tilkoblingsstreng.
-  Dev og prod (v3) går på identitet. Tilkoblingsstrengen var v2 sin vei, og
-  gaffelen rives i steg 6. `*Fra`-variantene går alltid på delt nøkkel: de peker på en
+  og `lib/blob.js`. **Valget står ett sted:** `lib/lagringsvalg.js`. I drift
+  (`DRIFTSMILJOER` i `lib/plattform.js`: dev, prod, preview) går lagringen
+  alltid på managed identity med `STORAGE_ACCOUNT_NAME`;
+  `STORAGE_CONNECTION_STRING` leses ikke der, og helsesjekken sier fra hvis
+  den står. Tilkoblingsstrengen var v2 sin vei, og gaffelen ble revet
+  30.11.2026 — den lever bare lokalt, der `func start` peker på Azurite. `*Fra`-variantene går alltid på delt nøkkel: de peker på en
   annen tenant, der en MI ikke kan få rolle.
   - **SAS-signering** ligger i `lib/blob.js` (`sasUrl`), også begge veier:
     delt nøkkel signerer lokalt, identiteten må hente en delegeringsnøkkel

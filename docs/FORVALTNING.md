@@ -110,7 +110,6 @@ Det som må skrives:
 
 * **Hvilke hemmeligheter som finnes per miljø**, og hvilken av dem som tar ned
   hva. En utløpt auth-sertifikat stopper all innlogging; en utløpt
-  `SCHEDULER_KEY` stopper de åtte jobbene men ikke appen; en utløpt
   deployment token stopper bare utrulling.
 * **At utløpsdatoene føres manuelt.** Koden kan ikke spørre Key Vault — SWA
   Managed Functions har ingen managed identity. Unntaket er SAS-strenger, som

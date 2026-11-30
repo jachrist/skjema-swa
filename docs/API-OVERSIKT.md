@@ -12,7 +12,7 @@ Tilgangen avgjøres i to lag, og tabellene under viser begge:
 * **Handleren** avgjør resten. Hvert endepunkt har minst én vakt her; se
   `docs/SIKKERHET-OG-ARKITEKTUR.md` for hva hver vakt innebærer.
 
-147 endepunkter, hvorav 41 er anonyme i gatewayen.
+147 endepunkter, hvorav 32 er anonyme i gatewayen.
 
 ## Anonyme i gatewayen
 
@@ -20,23 +20,18 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 
 | Rute | Metoder | Vakt i handleren |
 |---|---|---|
-| `/api/backup/kjor` | POST | scheduler |
 | `/api/backup/kvittering` | POST | flytnøkkel |
-| `/api/backup/verifiser-lagret` | POST | scheduler |
 | `/api/cache/teammedlemskap` | POST | admin, innlogget, flytnøkkel |
 | `/api/cache/teammedlemskap/team-navn` | GET | innlogget, flytnøkkel |
 | `/api/hendelser/logg` | POST | admin, innlogget, flytnøkkel |
 | `/api/logo/{filnavn}` | GET | _åpent med vilje:_ Serverer bilde-bytes. Vises i skjema-headere, også for eksterne innsendere som ikke er pålogget. |
-| `/api/nokkelkalender/sjekk` | POST | admin, innlogget, scheduler |
 | `/api/ny-skjema-id/{skjematypeId}` | GET | admin, innlogget, otp, utsendingstoken |
 | `/api/oppslag` | POST | innlogget, utsendingstoken |
 | `/api/otp/be-om-kode` | POST | ratelimit — Må være anonymt — det er her en ekstern ber om tilgang. Koden sendes bare til adressen som oppgis, og kallet er rate-limitet. |
 | `/api/otp/verifiser-kode` | POST | _åpent med vilje:_ Må være anonymt av samme grunn. Feil kode gir ingen opplysning om adressen finnes. |
 | `/api/ping` | GET | _åpent med vilje:_ Helsesjekk. Svarer med commit-SHA, miljø, og om innloggingen nådde fram til funksjonen — ikke hvem som er innlogget: hverken UPN eller rollenavn er med. SHA-en er nødvendig for å kunne avgjøre om en rettelse er deployet. |
-| `/api/postnumre/refresh-bring` | POST | admin, innlogget, scheduler |
 | `/api/power-bi` | GET | pb-token |
 | `/api/publikum-skjematype/{id}` | GET | _åpent med vilje:_ Returnerer BARE skjematyper med EksternTilgang=true, og bare definisjonen — ingen svar. Er grunnlaget for at en ekstern kan åpne et skjema i det hele tatt. |
-| `/api/refresh-fs` | POST | admin, innlogget, scheduler |
 | `/api/roller-swa` | POST | admin |
 | `/api/skjemaer` | POST | admin, innlogget, otp, utsendingstoken, sak-lenke |
 | `/api/skjemaer/{skjematypeId}/{skjemaId}` | DELETE | admin, innlogget, eier |
@@ -51,11 +46,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/skjemaer/{skjematypeId}/{skjemaId}/videresend` | POST | innlogget |
 | `/api/skjemaer/{skjematypeId}/import` | POST | admin, innlogget, eier |
 | `/api/systemlogo` | GET | _åpent med vilje:_ Systemets logo og tittel. Vises før innlogging. |
-| `/api/team-synk` | GET | admin, innlogget |
-| `/api/team-synk` | POST | scheduler |
 | `/api/utsending` | POST | admin, innlogget, flytnøkkel, utsendingstoken |
-| `/api/utsending/purre` | POST | admin, innlogget, scheduler |
-| `/api/utsending/send-forfalte` | POST | admin, innlogget, scheduler |
 | `/api/utsending/valider` | GET | utsendingstoken |
 | `/api/vedlegg-fil/{skjematypeId}/{skjemaId}/{filnavn}` | GET | innlogget, otp, utsendingstoken, sak-lenke |
 | `/api/vedlegg-fil/{skjematypeId}/{skjemaId}/{filnavn}` | DELETE | innlogget, otp, utsendingstoken, sak-lenke |
@@ -73,14 +64,16 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/arkiv/{skjematypeId}/forhandsvis` | POST | authenticated | admin, innlogget |
 | `/api/arkiv/{skjematypeId}/slett` | POST | authenticated | admin, innlogget |
 | `/api/backup/eksternt-status` | GET | authenticated | admin, innlogget |
+| `/api/backup/kjor` | POST | authenticated | admin, innlogget |
 | `/api/backup/kjor-eksternt` | POST | authenticated | admin, innlogget |
 | `/api/backup/last-ned` | POST | authenticated | admin, innlogget |
 | `/api/backup/liste` | GET | authenticated | admin, innlogget |
 | `/api/backup/restore` | POST | authenticated | admin, innlogget |
 | `/api/backup/status` | GET | authenticated | admin, innlogget |
 | `/api/backup/verifiser` | POST | authenticated | admin, innlogget |
+| `/api/backup/verifiser-lagret` | POST | authenticated | admin, innlogget |
 | `/api/backup/verifiser-status` | GET | authenticated | admin, innlogget |
-| `/api/behandlingsfrist/sjekk` | POST | authenticated | admin, innlogget, scheduler |
+| `/api/behandlingsfrist/sjekk` | POST | authenticated | admin, innlogget |
 | `/api/cache/teammedlemskap/{team}` | DELETE | authenticated | admin, innlogget |
 | `/api/datauttrekk` | POST | authenticated | admin, innlogget, eier |
 | `/api/datauttrekk/filtre` | GET | authenticated | admin, innlogget, eier |
@@ -102,7 +95,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/logoer` | GET | authenticated | innlogget |
 | `/api/logoer` | POST | authenticated | admin, innlogget |
 | `/api/logoer/{filnavn}` | DELETE | authenticated | admin, innlogget |
-| `/api/m365-koblinger/varsle-ubrukte` | POST | authenticated | admin, innlogget, scheduler |
+| `/api/m365-koblinger/varsle-ubrukte` | POST | authenticated | admin, innlogget |
 | `/api/m365-koblinger/varsling` | POST | authenticated | admin, innlogget |
 | `/api/mine-behandlinger` | GET | authenticated | innlogget |
 | `/api/mine-mellomlagrede` | GET | authenticated | innlogget |
@@ -114,10 +107,12 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/nokkelkalender/{id}` | PUT | authenticated | admin, innlogget |
 | `/api/nokkelkalender/{id}` | DELETE | authenticated | admin, innlogget |
 | `/api/nokkelkalender/seed` | POST | authenticated | admin, innlogget |
+| `/api/nokkelkalender/sjekk` | POST | authenticated | admin, innlogget |
 | `/api/oppslaglister` | GET | authenticated | admin, innlogget |
 | `/api/oppslaglister` | PUT | authenticated | admin, innlogget |
-| `/api/oppslaglister/oppdater` | POST | authenticated | admin, innlogget, scheduler |
+| `/api/oppslaglister/oppdater` | POST | authenticated | admin, innlogget |
 | `/api/pb-token` | POST | authenticated | admin, innlogget, eier |
+| `/api/postnumre/refresh-bring` | POST | authenticated | admin, innlogget |
 | `/api/postnumre/seed` | POST | authenticated | admin, innlogget |
 | `/api/postnumre/sok` | GET | authenticated | innlogget |
 | `/api/postnumre/status` | GET | authenticated | admin, innlogget |
@@ -126,8 +121,9 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/rapporttyper` | POST | authenticated | innlogget, skjemaskaper |
 | `/api/rapporttyper/{id}` | GET | authenticated | admin, innlogget |
 | `/api/rapporttyper/{id}` | DELETE | authenticated | innlogget |
-| `/api/refresh-fs/diag` | POST | authenticated | admin, innlogget, scheduler |
-| `/api/refresh-fs/diag-lu` | POST | authenticated | admin, innlogget, scheduler |
+| `/api/refresh-fs` | POST | authenticated | admin, innlogget |
+| `/api/refresh-fs/diag` | POST | authenticated | admin, innlogget |
+| `/api/refresh-fs/diag-lu` | POST | authenticated | admin, innlogget |
 | `/api/refresh-fs/status` | GET | authenticated | innlogget |
 | `/api/roller/fjern` | POST | authenticated | admin, innlogget |
 | `/api/roller/grupper` | GET | authenticated | innlogget |
@@ -151,8 +147,10 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/skjematyper/pakke/eksport` | GET | authenticated | admin, innlogget |
 | `/api/skjematyper/pakke/import` | POST | authenticated | admin, innlogget |
 | `/api/system/info` | GET | authenticated | admin, innlogget |
+| `/api/team-synk` | GET | authenticated | admin, innlogget |
+| `/api/team-synk` | POST | authenticated | admin, innlogget |
 | `/api/team-synk/{rolle}` | PUT | authenticated | admin, innlogget |
-| `/api/team-synk/{rolle}` | POST | authenticated | scheduler |
+| `/api/team-synk/{rolle}` | POST | authenticated | admin, innlogget |
 | `/api/team/last-medlemmer` | POST | authenticated | innlogget |
 | `/api/team/sok-eksternt` | POST | authenticated | innlogget |
 | `/api/tilgang-avvist` | POST | authenticated | innlogget |
@@ -168,6 +166,8 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/todo/markdown` | GET | authenticated | admin, innlogget |
 | `/api/utsending/batch/{batchId}` | GET | authenticated | admin, innlogget |
 | `/api/utsending/for-meg` | POST | authenticated | innlogget, utsendingstoken |
+| `/api/utsending/purre` | POST | authenticated | admin, innlogget |
+| `/api/utsending/send-forfalte` | POST | authenticated | admin, innlogget |
 | `/api/varsling/diag` | GET | authenticated | admin, innlogget |
 | `/api/varsling/diag/{skjematypeId}/{skjemaId}` | GET | authenticated | admin, innlogget |
 | `/api/varsling/graph-test` | POST | authenticated | admin, innlogget |

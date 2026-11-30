@@ -34,7 +34,7 @@ const RK = 'Jobb-Team-Synk';
  * grupper etter hverandre, og én gruppe som feiler skal ikke ta med seg
  * resten.
  */
-async function synkroniserGruppe(gruppe, { tillatFall = false, aktor = 'scheduler', log = () => {} }) {
+async function synkroniserGruppe(gruppe, { tillatFall = false, aktor = 'timer', log = () => {} }) {
     const { Rolle, Omfang, Team } = gruppe;
     const merkelapp = `${Rolle}${Omfang ? `(${Omfang})` : ''}`;
 

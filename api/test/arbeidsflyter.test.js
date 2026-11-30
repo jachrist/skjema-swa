@@ -208,6 +208,12 @@ for (const fil of deployer) {
     sjekk('v3: verifiserer adressen fra opplastingen', /steps\.swa\.outputs\.static_web_app_url/.test(v), true);
     sjekk('v3: frontenden mot /js/config.js, API-et mot /api/ping',
         [/\/js\/config\.js/.test(v), /\/api\/ping/.test(v)], [true, true]);
+    // 30.11.2026 meldte første prod-kjøring «(intet svar)» fra API-et tolv
+    // ganger, og det var umulig å si hvorfor. Svaret skal si hva som kom.
+    const apiFn = /api\(\) \{[\s\S]*?\n\s*\}\n/.exec(v)?.[0] || '';
+    sjekk('v3: API-sjekken følger videresendinger', /curl -sSL/.test(apiFn), true);
+    sjekk('v3: API-sjekken melder HTTP-koden når commit mangler', /http_code/.test(apiFn) && /HTTP \$kode/.test(apiFn), true);
+    sjekk('v3: venter lenger når API-et er med', /if \[ "\$MED_API" = "true" \]; then ANTALL=\d+/.test(v), true);
     sjekk('v3: stopper hvis frontenden landet på gentle-dune', /\*gentle-dune\*\)[\s\S]*?exit 1/.test(v), true);
 
     // Kapittel 8 i kokeboka setter de samme hemmelighetene — kokebok.test.js

@@ -202,7 +202,8 @@ const før = process.env.MILJO;
     sett('HASH_SALT', 'et-hemmelig-salt');
     sett('OTP_HMAC_KEY', '@Microsoft.KeyVault(SecretUri=https://kv-fhsskjema-pilot.vault.azure.net/secrets/otp/)');
     sett('FLOW_CALLBACK_KEY', undefined);
-    sett('SCHEDULER_KEY', 'skal-ikke-ha-avtrykk');
+    // Fjernet 30.11.2026 — en satt app setting skal ikke dukke opp igjen.
+    sett('SCHEDULER_KEY', 'skal-ikke-vises');
     const principal = Buffer.from(JSON.stringify({ userDetails: 'admin@test.no', userRoles: ['authenticated'] })).toString('base64');
     const request = { headers: { get: (h) => (h.toLowerCase() === 'x-ms-client-principal' ? principal : null) } };
     try {
@@ -216,8 +217,7 @@ const før = process.env.MILJO;
         // Alltid satt for de tre — null, ikke en manglende nøkkel.
         sjekk('ikke satt gir avtrykk null',
             h.FLOW_CALLBACK_KEY && 'avtrykk' in h.FLOW_CALLBACK_KEY ? h.FLOW_CALLBACK_KEY.avtrykk : 'mangler', null);
-        // Per-app-nøkler skal IKKE ha avtrykk: de skal være ulike.
-        sjekk('SCHEDULER_KEY har ikke avtrykk', h.SCHEDULER_KEY && 'avtrykk' in h.SCHEDULER_KEY, false);
+        sjekk('SCHEDULER_KEY er ute av helsesjekken', 'SCHEDULER_KEY' in h, false);
     } catch (e) {
         sjekk('handleren kjørte uten å kaste', e.message, null);
     } finally {

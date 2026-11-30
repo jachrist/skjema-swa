@@ -6,8 +6,7 @@
  *   PUT    /api/nokkelkalender/{id}     — endre rad (admin)
  *   DELETE /api/nokkelkalender/{id}     — slett rad (admin)
  *   POST   /api/nokkelkalender/seed     — legg inn standardinventaret (admin)
- *   POST   /api/nokkelkalender/sjekk    — varsle om det som nærmer seg utløp
- *                                          (x-scheduler-key eller admin)
+ *   POST   /api/nokkelkalender/sjekk    — varsle om det som nærmer seg utløp (admin)
  *
  * Sjekken kjøres daglig av timeren under. Den behandler bare rader i sitt
  * eget miljø, så to miljøer varsler ikke dobbelt om samme rad.
@@ -41,16 +40,6 @@ function admin(request) {
     if (!upn) return { ok: false, status: 401, melding: 'Ikke innlogget' };
     if (!erAdmin(upn)) return { ok: false, status: 403, melding: 'Krever admin' };
     return { ok: true, upn };
-}
-
-/** Samme mønster som utsending/purre: cron eller admin slipper inn. */
-function schedulerEllerAdmin(request) {
-    const gitt = request.headers.get('x-scheduler-key');
-    const konfigurert = String(process.env.SCHEDULER_KEY || '').trim();
-    if (konfigurert && gitt && gitt === konfigurert) return { ok: true, upn: 'scheduler' };
-    const upn = hentInnloggetUpn(request);
-    if (upn && erAdmin(upn)) return { ok: true, upn };
-    return { ok: false, status: 401, melding: 'Krever x-scheduler-key eller admin' };
 }
 
 function oppsummering(rader) {
@@ -207,7 +196,7 @@ app.http('nokkelkalenderSjekk', {
     authLevel: 'anonymous',
     route: 'nokkelkalender/sjekk',
     handler: async (request, context) => {
-        const a = schedulerEllerAdmin(request);
+        const a = admin(request);
         if (!a.ok) return { status: a.status, jsonBody: { status: 'feil', melding: a.melding } };
 
         const body = await request.json().catch(() => ({}));

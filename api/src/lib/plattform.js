@@ -38,6 +38,17 @@ const KJENTE_MILJOER = new Set(['dev', 'prod', 'preview', 'lokal']);
  */
 const LØSER_KEYVAULT_REFERANSER = new Set(['dev', 'prod', 'preview']);
 
+/**
+ * Miljøene som er i drift: en Function App med managed identity.
+ *
+ * Her går lagringen ALLTID på identiteten — `lagringsvalg.js` leser ikke
+ * `STORAGE_CONNECTION_STRING` i disse. Tilkoblingsstrengen var v2 sin vei
+ * (SWA Managed Functions hadde ingen identitet), og gaffelen ble revet
+ * 30.11.2026 da prod var målt på identitet. Den lever videre bare lokalt,
+ * der `func start` peker på Azurite med vilje.
+ */
+const DRIFTSMILJOER = new Set(['dev', 'prod', 'preview']);
+
 function miljonavn() {
     return String(process.env.MILJO || '').trim().toLowerCase();
 }
@@ -128,6 +139,6 @@ function stotterTimere() {
 
 module.exports = {
     KJENTE_MILJOER, miljonavn, gjelderHer,
-    LØSER_KEYVAULT_REFERANSER, KJORER_TIMERE, stotterTimere,
+    LØSER_KEYVAULT_REFERANSER, DRIFTSMILJOER, KJORER_TIMERE, stotterTimere,
     FULLFOERER_VED_RETUR, maaVentePaaBakgrunnsarbeid
 };

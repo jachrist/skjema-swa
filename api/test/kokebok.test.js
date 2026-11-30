@@ -673,7 +673,7 @@ const BASHISMER = [
     {
         const { execFileSync } = require('child_process');
         const skript = path.join(rot, 'scripts', 'vis-appsettings.js');
-        const v3 = ['--velg', 'GRAPH_CLIENT_CERT_PEM', '--velg', 'STORAGE_ACCOUNT_NAME'];
+        const v3 = ['--velg', 'GRAPH_CLIENT_CERT_PEM'];
 
         const krav = new Set(execFileSync('node', [skript, 'prod', '--navn', ...v3],
             { encoding: 'utf8' }).trim().split('\n').filter(Boolean));

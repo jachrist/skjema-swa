@@ -435,7 +435,7 @@ Inventaret i `config/env.prod.json` navngir hver hemmelighet. Blokka under
 går gjennom dem som mangler i vaulten:
 
 * **Nøkler som bare er tilfeldige tall** — `hash-salt`, `otp-hmac-key`,
-  `flow-callback-key`, `scheduler-key`, `backup-passphrase` — lages her og
+  `flow-callback-key`, `backup-passphrase` — lages her og
   vises aldri.
 * **Resten** (FS-API, flyt-URL-er, Anthropic-nøkkelen) spør den om. Verdien
   skrives ikke på skjermen. **Tom verdi = hopp over**; app-settingen fjernes
@@ -447,7 +447,7 @@ går gjennom dem som mangler i vaulten:
 ```powershell
 $inventar = Get-Content (Join-Path $MAPPE 'config/env.prod.json') -Raw | ConvertFrom-Json
 $ikkeV3 = @('storage-connection-string', 'graph-client-secret', 'aad-client-secret')
-$tilfeldig = @('hash-salt', 'otp-hmac-key', 'flow-callback-key', 'scheduler-key', 'backup-passphrase')
+$tilfeldig = @('hash-salt', 'otp-hmac-key', 'flow-callback-key', 'backup-passphrase')
 $finnes = @(az keyvault secret list --vault-name $KV --query "[].name" -o tsv)
 foreach ($post in $inventar.PSObject.Properties) {
     $navn = $post.Value.keyvault
@@ -483,7 +483,7 @@ Kokeboka **4**, **4.0–4.3**. Først Key Vault-referansene og de faste
 verdiene, generert fra inventaret og kjørt direkte:
 
 ```powershell
-node scripts/vis-appsettings.js prod --kommandoer --vault $KV --velg GRAPH_CLIENT_CERT_PEM --velg STORAGE_ACCOUNT_NAME | Out-String | Invoke-Expression
+node scripts/vis-appsettings.js prod --kommandoer --vault $KV --velg GRAPH_CLIENT_CERT_PEM | Out-String | Invoke-Expression
 ```
 
 Så fjernes referansene til hemmeligheter som ikke finnes i vaulten (hoppet
@@ -528,7 +528,7 @@ az staticwebapp appsettings set --name $SWA --resource-group $RG --setting-names
 **Kontroll** — sammenligner navn, aldri verdier (4.2):
 
 ```powershell
-node scripts/vis-appsettings.js prod --navn --velg GRAPH_CLIENT_CERT_PEM --velg STORAGE_ACCOUNT_NAME | Set-Content krav.txt
+node scripts/vis-appsettings.js prod --navn --velg GRAPH_CLIENT_CERT_PEM | Set-Content krav.txt
 $arg = @('functionapp', 'config', 'appsettings', 'list', '--name', $FA, '--resource-group', $RG, '--query', '[].name', '-o', 'tsv')
 az @arg | Set-Content satt.txt
 Compare-Object (Get-Content krav.txt | Sort-Object) (Get-Content satt.txt | Sort-Object)

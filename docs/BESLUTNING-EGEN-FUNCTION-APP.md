@@ -1684,7 +1684,7 @@ Målt i dev 16.10.2026 (8k):
       `baseUrl()` kaster nå heller enn å sende lenker uten adresse
 - [x] `backup` — to kadenser, to registreringer. 8p
 - [ ] De åtte workflowene fjernet
-- [ ] `SCHEDULER_KEY` ute av koden, miljøfilene og helsesjekken
+- [x] `SCHEDULER_KEY` ute av koden, miljøfilene og helsesjekken (30.11.2026)
 - [ ] `node scripts/api-oversikt.js` viser færre anonyme endepunkter
 
 ### Steg 5b — ta i bruk i pilot
@@ -1702,8 +1702,9 @@ Går det galt: sett tilkoblingsstrengen tilbake. Reversibelt uten deploy.
 
 - [ ] Pilot har stått i minst to uker
 - [ ] Samme som 5b, i prod
-- [ ] **Gaffelen i koden fjernet** — tilkoblingsstreng-veien ut av
-      `storage.js` og `blob.js`
+- [x] **Gaffelen i koden fjernet** (30.11.2026) — i drift leser
+      `lagringsvalg.js` ikke tilkoblingsstrengen. Den lever videre bare
+      lokalt (Azurite), og `storage.js`/`blob.js` spør fortsatt regelen
 - [ ] `mi-diagnose`-endepunktene fjernet, med tester og rutedeklarasjoner
 - [ ] `scripts/steg1-funcapp.ps1` og `deploy-funcapp-pilot.yml` vurdert på nytt
 

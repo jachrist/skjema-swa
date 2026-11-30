@@ -1,28 +1,27 @@
 /**
  * Hvilken legitimasjon lagringen bruker — ÉTT sted.
  *
- * Det finnes to veier inn til samme lagringskonto:
- *
- *   **tilkoblingsstreng** — delt nøkkel i en app setting. Pilot og prod gjør
- *   det slik, fordi SWA Managed Functions ikke eksponerer noe MI-token og
- *   heller ikke løser `@Microsoft.KeyVault(...)`-referanser. Nøkkelen gir full
- *   tilgang til alt i kontoen og kan ikke begrenses.
+ * To veier inn til en lagringskonto:
  *
  *   **managed identity** — `DefaultAzureCredential` mot
- *   `https://<konto>.table.core.windows.net`. Dev gjør det slik: der er API-et
- *   en frittstående Function App, og identiteten finnes. Målt 14.10.2026 og
- *   16.10.2026 — se 8e, 8f og 8i i `docs/BESLUTNING-EGEN-FUNCTION-APP.md`.
+ *   `https://<konto>.table.core.windows.net`. ALLE driftsmiljøene (dev, prod,
+ *   preview) går slik. Målt i dev 14.–16.10.2026 (8e, 8f og 8i i
+ *   `docs/BESLUTNING-EGEN-FUNCTION-APP.md`), og i prod ved cutover.
  *
- * REGELEN: er `STORAGE_CONNECTION_STRING` satt, brukes den. Er den ikke satt,
- * men `STORAGE_ACCOUNT_NAME` er, brukes managed identity. Er ingen satt, er
- * lagringen ukonfigurert — og det sies med én gang, ikke som en 401 langt
- * unna årsaken.
+ *   **tilkoblingsstreng** — delt nøkkel. Bare LOKALT (`func start`), der
+ *   eksempelfila peker på Azurite med vilje, og i lokale admin-skript.
  *
- * Rekkefølgen er valgt med vilje. Pilot og prod har begge en tilkoblingsstreng
- * OG et kontonavn i inventaret; hadde MI-veien vunnet, ville den slått inn i
- * prod i samme øyeblikk dette ble merget, mot en identitet som ikke finnes
- * der. Slik det står er endringen inert i de to miljøene som er i drift, og
- * gaffelen rives i steg 6.
+ * REGELEN: i et driftsmiljø (`DRIFTSMILJOER` i `plattform.js`) brukes
+ * identiteten med `STORAGE_ACCOUNT_NAME`, og `STORAGE_CONNECTION_STRING`
+ * leses ikke. Er den satt likevel, sier `grunn` fra — den vinner ikke i
+ * stillhet, og den tar heller ikke miljøet ned. Utenfor drift gjelder den
+ * gamle rekkefølgen: strengen hvis den er satt, ellers identiteten. Er ingen
+ * satt, er lagringen ukonfigurert — og det sies med én gang, ikke som en 401
+ * langt unna årsaken.
+ *
+ * Til 30.11.2026 vant strengen overalt. Det var v2 sin vei: SWA Managed
+ * Functions eksponerte ikke noe MI-token. Pilot og v2-prod er lagt ned, og
+ * prod v3 er målt på identitet — gaffelen i drift er revet (steg 6).
  *
  * VALGET STÅR HER, OG BARE HER. `storage.js` og `blob.js` spør; de bestemmer
  * ikke. To kopier av «hvilken legitimasjon bruker vi» er nøyaktig feilklassen
@@ -35,6 +34,8 @@
  * hentes med et eget, tydelig navngitt kall, slik at svaret fra valget kan
  * vises i helsesjekken uten at noen må huske å plukke felt av det.
  */
+
+const { DRIFTSMILJOER } = require('./plattform');
 
 /** Navnene på de tre app settingene regelen leser. */
 const STRENG_VAR = 'STORAGE_CONNECTION_STRING';
@@ -79,9 +80,15 @@ function lagringsvalg(env = process.env) {
     // `process.env.NAVN`; leses verdien gjennom en variabel, ser inventaret
     // komplett ut mens tre app settings mangler fra det. Det har skjedd før —
     // `graph-opplast.js` gjemte seks på nøyaktig den måten.
-    const streng = tekst(env.STORAGE_CONNECTION_STRING);
+    const satt = tekst(env.STORAGE_CONNECTION_STRING);
     const konto = tekst(env.STORAGE_ACCOUNT_NAME);
     const klientId = tekst(env.AZURE_CLIENT_ID);
+    const iDrift = DRIFTSMILJOER.has(tekst(env.MILJO).toLowerCase());
+    // I drift leses strengen ikke. At den står der, sies i `grunn`.
+    const streng = iDrift ? '' : satt;
+    const ignorert = iDrift && satt
+        ? ` — ${STRENG_VAR} er satt, men leses ikke i drift; fjern den`
+        : '';
 
     if (streng) {
         // Navnet leses UT AV STRENGEN, ikke av STORAGE_ACCOUNT_NAME: de to kan
@@ -107,7 +114,7 @@ function lagringsvalg(env = process.env) {
             konto: null,
             klientId: '',
             grunn: `${KONTO_VAR} er ikke et lovlig kontonavn (3–24 små bokstaver og sifre). `
-                + 'Står det en hel tilkoblingsstreng der?'
+                + 'Står det en hel tilkoblingsstreng der?' + ignorert
         };
     }
     if (konto) {
@@ -115,16 +122,20 @@ function lagringsvalg(env = process.env) {
             maate: 'managed-identity',
             konto,
             klientId,
-            grunn: `${STRENG_VAR} er ikke satt; bruker ${KONTO_VAR}=${konto} med managed identity`
+            grunn: (iDrift
+                ? `driftsmiljø; bruker ${KONTO_VAR}=${konto} med managed identity`
+                : `${STRENG_VAR} er ikke satt; bruker ${KONTO_VAR}=${konto} med managed identity`)
                 + (klientId ? '' : ` — ${KLIENTID_VAR} er ikke satt, så SDK-en leter etter en `
                     + 'system-assigned identitet')
+                + ignorert
         };
     }
     return {
         maate: 'ukonfigurert',
         konto: null,
         klientId: '',
-        grunn: `verken ${STRENG_VAR} eller ${KONTO_VAR} er satt`
+        grunn: (iDrift ? `${KONTO_VAR} er ikke satt` : `verken ${STRENG_VAR} eller ${KONTO_VAR} er satt`)
+            + ignorert
     };
 }
 
@@ -136,6 +147,8 @@ function lagringsvalg(env = process.env) {
  * kunne lekke nøkkelen ved uhell.
  */
 function tilkoblingsstreng(env = process.env) {
+    // Samme regel som valget: i drift finnes ingen streng å hente.
+    if (lagringsvalg(env).maate !== 'tilkoblingsstreng') return '';
     return tekst(env.STORAGE_CONNECTION_STRING);
 }
 

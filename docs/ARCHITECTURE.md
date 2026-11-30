@@ -127,9 +127,13 @@ lagret denne siden du åpnet den». Bevisst utsatt 06.10.2026.
 ## CI/CD
 
 - **CI (`ci.yml`)**: kjører på PR mot `main`. `npm ci` + `npm test` + `build-config.js`.
-- **Deploy**: `deploy-prod.yml` («Deploy prod eller pilot», manuell, `miljo`
-  velger tenant) og `deploy-dev.yml`. Prod krever Environment approval.
-- **Åtte jobber på klokke**, fordi SWA Managed Functions ikke støtter timer-triggere: backup, refresh-FS, team-synk, postnumre, send-utsendinger, oppslagslister, purring og nøkkelsjekk. Alle kaller et HTTP-endepunkt med `x-scheduler-key`. Tidene står samlet i `docs/SIKKERHET-OG-ARKITEKTUR.md` kapittel 2.
+- **Deploy**: `deploy-v3.yml` («Deploy v3 (dev, prod eller preview)», manuell,
+  `miljo` velger miljø). Prod krever Environment approval.
+- **Jobbene kjører på timer** i Function App-en (`lib/jobber.js`), i dev og
+  prod. «Kjør nå» i admin kaller samme jobb via HTTP, og krever
+  admin-innlogging. Til 30.11.2026 kalte cron-workflows i GitHub Actions
+  rutene med `x-scheduler-key`; både workflowene og nøkkelen er fjernet.
+  Tidene står samlet i `docs/SIKKERHET-OG-ARKITEKTUR.md` kapittel 2.
 
 ## Logging
 

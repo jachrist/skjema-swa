@@ -70,7 +70,7 @@ for (const fil of filer) {
     // ---------- catch-all sist ----------
     {
         // SWA tar første treff. Ligger /api/* før de anonyme unntakene, blir
-        // de aldri nådd — og cron-jobbene får 401 uten at noe annet feiler.
+        // de aldri nådd — og flytene får 401 uten at noe annet feiler.
         const iApi = ruter.indexOf('/api/*');
         const anonymeEtter = (j.routes || [])
             .slice(iApi + 1)
@@ -79,20 +79,21 @@ for (const fil of filer) {
         if (iApi !== -1) sjekk(`${fil}: ingen anonyme api-ruter etter /api/*`, anonymeEtter, []);
     }
 
-    // ---------- endepunktene cron-jobbene kaller må være anonyme ----------
+    // ---------- jobbrutene er IKKE anonyme ----------
     {
-        // GitHub Actions har ingen SWA-sesjon; de autentiserer med
-        // x-scheduler-key i handleren. Faller en av disse under
-        // «authenticated», stopper den nattlige jobben stille.
+        // Til 30.11.2026 var de anonyme, for cron-workflowene i GitHub
+        // Actions og `x-scheduler-key`. Nå kjører jobbene på timer, og «Kjør
+        // nå» går med admin-innlogging. Hele regelen står i
+        // ingen-scheduler-nokkel.test.js; dette er speilet for de samme filene.
         const anonyme = new Set((j.routes || [])
             .filter(r => (r.allowedRoles || []).includes('anonymous'))
             .map(r => r.route));
-        const kreves = [
+        const jobbruter = [
             '/api/refresh-fs', '/api/utsending/purre', '/api/backup/kjor',
             '/api/nokkelkalender/sjekk', '/api/postnumre/refresh-bring',
-            '/api/utsending/send-forfalte'
+            '/api/utsending/send-forfalte', '/api/team-synk', '/api/backup/verifiser-lagret'
         ];
-        sjekk(`${fil}: cron-endepunkter er anonyme`, kreves.filter(r => !anonyme.has(r)), []);
+        sjekk(`${fil}: jobbrutene er ikke anonyme`, jobbruter.filter(r => anonyme.has(r)), []);
     }
 
     // ---------- endepunktene PA-flytene kaller må være anonyme ----------

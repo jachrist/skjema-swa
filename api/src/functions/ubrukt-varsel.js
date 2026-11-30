@@ -2,7 +2,7 @@
  * Varsel om ubrukte skjematyper med M365-kobling — se lib/ubrukt-varsel.js.
  *
  *   POST /api/m365-koblinger/varsle-ubrukte
- *     Kjør jobben nå. Admin eller x-scheduler-key. Samme bokføring som timeren.
+ *     Kjør jobben nå. Admin. Samme bokføring som timeren.
  *
  *   POST /api/m365-koblinger/varsling
  *     Slå månedsvarselet på eller av for skjematyper. Admin.
@@ -19,10 +19,8 @@ const hendelser = require('../lib/hendelser-storage');
 const { stotterTimere } = require('../lib/plattform');
 const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 
+/** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
-    const nokkel = request.headers.get('x-scheduler-key');
-    const konfigurert = process.env.SCHEDULER_KEY;
-    if (nokkel && konfigurert && nokkel === konfigurert) return { ok: true, aktor: 'scheduler' };
     const upn = hentInnloggetUpn(request);
     if (upn && erAdmin(upn)) return { ok: true, aktor: upn };
     return { ok: false };

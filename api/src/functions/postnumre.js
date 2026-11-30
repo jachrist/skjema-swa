@@ -62,7 +62,7 @@ const EKSEMPEL_POSTNUMRE = [
 
 /**
  * POST /api/postnumre/refresh-bring
- * Auth: x-scheduler-key (SCHEDULER_KEY) eller admin.
+ * Auth: admin. Timeren kaller jobben direkte.
  * Henter Bring sitt postnummerregister og importerer med erstattAlt=true.
  * Svarer 202 «startet» der plattformen holder bakgrunnsarbeid i live, og
  * 200 «ferdig» der den ikke gjør det — se lib/bakgrunn.js. Status leses
@@ -73,16 +73,16 @@ app.http('postnumreRefreshBring', {
     authLevel: 'anonymous',
     route: 'postnumre/refresh-bring',
     handler: async (request, context) => {
+        // Bare admin («Kjør nå»). Timeren kaller jobben direkte. Til
+        // 30.11.2026 slapp også `x-scheduler-key` inn — for cron-workflowene
+        // i GitHub Actions, som er slettet.
         const upn = hentInnloggetUpn(request);
-        const schedulerKey = request.headers.get('x-scheduler-key');
-        const configuredKey = String(process.env.SCHEDULER_KEY || '').trim();
-        const schedulerOk = configuredKey && schedulerKey && schedulerKey === configuredKey;
-        if (!schedulerOk && !(upn && erAdmin(upn))) {
-            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever x-scheduler-key eller admin' } };
+        if (!(upn && erAdmin(upn))) {
+            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
         const { kjorBringOppdatering } = require('../lib/postnummer-jobb');
-        const kilde = schedulerOk ? 'scheduler' : upn;
+        const kilde = upn;
         const startTid = new Date().toISOString();
         const jobbLog = (...a) => context.log(...a);
 
