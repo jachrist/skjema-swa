@@ -709,14 +709,20 @@ for (const fil of deployer) {
 {
     const w = les('deploy-v3.yml');
     sjekk('v3: bare manuell', triggere(w), ['workflow_dispatch']);
-    sjekk('v3: miljøet er dev eller prod, dev som standard',
-        [/options: \[dev, prod\]/.test(w), /miljo:[\s\S]*?default: 'dev'/.test(w)], [true, true]);
+    sjekk('v3: miljøet er dev, prod eller preview, dev som standard',
+        [/options: \[dev, prod, preview\]/.test(w), /miljo:[\s\S]*?default: 'dev'/.test(w)], [true, true]);
     sjekk('v3: API-et er en bryter', /deploy_api:\s*\n\s*description:[^\n]*\n\s*required: false\s*\n\s*default: true\s*\n\s*type: boolean/.test(w), true);
     sjekk('v3: ingen frie navn å skrive feil i', /appnavn:|swa_token_secret:/.test(w), false);
     sjekk('v3: GitHub-miljøet og konfigurasjonen følger valget',
         [/environment: \$\{\{ inputs\.miljo \}\}/.test(w), /build-config\.js \$\{\{ inputs\.miljo \}\}/.test(w)], [true, true]);
     sjekk('v3: tokenet følger miljøet',
-        /SWA_TOKEN_NAVN: \$\{\{ inputs\.miljo == 'prod' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3' \|\| 'AZURE_STATIC_WEB_APPS_API_TOKEN_DEV' \}\}/.test(w), true);
+        /SWA_TOKEN_NAVN: \$\{\{ inputs\.miljo == 'prod' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3' \|\| inputs\.miljo == 'preview' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW' \|\| 'AZURE_STATIC_WEB_APPS_API_TOKEN_DEV' \}\}/.test(w), true);
+    // Preview og prod er to SWA-er i samme tenant: preview-frontenden på prod
+    // slipper bare admin inn i produksjon. Tokenene sammenlignes begge veier.
+    sjekk('v3: preview-tokenet sammenlignes med prod sitt, og omvendt',
+        [/"\$MILJO" = "preview" \][^\n]*"\$SWA_TOKEN" = "\$PROD_TOKEN"/.test(w), /"\$MILJO" = "prod" \][^\n]*"\$SWA_TOKEN" = "\$PREVIEW_TOKEN"/.test(w)],
+        [true, true]);
+    sjekk('v3: preview som lander på prod, stopper', /\*kind-mud\*[^\n]*\)\s*\n\s*echo "::error::Preview-frontenden landet på PROD[\s\S]*?exit 1/.test(w), true);
     sjekk('v3: ikke v2-prod sitt token til utrullingen',
         /azure_static_web_apps_api_token: \$\{\{ secrets\[env\.SWA_TOKEN_NAVN\] \}\}/.test(w), true);
     sjekk('v3: prod-tokenet sammenlignes med v2-prod sitt', /"\$SWA_TOKEN" = "\$V2_TOKEN"/.test(w), true);

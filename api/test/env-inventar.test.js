@@ -59,7 +59,7 @@ const rot = path.join(__dirname, '..', '..');
  * som slipper unna inventaret er nettopp et inventar som ser komplett ut og
  * ikke er det.
  */
-const MILJOER = ['dev', 'prod'];
+const MILJOER = ['dev', 'prod', 'preview'];
 
 /**
  * Hver app-setting api/src leser.

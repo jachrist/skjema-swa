@@ -22,7 +22,7 @@
  * (v2-prod) som pilot. Begge vertene er ute av drift, og med dem
  * forsvant både navnet og aliaset. `MILJO` leses nå som det står.
  */
-const KJENTE_MILJOER = new Set(['dev', 'prod', 'lokal']);
+const KJENTE_MILJOER = new Set(['dev', 'prod', 'preview', 'lokal']);
 
 /**
  * Miljøer der PLATTFORMEN løser `@Microsoft.KeyVault(...)`-referanser.
@@ -36,7 +36,7 @@ const KJENTE_MILJOER = new Set(['dev', 'prod', 'lokal']);
  * Prod sto ikke her før 30.11.2026, og helsesjekken ga da v2-rådet — «lim inn
  * verdien som klartekst» — i et miljø der referansene virker.
  */
-const LØSER_KEYVAULT_REFERANSER = new Set(['dev', 'prod']);
+const LØSER_KEYVAULT_REFERANSER = new Set(['dev', 'prod', 'preview']);
 
 function miljonavn() {
     return String(process.env.MILJO || '').trim().toLowerCase();
@@ -76,6 +76,11 @@ function miljonavn() {
  * Managed Functions, der en timer-registrering kan velte oppstarten. v2-prod
  * har ikke noe API lenger (bare videresendingen til www), så vakten er borte.
  */
+// PREVIEW STÅR IKKE HER, og skal aldri gjøre det. Preview er en egen Function
+// App mot prod-dataene (docs/FORSLAG-PREVIEW-MILJO.md). Med timere ville
+// utsending, purring, frister og backup kjørt to ganger mot de samme dataene —
+// også til eksterne mottakere. Jobbene kjøres der med «Kjør nå».
+// `api/test/preview-miljo.test.js` krever det.
 const KJORER_TIMERE = new Set(['dev', 'prod']);
 
 /**
@@ -99,7 +104,7 @@ const KJORER_TIMERE = new Set(['dev', 'prod']);
  * bakgrunnsarbeid her» er ikke samme spørsmål, og den dagen de skiller lag
  * skal ikke den ene ha dratt den andre med seg.
  */
-const FULLFOERER_VED_RETUR = new Set(['dev', 'prod']);
+const FULLFOERER_VED_RETUR = new Set(['dev', 'prod', 'preview']);
 
 /** Må vi vente på jobben, eller kan den gå i bakgrunnen? */
 function maaVentePaaBakgrunnsarbeid() {

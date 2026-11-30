@@ -1,7 +1,16 @@
 # Forslag: et preview-miljø i prod-tenanten
 
-Skrevet 30.11.2026, etter at pilot ble lagt ned. **Et forslag til beslutning,
-ikke en beskrivelse av noe som finnes.** Ingenting her er bygget.
+Skrevet 30.11.2026, etter at pilot ble lagt ned. **Besluttet samme dag:
+alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»).
+Ressursene i Azure finnes ikke ennå — oppsettet står nederst.
+
+| Spørsmål | Beslutning |
+|---|---|
+| A eller B | **A**: egen SWA og egen Function App |
+| E-post og Teams til ekte brukere | **Ja**, via de nye flytene — det er det som gjør flyttesten ekte |
+| Skriving til ekte data | **Ja** |
+| Hvem kommer inn | **Bare admin** (det krevde ingen omskriving, se under) |
+| «Kjør nå» i preview | **Står**, jobbene skal også kunne prøves |
 
 ## Hva det skal løse
 
@@ -75,36 +84,68 @@ ressurs. Men v3 kjører på **Linux Consumption**, og deployment slots er etter
 alt å dømme ikke tilgjengelige der. Ingen av Microsoft-sidene jeg slo opp sier
 det rett ut, så sjekk i portalen før den avvises helt.
 
-## Kodeendringene (samme for A og B)
-
-Små, og samme mønster som dev og prod:
+## Kodeendringene (bygget 30.11.2026)
 
 - `lib/plattform.js`: `preview` i `KJENTE_MILJOER`, `FULLFOERER_VED_RETUR` og
-  `LØSER_KEYVAULT_REFERANSER` — **ikke** i `KJORER_TIMERE`. En test krever det.
-- `scripts/build-config.js`: `preview` i lista (testen krever samme liste).
-- `config/env.preview.json` og `staticwebapp.config.preview.json`.
-- `deploy-v3.yml`: tredje valg, med token og appnavn som for de andre.
+  `LØSER_KEYVAULT_REFERANSER` — **ikke** i `KJORER_TIMERE`.
+- `scripts/build-config.js`: `preview` i lista.
+- **Ingen `staticwebapp.config.preview.json`.** Konfigurasjonen avledes av
+  prod sin ved bygging (`scripts/preview-swa-config.js`): ruter som krever
+  innlogging krever `admin`, forsiden og alle sider krever `admin` (`/*`
+  sist), og siden for avvist tilgang står åpen. De anonyme rutene — flytenes
+  tilbakekall, plattformens rolleoppslag — står som i prod. En egen fil ville
+  drevet fra prod den første gangen en rute ble lagt til der.
+- `config/env.preview.json`: inventaret, avledet av prod sitt. Det som er
+  annerledes har egen merknad.
+- `deploy-v3.yml`: valget `preview`, med `AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW`
+  og `fa-skjema-3-preview`. Tokenet sammenlignes med prod sitt begge veier, og
+  jobben stopper hvis preview-frontenden lander på prod.
+- `api/test/preview-miljo.test.js` krever alt dette, mot den ekte
+  prod-konfigurasjonen.
 
-## Det du må bestemme
+## Oppsett i Azure (ikke gjort)
 
-1. **A eller B.** Jeg anbefaler A: den er uavhengig av det som ikke er
-   bekreftet, og ser ut som de to andre miljøene.
-2. **Skal preview sende e-post og Teams-meldinger til ekte brukere?**
-   - **Ja**, til de nye flytene: det er det som gjør flyttesten ekte.
-   - **Nei**, med `VARSLING_DEAKTIVERT=true`. Trygt, men da prøves ikke
-     flytene.
-   - **Til en testmottaker**, styrt i flytene selv.
-3. **Skriving til ekte data.** En innsending eller beslutning i preview er en
-   ekte innsending i prod-dataene. Godta, eller begrense preview til lesing
-   (det krever kode og er ikke med over)?
-4. **Hvem kommer inn.** Preview bruker samme innlogging og roller som prod.
-   Alle med tilgang til prod kan logge inn på preview-adressen. Holder det at
-   adressen ikke er kjent?
-5. **«Kjør nå» i preview** kjører jobbene mot prod-dataene, med preview sine
-   flyt-URL-er. Skal knappene skjules der?
+Kommandoene står i `KOKEBOK-PROD-V3.md`, og er de samme som for prod med
+`preview` i navnene. Det som skiller seg ut, er i fet skrift.
 
-Når 1–5 er avgjort, er byggingen en kort runde: kodeendringene over, et
-kapittel i kokeboka for ressursene, og det tredje valget i «Deploy v3».
+1. **Function App** `fa-skjema-3-preview`, som i kapittel 3 — Linux
+   Consumption, Node 22, Functions v4, egen lagringskonto for verten
+   (`AzureWebJobsStorage`).
+   - **Ingen ny identitet:** tildel prods user-assigned identitet
+     (`mi-skjema-3-prod`) til appen, og sett `keyVaultReferenceIdentity` til
+     den. Den har allerede rollene på prod-datakontoen og i `fhs-kv-01`.
+2. **App settings** etter `config/env.preview.json`
+   (`node scripts/vis-appsettings.js preview`). Det viktige:
+   - `MILJO=preview` — det er den som holder timerne av.
+   - lagringen: samme verdi og samme vei som i prod.
+   - `SWA_URL`: preview-adressen.
+   - flyt-URL-ene: de nye flytversjonene (prods adresse der det ikke finnes
+     en ny).
+   - `ADMIN_UPNS`: de som skal slippe inn.
+3. **SWA** `swa-skjema-3-preview` på Standard, som i kapittel 5.
+   - Slå på SWA-ens systemidentitet, og gi den **Key Vault Secrets User** og
+     **Key Vault Certificate User** på `fhs-kv-01` (auth-sertifikatet).
+   - `AAD_CLIENT_ID` i SWA-ens app settings, samme som prod.
+4. **Lenk** Function App-en til SWA-en (5.3).
+5. **Entra:** legg `https://<preview-adressen>/.auth/login/aad/callback` til
+   som redirect-URI i app-registreringen.
+6. **GitHub:** miljøet `preview`, med `AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW`
+   og publiseringsprofilen (`AZURE_FUNCAPP_PUBLISH_PROFILE`) for
+   `fa-skjema-3-preview`. Vurder godkjenning som i prod: preview skriver i
+   prod-dataene.
+7. **Flytene:** se at de tåler `miljø: "preview"` i kallet — særlig der
+   Planner-plan, mottakere eller logging velges på miljøet.
+8. **Rull ut** med «Deploy v3», `miljo = preview`.
+
+**Kontroll etterpå:**
+
+- `/api/ping` på preview-adressen: `miljø` er `preview`.
+- Administrasjon → Jobber: «Ingen timer i dette miljøet — bruk «Kjør nå»» på
+  alle jobbene. Står det «Timer i appen», er `MILJO` feil — **stopp appen**
+  før natta, ellers kjører utsending og backup dobbelt.
+- Logg inn som en som ikke er admin: du skal havne på siden for avvist
+  tilgang.
+- System-siden: lagringen peker på prod-kontoen.
 
 ## Kilder
 

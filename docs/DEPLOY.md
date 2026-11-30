@@ -43,6 +43,7 @@ utrulling dit ruller ut halvferdig arbeid i et miljø ingen ser på.
 |---|---|---|
 | v3-dev | **Deploy v3 (dev eller prod)**, `miljo = dev` | — |
 | v3-prod | **Deploy v3 (dev eller prod)**, `miljo = prod` | Godkjenning på GitHub-miljøet `prod` |
+| preview | **Deploy v3**, `miljo = preview` | Det GitHub-miljøet `preview` krever |
 
 **Deploy v3** (`deploy-v3.yml`, fra 28.11.2026) har to valg: miljøet, og en
 bryter for om API-et skal med. Frontenden rulles alltid ut. Token og Function
