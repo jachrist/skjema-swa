@@ -247,7 +247,8 @@ const STRENG = `DefaultEndpointsProtocol=https;AccountName=${KONTO};AccountKey=O
 // kan narres av at en kopi av regelen er skrevet med andre ord.
 function medMiljo(env, f) {
     const foer = {};
-    for (const n of ['STORAGE_CONNECTION_STRING', 'STORAGE_ACCOUNT_NAME', 'AZURE_CLIENT_ID']) {
+    // MILJO med, av samme grunn som i lagring-sas.test.js.
+    for (const n of ['STORAGE_CONNECTION_STRING', 'STORAGE_ACCOUNT_NAME', 'AZURE_CLIENT_ID', 'MILJO']) {
         foer[n] = process.env[n];
         if (env[n] === undefined) delete process.env[n];
         else process.env[n] = env[n];

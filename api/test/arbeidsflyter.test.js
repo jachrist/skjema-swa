@@ -99,6 +99,10 @@ for (const fil of deployer) {
 {
     const t = triggere(les('ci.yml'));
     sjekk('ci: både PR og main', t.sort(), ['pull_request', 'push']);
+    // Steget «som deploy» skal ha det deploy har: ingen pakker OG et MILJO.
+    const somDeploy = les('ci.yml').split(/\n\s+- name: /).find(s => /^Kjør tester uten node_modules/.test(s)) || '';
+    sjekk('ci: steget som deploy kjører uten pakker', /--uten-pakker/.test(somDeploy), true);
+    sjekk('ci: og med MILJO satt, som deploy', /\n\s+env:\s*\n\s+MILJO: \w+/.test(somDeploy), true);
 }
 
 // ---------- 7. ingen peker på en arbeidsflyt som ikke finnes ----------
