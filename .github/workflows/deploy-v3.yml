@@ -219,13 +219,30 @@ jobs:
             curl -sSL --max-time 20 "$MAAL/js/config.js" 2>/dev/null \
               | python3 -c "import sys; t=sys.stdin.read(); i=t.find('BUILD'); j=t.find('\"commit\"', i); print(t[j:].split('\"')[3] if j>-1 else '')" 2>/dev/null
           }
+          # Commit-SHA-en, eller hva som kom i stedet: «HTTP 503», «HTTP 302 →
+          # <adresse>», «tidsavbrudd». 30.11.2026 meldte første prod-kjøring
+          # «(intet svar)» tolv ganger på rad, og det kunne ikke skilles om
+          # appen startet på nytt, svarte med feil eller sendte videre.
+          # -L som for frontenden: en videresending skal følges, ikke telle
+          # som tomt svar.
           api() {
-            curl -sS --max-time 20 "$MAAL/api/ping" 2>/dev/null \
-              | python3 -c "import json,sys; print(json.load(sys.stdin).get('bygg',{}).get('commit',''))" 2>/dev/null
+            local fil kode svar
+            fil=$(mktemp)
+            kode=$(curl -sSL --max-time 20 -o "$fil" -w '%{http_code}' "$MAAL/api/ping" 2>/dev/null) || kode="${kode:-000}"
+            svar=$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('bygg',{}).get('commit',''))" "$fil" 2>/dev/null)
+            rm -f "$fil"
+            if [ -n "$svar" ]; then echo "$svar"
+            elif [ "$kode" = "000" ]; then echo "tidsavbrudd eller ingen forbindelse"
+            else echo "HTTP $kode uten commit i svaret"; fi
           }
           treff() { [ "$1" = "$KORT" ] || [ "$1" = "$FORVENTET" ]; }
 
-          for FORSOK in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          # Med API venter vi lenger: en Function App på Consumption startes
+          # på nytt etter opplastingen, og i prod — med Key Vault-referanser å
+          # løse — har det tatt mer enn tre minutter. 24 × 15 s = 6 min.
+          ANTALL=12
+          if [ "$MED_API" = "true" ]; then ANTALL=24; fi
+          for FORSOK in $(seq 1 $ANTALL); do
             F=$(frontend || echo '')
             A=''
             if [ "$MED_API" = "true" ]; then A=$(api || echo ''); fi
