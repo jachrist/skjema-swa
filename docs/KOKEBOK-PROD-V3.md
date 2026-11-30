@@ -1477,11 +1477,16 @@ Med `az` må den eksisterende lista leses først:
 ```powershell
 $APPID = '<verdien i AAD_CLIENT_ID>'
 $NY = "https://$VERT/.auth/login/aad/callback"
-$gamle = az ad app show --id $APPID --query 'web.redirectUris' -o tsv
+$gamle = @(az ad app show --id $APPID --query 'web.redirectUris' -o tsv)
+if (-not $gamle) { throw 'Fant ingen eksisterende redirect-URI-er. Stopper, ellers ville de blitt overskrevet.' }
 $alle = @($gamle) + $NY | Where-Object { $_ } | Select-Object -Unique
 $arg = @('ad', 'app', 'update', '--id', $APPID, '--web-redirect-uris') + $alle
 az @arg
 ```
+
+**Vakten er ikke pynt.** Er `$gamle` tom — oppslaget feilet, eller `$APPID`
+var tom etter en ny Cloud Shell-økt (30.11.2026, under preview-oppsettet) —
+ville kommandoen satt lista til bare den nye URI-en.
 
 `--web-redirect-uris` setter HELE samlingen, ikke ett element — samme familie
 som `az ad app credential reset` uten `--append`, der v2 sin legitimasjon
