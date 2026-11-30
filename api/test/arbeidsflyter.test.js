@@ -726,7 +726,10 @@ for (const fil of deployer) {
     sjekk('v3: ikke v2-prod sitt token til utrullingen',
         /azure_static_web_apps_api_token: \$\{\{ secrets\[env\.SWA_TOKEN_NAVN\] \}\}/.test(w), true);
     sjekk('v3: prod-tokenet sammenlignes med v2-prod sitt', /"\$SWA_TOKEN" = "\$V2_TOKEN"/.test(w), true);
-    sjekk('v3: Function App-en følger miljøet', /APPNAVN: fa-skjema-3-\$\{\{ inputs\.miljo \}\}/.test(w), true);
+    sjekk('v3: Function App-en følger miljøet, og preview heter -we',
+        /APPNAVN: \$\{\{ inputs\.miljo == 'preview' && 'fa-skjema-3-preview-we' \|\| format\('fa-skjema-3-\{0\}', inputs\.miljo\) \}\}/.test(w), true);
+    // Den ødelagte appen fra 30.11.2026 skal aldri få en deploy.
+    sjekk('v3: den ødelagte fa-skjema-3-preview er ikke et mål', /fa-skjema-3-preview['"\s]/.test(w.replace(/^\s*#.*$/gm, '')), false);
     sjekk('v3: ingen Managed Functions på SWA-en', /api_location: ""/.test(w) && !/api_location: "api"/.test(w), true);
 
     // Hvert API-steg står bak bryteren — et steg uten `if:` ville kjørt
