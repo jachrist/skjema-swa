@@ -390,7 +390,7 @@ app.http('utsendingValider', {
 });
 
 /**
- * POST /api/utsending/purre — kalles av scheduler (GitHub Actions cron) eller admin.
+ * POST /api/utsending/purre — kalles av timeren (samme jobb) eller admin.
  * Auth: x-scheduler-key (SCHEDULER_KEY) eller admin.
  *
  * Går gjennom alle ubesvarte utsendinger som ikke ble purret nylig, kaller
@@ -493,8 +493,8 @@ app.http('utsendingBatchStatus', {
 });
 
 /**
- * POST /api/utsending/send-forfalte — kalles av scheduler (GitHub Actions cron)
- * eller admin. Auth: x-scheduler-key (SCHEDULER_KEY) eller admin.
+ * POST /api/utsending/send-forfalte — kalles av timeren (samme jobb) eller
+ * admin. Auth: x-scheduler-key (SCHEDULER_KEY) eller admin.
  *
  * Sender ut lenker for batcher der utsendingsdatoen er passert, og markerer
  * dem som sendt. Speiler purre-jobben, med én forskjell: purringen markerer
@@ -545,8 +545,7 @@ app.http('utsendingSendForfalte', {
 // ==================== TIMER-TRIGGERE (steg 5) ====================
 //
 // To jobber, to registreringer, samme vakt som alle de andre. Tidspunktene
-// står i lib/jobber.js, og testen krever at de er cron-ene i
-// send-utsendinger.yml og purre-utsendinger.yml med et sekundfelt foran.
+// står i lib/jobber.js.
 //
 // **DISSE SENDER TIL EKSTERNE MOTTAKERE**, og timeren har ingen request. Uten
 // `SWA_URL` kaster `baseUrl()` FØR noe sendes — se sperren i

@@ -4,10 +4,9 @@
  * Samme form som `postnummer-jobb.js`, og av samme grunn: jobben har to
  * inngangsporter, og bokføringen skal skje ÉTT sted.
  *
- *   **HTTP** — `POST /api/refresh-fs`, for GitHub Actions-cron i pilot og
- *   prod, og for admin-knappen i alle miljøer.
+ *   **HTTP** — `POST /api/refresh-fs`, for «Kjør nå» i admin.
  *
- *   **Timer** — `app.timer(...)` i dev. Se `KJORER_TIMERE` i `lib/plattform.js`.
+ *   **Timer** — `app.timer(...)` i dev og prod. Se `KJORER_TIMERE` i `lib/plattform.js`.
  *
  * Bokføringen lå i HTTP-handleren til 17.10.2026, i tre `upsertEntity`-kall
  * spredt over en `.then()` og en `.catch()`. Den formen kunne ikke deles med

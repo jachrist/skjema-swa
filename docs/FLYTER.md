@@ -408,24 +408,13 @@ SWA-cookie, handleren ser aldri forsøket, og loggen vår er tom.
 
 ## Det som kjører regelmessig er ikke flyter
 
-Timer-triggere finnes ikke i SWA Managed Functions. Alt periodisk er derfor
-GitHub Actions-cron mot HTTP-endepunkter, autentisert med `x-scheduler-key`
-mot `SCHEDULER_KEY`:
-
-| Workflow | Plan (UTC) | Endepunkt |
-|---|---|---|
-| `backup.yml` | 02:00 — søndag full, man–lør delta | `/api/backup/kjor` |
-| `refresh-fs.yml` | 04:00 daglig | `/api/refresh-fs` |
-| `send-utsendinger.yml` | 05:00 daglig | `/api/utsending/send-forfalte` |
-| `purre-utsendinger.yml` | 06:00 daglig | `/api/utsending/purre` |
-| `sjekk-nokler.yml` | 07:00 daglig | `/api/nokkelkalender/sjekk` |
-| `refresh-postnumre.yml` | 04:30 den 15. i januar og juli | `/api/postnumre/refresh-bring` |
+Alt periodisk kjører på timer i Function App-en, med tidspunktene i
+`api/src/lib/jobber.js` og status under Administrasjon → Jobber. Til
+30.11.2026 gjorde cron-workflows i GitHub Actions det samme mot pilot og
+v2-prod; de er slettet. Tidspunktene står i `FORVALTNING.md` kapittel 3.
 
 Rekkefølgen 05:00 → 06:00 er ikke tilfeldig: utsendingene skal være sendt før
 purringen ser etter hvem som ikke har svart.
-
-Kun manuelle (`workflow_dispatch`): `refresh-fs-diag.yml`,
-`refresh-fs-diag-lu.yml`, `deploy-prod.yml`.
 
 ## Når en flyt ikke ser ut til å bli kalt
 

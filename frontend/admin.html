@@ -2921,16 +2921,16 @@ ${(r.forhandsvisning || []).map(t => escHtml(t)).join('\n')}
         // ikke tatt effekt før en omstart, og panelet ville vist en plan som
         // ikke kjører. Se 8m i docs/BESLUTNING-EGEN-FUNCTION-APP.md.
         //
-        // «Kjør nå» går mot jobbens egen HTTP-rute — den samme GitHub Actions
-        // kaller. Ingen egen admin-vei inn til jobben, så det som prøves her
-        // er det som faktisk kjører om natta.
+        // «Kjør nå» går mot jobbens egen HTTP-rute. Timeren kjører samme
+        // jobbfunksjon, så det som prøves her er det som faktisk kjører om
+        // natta.
         let jobberState = { jobber: [], venterPaaJobb: false };
 
         /** Hva som trigger jobben her. Teksten skal navngi hvem som eier planen. */
         function jobbTriggerTekst(j) {
             if (!j) return '';
             if (j.trigger === 'timer') return 'Timer i appen';
-            return j.workflow ? `GitHub Actions · ${j.workflow}` : 'GitHub Actions';
+            return 'Ingen timer i dette miljøet — bruk «Kjør nå»';
         }
 
         /**
@@ -2975,7 +2975,7 @@ ${(r.forhandsvisning || []).map(t => escHtml(t)).join('\n')}
                     nivaa: 'advarsel',
                     tekst: `${j.scheduleVar} er satt til «${j.overstyringIgnorert}», men har ingen `
                         + 'virkning her: plattformen i dette miljøet kjører ikke timere. '
-                        + 'Tidspunktet styres av cron i GitHub Actions.'
+                        + 'Jobben kjører bare når noen trykker «Kjør nå».'
                 });
             }
             if (j.trigger === 'timer' && !j.registrert) {
@@ -3052,7 +3052,7 @@ ${(r.forhandsvisning || []).map(t => escHtml(t)).join('\n')}
                         ${escHtml(j.schedule || '')}
                         <div style="font-size: 11px; color: var(--text-secondary); font-family: inherit;">
                             ${escHtml(j.scheduleKilde === 'standard' ? 'standard i koden'
-                                : (j.scheduleKilde === 'workflow' ? 'cron i workflowen' : `fra ${j.scheduleKilde || ''}`))}
+                                : (j.scheduleKilde === 'ingen' ? 'kjører ikke av seg selv her' : `fra ${j.scheduleKilde || ''}`))}
                         </div>
                     </div>
                     <div style="font-family: 'SF Mono', Menlo, monospace; font-size: 12px;">

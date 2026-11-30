@@ -9,9 +9,8 @@
  *   POST   /api/nokkelkalender/sjekk    — varsle om det som nærmer seg utløp
  *                                          (x-scheduler-key eller admin)
  *
- * Sjekken kjøres daglig av .github/workflows/sjekk-nokler.yml, siden SWA
- * Managed Functions ikke støtter timer-triggere. Den behandler bare rader i
- * sitt eget miljø, så pilot og prod varsler ikke dobbelt om samme rad.
+ * Sjekken kjøres daglig av timeren under. Den behandler bare rader i sitt
+ * eget miljø, så to miljøer varsler ikke dobbelt om samme rad.
  */
 const { app } = require('@azure/functions');
 const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
@@ -24,9 +23,9 @@ const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 /**
  * Utfall → HTTP-status, ett sted.
  *
- * 502 når varslingen ikke nådde fram er ikke kosmetikk: cron-jobben i
- * GitHub Actions blir rød på den, og det er hele poenget — et varsel som
- * ikke ble sendt skal ikke se ut som en vellykket kjøring.
+ * 502 når varslingen ikke nådde fram er ikke kosmetikk: «Kjør nå» i admin
+ * viser det som en feil, og det er hele poenget — et varsel som ikke ble
+ * sendt skal ikke se ut som en vellykket kjøring.
  */
 const STATUS_FOR_UTFALL = {
     ok: 200,
@@ -240,8 +239,7 @@ app.http('nokkelkalenderSjekk', {
 // ==================== TIMER-TRIGGER (steg 5) ====================
 //
 // Samme vakt og samme form som de tre andre jobbene. Tidspunktet står i
-// lib/jobber.js, og testen krever at det er cron-en i sjekk-nokler.yml med et
-// sekundfelt foran.
+// lib/jobber.js.
 //
 // **DENNE SENDER E-POST.** Timeren kjører ALDRI tørt: en tørrkjøring uten
 // noen som ser på svaret er bortkastet arbeid, og den ville ikke merket av

@@ -80,15 +80,12 @@ const jobbStatusFarge = bygg('jobbStatusFarge');
 // ---------- 1. triggeren navngis ----------
 {
     sjekk('timer', jobbTriggerTekst({ trigger: 'timer' }), 'Timer i appen');
-    sjekk('github med workflow',
-        jobbTriggerTekst({ trigger: 'github-actions', workflow: 'refresh-postnumre.yml' }),
-        'GitHub Actions · refresh-postnumre.yml');
-    sjekk('github uten workflow',
-        jobbTriggerTekst({ trigger: 'github-actions', workflow: null }), 'GitHub Actions');
-    // De to skal ikke gi samme tekst: det er to ulike eiere av planen, og to
-    // ulike steder å gå for å endre den.
-    sjekk('timer og github ser ulike ut',
-        jobbTriggerTekst({ trigger: 'timer' }) !== jobbTriggerTekst({ trigger: 'github-actions' }), true);
+    // Uten timer kjører jobben bare når noen trykker. Til 30.11.2026 sto
+    // GitHub Actions her; de workflowene er slettet.
+    sjekk('uten timer: sier at den ikke kjører av seg selv',
+        jobbTriggerTekst({ trigger: 'ingen' }), 'Ingen timer i dette miljøet — bruk «Kjør nå»');
+    sjekk('timer og ingen ser ulike ut',
+        jobbTriggerTekst({ trigger: 'timer' }) !== jobbTriggerTekst({ trigger: 'ingen' }), true);
     sjekk('ingen jobb gir tom tekst', jobbTriggerTekst(null), '');
 }
 
@@ -140,8 +137,8 @@ const jobbStatusFarge = bygg('jobbStatusFarge');
         jobbRegistrertTekst({ trigger: 'timer', registrert: null }), 'IKKE registrert i appen');
     // I et miljø uten timere er spørsmålet ikke stilt, og da skal det ikke
     // besvares heller — en «IKKE registrert» der ville vært en falsk alarm.
-    sjekk('github-actions får ingen registreringslinje',
-        jobbRegistrertTekst({ trigger: 'github-actions', registrert: null }), null);
+    sjekk('uten timer: ingen registreringslinje',
+        jobbRegistrertTekst({ trigger: 'ingen', registrert: null }), null);
     sjekk('ingen jobb gir null', jobbRegistrertTekst(null), null);
 
     const jobbMerknader2 = bygg('jobbMerknader');
@@ -153,8 +150,8 @@ const jobbStatusFarge = bygg('jobbStatusFarge');
     sjekk('en registrert timer gir ingen merknad',
         jobbMerknader2({ scheduleVar: 'X', trigger: 'timer', registrert: { navn: 't' } }).length, 0);
     // Og i et miljø uten timere er fraværet riktig, ikke en feil.
-    sjekk('github-actions gir ingen merknad om registrering',
-        jobbMerknader2({ scheduleVar: 'X', trigger: 'github-actions', registrert: null }).length, 0);
+    sjekk('uten timer: ingen merknad om registrering',
+        jobbMerknader2({ scheduleVar: 'X', trigger: 'ingen', registrert: null }).length, 0);
 }
 
 // ---------- 2c. «sist kjørt» gjelder ÉN kjøring ----------

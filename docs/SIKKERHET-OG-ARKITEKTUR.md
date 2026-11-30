@@ -114,29 +114,26 @@ student- og emnedata.
       │   backup, arkiv)    │   │  Bring             (postnumre)   │
       └─────────────────────┘   │  Anthropic API     (skjematolk)  │
                                 └──────────────────────────────────┘
-                     ▲
-                     │ HTTP, med delt nøkkel i header
-      ┌──────────────┴───────────────┐
-      │  GitHub Actions — 8 jobber   │
-      │  på klokke. SWA Managed      │
-      │  Functions støtter ikke      │
-      │  timer-triggere.             │
-      └──────────────────────────────┘
 ```
 
-### Hvorfor jobbene ligger i GitHub Actions
+> **Utdatert tegning.** Den viser v2: API-et som SWA Managed Functions og
+> lagring med tilkoblingsstreng. I v3 (dev og prod) er API-et en lenket
+> Function App med managed identity. Tegningen skrives om når lagrings-
+> gaffelen rives (steg 6 i `BESLUTNING-EGEN-FUNCTION-APP.md`).
 
-SWA Managed Functions støtter bare HTTP-triggere. Alt som skal skje på klokke
-må derfor utløses utenfra, og det gjøres av GitHub Actions som kaller et
-HTTP-endepunkt med `x-scheduler-key` i headeren. Konsekvensen for
-sikkerhetsbildet er at de endepunktene **må** være anonyme i gatewayen (en
-GitHub-runner har ingen Entra-identitet), og at vakten deres er en delt nøkkel
-i et GitHub-secret. De står i tabellen i kapittel 5.
+### Jobbene på klokke
 
-De to diagnosejobbene (`refresh-fs-diag*.yml`) har bare `workflow_dispatch` —
-de kjøres for hånd.
+Til 30.11.2026 ble jobbene kjørt av cron-workflows i GitHub Actions, som kalte
+HTTP-endepunktene med `x-scheduler-key` — SWA Managed Functions har ingen
+timere. Nå kjører de på **timer i Function App-en** (`lib/jobber.js`), og
+workflowene er slettet.
 
-| Jobb | Tid (UTC) | Endepunkt |
+HTTP-endepunktene står fortsatt, for «Kjør nå» i admin. De godtar fortsatt
+`x-scheduler-key` i tillegg til admin-innlogging, og noen av dem er anonyme i
+gatewayen av den grunn (kapittel 5). Ingen kaller dem med nøkkelen lenger, så
+de kan strammes inn: det står på ryddelista i `KOKEBOK-PROD-V3.md`.
+
+| Jobb | Tid (UTC) | Endepunkt («Kjør nå») |
 |---|---|---|
 | Backup — full | søndag 02:00 | `POST /api/backup/kjor` |
 | Backup — delta | man–lør 02:00 | `POST /api/backup/kjor` |

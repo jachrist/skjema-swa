@@ -1,19 +1,14 @@
 /**
  * Hvilke bakgrunnsjobber som finnes, og når de kjører.
  *
- * Én jobb er bokført på tre steder i dag: `app.timer(...)` i dev, en
- * cron-workflow i GitHub Actions for pilot og prod, og en statusrad i
- * `CacheMetadata` som admin-panelet leser. De tre MÅ si det samme om samme
- * jobb, og de gjorde det bare fordi noen husket å endre alle tre.
- *
  * Her står det én gang: navnet, ruta, statusraden, standard-schedulen og
- * navnet på app-settingen som kan overstyre den. `functions/postnumre.js`
- * registrerer timeren fra denne lista, `functions/jobber.js` viser den, og
- * `api/test/timer-trigger.test.js` leser `standardSchedule` mot cron-en i
- * workflowen og krever at de beskriver samme tidspunkt.
+ * navnet på app-settingen som kan overstyre den. Funksjonsfilene registrerer
+ * timerne fra denne lista, og `functions/jobber.js` viser den i admin.
  *
- * Lista vokser i steg 5, når de sju andre cron-jobbene flyttes — se
- * `docs/BESLUTNING-EGEN-FUNCTION-APP.md`.
+ * Fram til 30.11.2026 sto hver jobb også i en cron-workflow i GitHub Actions,
+ * som kjørte den mot pilot og v2-prod over HTTP — de hadde ingen timere. Med
+ * bare v3 igjen kjører alle miljøene jobbene på timer i Function App-en, og
+ * workflowene er slettet. HTTP-rutene står: «Kjør nå» i admin bruker dem.
  */
 const postnummerJobb = require('./postnummer-jobb');
 const refreshFsJobb = require('./refresh-fs-jobb');
@@ -47,11 +42,7 @@ const JOBBER = [
         // 04:30 UTC den 15. januar og 15. juli. Bring oppdaterer registeret
         // ~1 gang i måneden; to ganger i året er nok.
         standardSchedule: '0 30 4 15 1,7 *',
-        scheduleVar: 'POSTNUMRE_SCHEDULE',
-        // Cron-workflowen som kjører den SAMME jobben mot pilot og prod, så
-        // lenge plattformen der ikke har timere. Testen leser cron-en i denne
-        // fila og krever at den stemmer med `standardSchedule`.
-        workflow: 'refresh-postnumre.yml'
+        scheduleVar: 'POSTNUMRE_SCHEDULE'
     },
     {
         id: 'refresh-fs',
@@ -64,8 +55,7 @@ const JOBBER = [
         // 04:00 UTC daglig. Først av nattjobbene: team-synken 04:30 og
         // oppslagslistene 05:30 leser data den skriver.
         standardSchedule: '0 0 4 * * *',
-        scheduleVar: 'REFRESH_FS_SCHEDULE',
-        workflow: 'refresh-fs.yml'
+        scheduleVar: 'REFRESH_FS_SCHEDULE'
     },
     {
         id: 'oppslaglister',
@@ -77,8 +67,7 @@ const JOBBER = [
         statusrad: { partisjon: oppslaglisteJobb.JOBB_PK, rad: oppslaglisteJobb.JOBB_RK },
         // 05:30 UTC daglig — etter FS-refreshen, som listene leser fra.
         standardSchedule: '0 30 5 * * *',
-        scheduleVar: 'OPPSLAGLISTER_SCHEDULE',
-        workflow: 'refresh-oppslagsliste.yml'
+        scheduleVar: 'OPPSLAGLISTER_SCHEDULE'
     },
     {
         id: 'team-synk',
@@ -88,8 +77,7 @@ const JOBBER = [
         statusrad: { partisjon: teamSynkJobb.PK, rad: teamSynkJobb.RK },
         // 04:30 UTC daglig — før arbeidsdagen, etter de nattlige importene.
         standardSchedule: '0 30 4 * * *',
-        scheduleVar: 'TEAM_SYNK_SCHEDULE',
-        workflow: 'team-synk.yml'
+        scheduleVar: 'TEAM_SYNK_SCHEDULE'
     },
     {
         id: 'sjekk-nokler',
@@ -100,8 +88,7 @@ const JOBBER = [
         // 07:00 UTC daglig — sist av nattjobbene, så varselet ikke drukner
         // i det de andre skriver.
         standardSchedule: '0 0 7 * * *',
-        scheduleVar: 'NOKKELSJEKK_SCHEDULE',
-        workflow: 'sjekk-nokler.yml'
+        scheduleVar: 'NOKKELSJEKK_SCHEDULE'
     },
     {
         id: 'send-utsendinger',
@@ -112,8 +99,7 @@ const JOBBER = [
         // 05:00 UTC daglig — før purringen 06:00, så en lenke som sendes i dag
         // ikke purres i samme kjøringsrunde.
         standardSchedule: '0 0 5 * * *',
-        scheduleVar: 'SEND_UTSENDINGER_SCHEDULE',
-        workflow: 'send-utsendinger.yml'
+        scheduleVar: 'SEND_UTSENDINGER_SCHEDULE'
     },
     {
         id: 'purre-utsendinger',
@@ -123,8 +109,7 @@ const JOBBER = [
         statusrad: { partisjon: utsendingJobb.PURRE_PK, rad: utsendingJobb.PURRE_RK },
         // 06:00 UTC daglig — etter utsendingen.
         standardSchedule: '0 0 6 * * *',
-        scheduleVar: 'PURRE_UTSENDINGER_SCHEDULE',
-        workflow: 'purre-utsendinger.yml'
+        scheduleVar: 'PURRE_UTSENDINGER_SCHEDULE'
     },
     {
         id: 'behandlingsfrist',
@@ -133,7 +118,6 @@ const JOBBER = [
         rute: 'behandlingsfrist/sjekk',
         statusrad: { partisjon: behandlingsfristJobb.PK, rad: behandlingsfristJobb.RK },
         // 06:15 UTC daglig — etter utsendingspurringen 06:00, før arbeidsdagen.
-        // Ingen `workflow`: jobben finnes bare der timerne finnes (dev, prod v3).
         standardSchedule: '0 15 6 * * *',
         scheduleVar: 'BEHANDLINGSFRIST_SCHEDULE'
     },
@@ -143,19 +127,13 @@ const JOBBER = [
         beskrivelse: 'Spør eierne en gang i måneden om skjematyper som skriver til Microsoft 365, men ikke er brukt på et halvt år, kan arkiveres.',
         rute: 'm365-koblinger/varsle-ubrukte',
         statusrad: { partisjon: ubruktVarsel.PK, rad: ubruktVarsel.RK },
-        // 05:33 UTC den første i måneden. Ingen `workflow`: jobben finnes
-        // bare der timerne finnes (dev, prod v3), som behandlingsfristen.
+        // 05:33 UTC den første i måneden.
         standardSchedule: '0 33 5 1 * *',
         scheduleVar: 'UBRUKT_VARSEL_SCHEDULE'
     },
-    // BACKUP ER TO JOBBER, ikke én. Workflowen har to cron-linjer og velger
-    // modus ved å lese sin egen cron; en timer kan ikke det. To oppføringer
-    // er også det ærligste i panelet: «når gikk siste FULLE backup» er
-    // spørsmålet som avgjør om en gjenoppretting er mulig.
-    //
-    // `workflowCron` sier HVILKEN av de to cron-linjene i workflowen denne
-    // raden svarer til. Uten den ville testen sammenlignet begge mot den
-    // første linja, og en drift i deltaet hadde gått upåaktet hen.
+    // BACKUP ER TO JOBBER, ikke én: en timer kan ikke velge modus selv. To
+    // oppføringer er også det ærligste i panelet: «når gikk siste FULLE
+    // backup» er spørsmålet som avgjør om en gjenoppretting er mulig.
     {
         id: 'backup-full',
         navn: 'Backup (full)',
@@ -163,9 +141,7 @@ const JOBBER = [
         rute: 'backup/kjor',
         statusrad: { partisjon: 'Meta', rad: 'Jobb-Backup-Full' },
         standardSchedule: '0 0 2 * * 0',
-        workflowCron: '0 2 * * 0',
-        scheduleVar: 'BACKUP_FULL_SCHEDULE',
-        workflow: 'backup.yml'
+        scheduleVar: 'BACKUP_FULL_SCHEDULE'
     },
     {
         id: 'backup-delta',
@@ -174,9 +150,7 @@ const JOBBER = [
         rute: 'backup/kjor',
         statusrad: { partisjon: 'Meta', rad: 'Jobb-Backup-Delta' },
         standardSchedule: '0 0 2 * * 1-6',
-        workflowCron: '0 2 * * 1-6',
-        scheduleVar: 'BACKUP_DELTA_SCHEDULE',
-        workflow: 'backup.yml'
+        scheduleVar: 'BACKUP_DELTA_SCHEDULE'
     }
 ];
 
@@ -225,7 +199,7 @@ function jobbForId(id) {
  *
  * Feltinnholdet slippes gjennom med vilje (tall, `*`, `,`, `-`, `/` og navn
  * som `MON` og `JAN` er alle gyldige i NCRONTAB). Det den fanger, er den
- * feilen som faktisk skjer: fem felt limt inn fra en GitHub-workflow.
+ * feilen som faktisk skjer: fem felt limt inn fra en vanlig cron.
  */
 function gyldigNcrontab(uttrykk) {
     const felt = String(uttrykk || '').trim().split(/\s+/);
@@ -297,15 +271,18 @@ function jobbSchedule(jobb) {
 /**
  * Hva som TRIGGER jobbene her, og når — uten å røre lagringen.
  *
- * Svaret avhenger av miljøet, og det er hele grunnen til at det regnes ut ett
- * sted: i dev registrerer appen en timer, i pilot og prod kjører GitHub
- * Actions den samme jobben over HTTP. Står den regelen i admin-sida i tillegg,
+ * Svaret avhenger av miljøet, og det er grunnen til at det regnes ut ett
+ * sted: i dev og prod registrerer appen timere (`stotterTimere()`), andre
+ * steder — lokalt, eller et ukjent `MILJO` — kjører ingenting av seg selv,
+ * og jobbene startes med «Kjør nå». Står den regelen i admin-sida i tillegg,
  * får panelet og appen hver sin mening om hva som faktisk kjører.
  *
- * **I et miljø uten timere har overstyringen ingen virkning.** Da vises
- * standarden, og en verdi som likevel er satt står i `overstyringIgnorert` —
- * ellers er «jeg satte POSTNUMRE_SCHEDULE i pilot og ingenting skjedde» en
- * stille feil, og den er nettopp en man bruker en time på.
+ * Fram til 30.11.2026 var den andre veien `github-actions`: cron-workflows
+ * kjørte jobbene mot pilot og v2-prod. De er slettet.
+ *
+ * **I et miljø uten timere har overstyringen ingen virkning.** Da står en
+ * verdi som likevel er satt i `overstyringIgnorert` — ellers er «jeg satte
+ * POSTNUMRE_SCHEDULE og ingenting skjedde» en stille feil.
  */
 function jobbOversikt() {
     const { stotterTimere } = require('./plattform');
@@ -318,8 +295,7 @@ function jobbOversikt() {
             rute: jobb.rute,
             statusrad: jobb.statusrad,
             standardSchedule: jobb.standardSchedule,
-            scheduleVar: jobb.scheduleVar,
-            workflow: jobb.workflow || null
+            scheduleVar: jobb.scheduleVar
         };
         if (timer) {
             const valgt = jobbSchedule(jobb);
@@ -338,13 +314,13 @@ function jobbOversikt() {
         }
         return {
             ...felles,
-            trigger: 'github-actions',
+            trigger: 'ingen',
             // Ingen timer registreres her, så feltet er alltid null. Det
             // STÅR likevel, slik at frontend ikke må gjette om fraværet
             // betyr «ikke registrert» eller «gammelt API».
             registrert: null,
             schedule: jobb.standardSchedule,
-            scheduleKilde: 'workflow',
+            scheduleKilde: 'ingen',
             avvist: null,
             grunn: null,
             overstyringIgnorert: String(overstyring(jobb) || '').trim() || null

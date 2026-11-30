@@ -15,7 +15,7 @@
  * leser `schedule` ved registrering — en lagret verdi ville ikke tatt effekt
  * før en omstart, og panelet ville vist en plan som ikke kjører. Se 8m i
  * `docs/BESLUTNING-EGEN-FUNCTION-APP.md`. «Kjør nå» går mot jobbens egen
- * HTTP-rute, som er den samme GitHub Actions kaller.
+ * HTTP-rute.
  */
 const { app } = require('@azure/functions');
 const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
@@ -56,14 +56,14 @@ app.http('jobberListe', {
                 // lista endres. Den som trykker må vite at et tidsavbrudd i
                 // nettleseren ikke betyr at jobben stoppet.
                 venterPaaJobb: maaVentePaaBakgrunnsarbeid(),
-                // Hvorfor triggeren er som den er. Står det «timer» uten
-                // dette, er det ikke mulig å se om pilot mangler en timer ved
-                // en feil eller fordi plattformen der ikke har dem.
+                // Hvorfor triggeren er som den er. Uten dette er det ikke
+                // mulig å se om en timer mangler ved en feil, eller fordi
+                // miljøet ikke kjører timere (lokalt, eller ukjent MILJO).
                 merknad: jobber.some(j => j.trigger === 'timer')
                     ? 'Plattformen her kjører timer-triggere. Schedulen leses ved registrering, '
                         + 'så en endret app-setting slår inn ved neste omstart av appen.'
-                    : 'Plattformen her kjører IKKE timer-triggere (SWA Managed Functions). '
-                        + 'Jobbene trigges av cron i GitHub Actions, mot HTTP-rutene med SCHEDULER_KEY.',
+                    : 'Dette miljøet kjører IKKE timer-triggere (timere registreres bare når MILJO er dev '
+                        + 'eller prod). Jobbene kjører bare med «Kjør nå».',
                 jobber
             }
         };

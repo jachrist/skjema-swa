@@ -6,8 +6,7 @@
  *   POST /api/team-synk/{rolle}    — kjør én gruppe. { omfang, tillatFall }
  *   PUT  /api/team-synk/{rolle}    — sett kobling. { omfang, team, eierRolle }
  *
- * Kjøres daglig av .github/workflows/team-synk.yml, fordi SWA Managed
- * Functions ikke har timer-triggere.
+ * Kjøres daglig av timeren nederst i fila.
  *
  * Flyten oppdaterer teamet DESTRUKTIVT. Reglene for når vi tør å kalle den
  * ligger i `lib/team-synk.js`, ikke her — de skal kunne prøves uten at
@@ -35,7 +34,7 @@ function admin(request) {
 
 /**
  * Samme mønster som backup og postnumre: den daglige kjøringen har ingen
- * innlogget bruker, men en delt nøkkel fra GitHub Actions.
+ * innlogget bruker, men en delt nøkkel (`x-scheduler-key`).
  */
 function schedulerEllerAdmin(request) {
     const konfigurert = String(process.env.SCHEDULER_KEY || '').trim();
@@ -149,8 +148,7 @@ app.http('teamSynkAlle', {
 // ==================== TIMER-TRIGGER (steg 5) ====================
 //
 // Samme vakt og samme form som de andre jobbene. Tidspunktet står i
-// lib/jobber.js, og testen krever at det er cron-en i team-synk.yml med et
-// sekundfelt foran.
+// lib/jobber.js.
 //
 // **FLYTEN OPPDATERER TEAMET DESTRUKTIVT**, og timeren sender derfor ALDRI
 // `tillatFall`. Den overstyrer sperren mot store fall i medlemstall, og en

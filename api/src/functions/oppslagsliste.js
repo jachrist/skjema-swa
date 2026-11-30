@@ -8,8 +8,8 @@
  *                                           ?tort=1      — forhåndsvis, skriv ingenting
  *
  * Autentisering følger `refresh-fs.js`: admin via SWA-cookie for manuell
- * kjøring fra admin-panelet, eller `x-scheduler-key` for GitHub Actions cron,
- * som er headless og ikke har noen cookie.
+ * kjøring fra admin-panelet, eller `x-scheduler-key` for et kall uten
+ * innlogget bruker. Til vanlig kjører timeren under.
  */
 const { app } = require('@azure/functions');
 const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
@@ -133,8 +133,7 @@ app.http('oppslaglisterOppdater', {
 //
 // Samme vakt, samme form og samme begrunnelse som i postnumre.js og
 // refresh-fs.js: vakten står rundt REGISTRERINGEN, og tidspunktet bor i
-// lib/jobber.js. Testen krever at det er cron-en i refresh-oppslagsliste.yml
-// med et sekundfelt foran.
+// lib/jobber.js.
 //
 // Timeren kjører ALDRI tørt: en forhåndsvisning uten noen som ser på er
 // bortkastet arbeid, og den ville ikke skrevet noe uansett.

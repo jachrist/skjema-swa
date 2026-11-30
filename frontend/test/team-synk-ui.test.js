@@ -73,30 +73,18 @@ const kode = utenKommentarer(rå);
 }
 
 // ---------- den daglige kjøringen finnes ----------
+//
+// Til 30.11.2026 var det en cron-workflow (team-synk.yml) som kalte
+// endepunktet med scheduler-nøkkelen. Nå er det timeren i team-synk.js.
 {
-    const flyt = fs.readFileSync(
-        path.join(__dirname, '..', '..', '.github', 'workflows', 'team-synk.yml'), 'utf8');
-    sjekk('workflowen kaller endepunktet', /\/api\/team-synk/.test(flyt), true);
-    sjekk('den kjører daglig', /schedule:[\s\S]{0,80}cron:/.test(flyt), true);
-    sjekk('den autentiserer med scheduler-nøkkel', /x-scheduler-key/.test(flyt), true);
-    // Den skal ikke kunne overstyre sperren.
-    sjekk('workflowen sender ikke tillatFall', /tillatFall/.test(flyt), false);
-    // En stoppet gruppe skal være synlig uten at jobben blir rød.
-    sjekk('stoppede grupper varsles', /::warning::/.test(flyt), true);
-
-    // Første ekte kjøring feilet med en bar «HTTP 302» og tom kropp. Den
-    // sier ingenting til den som ser den om tre måneder — årsaken var at
-    // ruteregelen ikke var i kraft fordi miljøet ikke var deployet ennå.
-    // Hver statuskode har sin egen årsak, og skal ha sin egen melding.
-    sjekk('302 forklares', /302[\s\S]{0,400}ikke i kraft/.test(flyt), true);
-    sjekk('og peker på deploy', /302[\s\S]{0,900}deployet/.test(flyt), true);
-    sjekk('401 og 403 forklares', /401\|403/.test(flyt), true);
-    sjekk('og peker på nøkkelen', /401\|403[\s\S]{0,400}SCHEDULER_KEY/.test(flyt), true);
-    sjekk('404 forklares', /404\)[\s\S]{0,300}index\.js/.test(flyt), true);
-    // curl svarer 000 når den ikke når fram i det hele tatt.
-    sjekk('uoppnåelig host forklares', /000\)[\s\S]{0,200}peker på riktig host/.test(flyt), true);
-    // Og alt som ikke er 200 skal fortsatt gjøre jobben rød.
-    sjekk('feil gir fortsatt exit 1', /esac\s*\n\s*exit 1/.test(flyt), true);
+    const { utenKommentarer } = require('../../scripts/test-kilde.js');
+    const kilde = utenKommentarer(fs.readFileSync(
+        path.join(__dirname, '..', '..', 'api', 'src', 'functions', 'team-synk.js'), 'utf8'));
+    const timer = kilde.slice(kilde.indexOf('if (stotterTimere())'));
+    sjekk('timeren finnes', /app\.timer\('teamSynkTimer'/.test(timer), true);
+    sjekk('den kjører hele synken', /kjorTeamSynk\(/.test(timer), true);
+    // Den skal ikke kunne overstyre sperren mot store fall.
+    sjekk('timeren sender ikke tillatFall', /tillatFall/.test(timer), false);
 
     // Endepunktet må være anonymt i SWA-ruta, ellers svarer plattformen 302
     // til innlogging før koden i det hele tatt kjører.

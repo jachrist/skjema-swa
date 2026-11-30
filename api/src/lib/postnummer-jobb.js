@@ -3,10 +3,9 @@
  *
  * Jobben har to inngangsporter, og det er hele poenget med at den ligger her:
  *
- *   **HTTP** — `POST /api/postnumre/refresh-bring`, for GitHub Actions-cron i
- *   pilot og prod, og for admin-knappen i alle miljøer.
+ *   **HTTP** — `POST /api/postnumre/refresh-bring`, for «Kjør nå» i admin.
  *
- *   **Timer** — `app.timer(...)` i dev, der plattformen kjører dem. Se
+ *   **Timer** — `app.timer(...)` i dev og prod, der plattformen kjører dem. Se
  *   `KJORER_TIMERE` i `lib/plattform.js`.
  *
  * Statusraden i `CacheMetadata` og hendelsesloggen skrives her, ikke i

@@ -64,33 +64,36 @@ Det kapittelet en ny forvalter leser først. Forslag til innhold:
 
 ---
 
-## 3. De åtte planlagte jobbene ⚠️
+## 3. De planlagte jobbene ⚠️
 
 Hva de gjør, når de kjører, hvordan man ser at de gikk, og hva man gjør når de
-feilet. Tidspunktene er lest ut av workflow-filene:
+feilet. Alle kjører på **timer i Function App-en**, i dev og prod. Tidspunktene
+står i `api/src/lib/jobber.js` (`standardSchedule`), og kan overstyres per
+jobb med en app-setting uten deploy:
 
 | Jobb | Når (UTC) | Gjør |
 |---|---|---|
+| `backup-full` / `backup-delta` | 02:00 — full søndag, delta mandag–lørdag | Krypterte sikkerhetskopier |
 | `refresh-fs` | 04:00 daglig | Henter emner, studenter, klasser og filterdata fra FS |
 | `team-synk` | 04:30 daglig | Synkroniserer teammedlemskap fra Entra |
-| `refresh-postnumre` | 04:30 den 15. i jan og jul | Postnummerregisteret fra Bring |
+| `postnumre-bring` | 04:30 den 15. i jan og jul | Postnummerregisteret fra Bring |
 | `send-utsendinger` | 05:00 daglig | Sender planlagte masseutsendinger |
-| `refresh-oppslagsliste` | 05:30 daglig | Oppdaterer oppslagslister fra SharePoint |
+| `oppslaglister` | 05:30 daglig | Oppdaterer oppslagslister fra skjemasvar |
+| `ubrukt-varsel` | 05:33 den 1. i måneden | Spør eierne om ubrukte skjematyper med M365-kobling |
 | `purre-utsendinger` | 06:00 daglig | Purrer på ubesvarte utsendinger |
+| `behandlingsfrist` | 06:15 daglig | Purrer eller avgjør steg med utløpt frist |
 | `sjekk-nokler` | 07:00 daglig | Varsler om hemmeligheter som nærmer seg utløp |
-| `backup` | 02:00 — full søndag, delta mandag–lørdag | Krypterte sikkerhetskopier |
 
 To ting som må stå i dette kapittelet, fordi de har kostet tid:
 
-* **GitHub-cron er ikke punktlig.** Målt over åtte kjøringer ligger den 4–7
-  timer etter oppgitt tidspunkt, hver dag. En jobb som «ikke har kjørt» klokka
-  07 kan være helt normal. Timer-triggere i en Function App fyrer på sekundet,
-  og dev kjører én av jobbene slik.
+* **Fram til 30.11.2026 kjørte cron-workflows i GitHub Actions jobbene mot
+  pilot og v2-prod**, som ikke hadde timere. De er slettet. GitHub-cron lå 4–7
+  timer etter oppgitt tidspunkt; timerne fyrer på minuttet.
 * **Hvor man ser at jobben gikk:** Administrasjon → Jobber, som leser
   statusradene jobbene selv skriver. Bokføringen ligger i jobb-libene, slik at
-  både HTTP-veien og timeren skriver samme rad.
+  både timeren og «Kjør nå» skriver samme rad.
 
-**Finnes i dag:** kommentarene i hver workflow-fil, og `jobber.js`.
+**Finnes i dag:** `jobber.js`, og Jobber-fanen i admin.
 **Mangler:** feilsøkingsdelen — hva man faktisk gjør når `refresh-fs` har stått
 i tre dager.
 
@@ -143,14 +146,16 @@ Tre miljøer, med ulik vert for API-et og ulik utrullingsvei:
 
 | Miljø | API-vert | Utrulling |
 |---|---|---|
-| **dev** | Frittstående Function App | Manuelt, to jobber (frontend og API hver for seg) |
-| **pilot** | SWA Managed Functions | GitHub Actions |
-| **prod** | SWA Managed Functions | GitHub Actions, krever Environment approval |
+| **dev** | Lenket Function App | «Deploy v3 (dev eller prod)», manuelt |
+| **prod** | Lenket Function App | «Deploy v3 (dev eller prod)», krever Environment approval |
+
+Pilot (v2-dev) og v2-prod er ute av drift fra 30.11.2026.
 
 To ting som hører i et forvaltningsdokument og som har kostet tid:
 
-* **To jobber betyr to commit-SHA-er.** `/api/ping` og `/js/config.js` bærer
-  hver sin. Avviker de, henger én av dem.
+* **Frontend og API har hver sin commit-SHA.** `/api/ping` og `/js/config.js`
+  bærer hver sin. «Deploy v3» ruller ut begge fra samme commit; rulles bare
+  frontenden ut, beholder API-et sin.
 * **En vellykket deploy-jobb er ikke bevis på at koden er ute.** Kjøring #45
   meldte suksess 12.10.2026 uten å landet. Verifiseringssteget som leser
   `/api/ping` og sammenligner med `github.sha`, kom nettopp av det.
@@ -165,18 +170,11 @@ Mekanismen finnes: krypterte `.fsbk`-filer, full backup søndag natt og delta
 de øvrige nettene, lastet opp til SharePoint. Gjenoppretting er implementert i
 `lib/restore.js` og er destruktiv og idempotent.
 
-> **To kilder som ikke er enige, og det må avklares før kapittelet skrives.**
-> `.github/workflows/backup.yml` kjører en matrise over **pilot og prod**.
-> Prod-beinet hopper stille over seg selv — med en `::notice::`, ikke en feil —
-> hvis `SWA_URL_PROD` eller `SCHEDULER_KEY_PROD` mangler. Kapittel 10 i
-> `SIKKERHET-OG-ARKITEKTUR.md` sier samtidig at «prod-backup er ikke satt opp;
-> backup kjøres manuelt fra pilot».
->
-> Én av de to er utdatert, og fra repoet alene er det ikke mulig å se hvilken:
-> svaret ligger i GitHub-variablene for miljøet. Dette er nøyaktig
-> tosannhets-risikoen dokumentasjonsplanen advarer mot, og den gjelder den ene
-> mekanismen man oppdager er ute av drift først når man trenger den.
-> **Sjekk hvilken som stemmer, rett den andre, og la en test eie koblingen.**
+Backupen kjører på timer i Function App-en i dev og prod (`backup-full` og
+`backup-delta` i kapittel 3), og status står i Administrasjon → Jobber. Til
+30.11.2026 sto det her at to kilder var uenige om prod-backup — en
+GitHub-workflow og `SIKKERHET-OG-ARKITEKTUR.md`. Workflowen er slettet, og
+timeren er den eneste veien.
 
 **Det som må stå tydelig, og som er ubehagelig:**
 
