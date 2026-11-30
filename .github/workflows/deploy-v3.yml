@@ -21,7 +21,7 @@ name: Deploy v3 (dev, prod eller preview)
 #   |---------|-----------------------------------------|---------------------|
 #   | dev     | AZURE_STATIC_WEB_APPS_API_TOKEN_DEV     | fa-skjema-3-dev     |
 #   | prod    | AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3 | fa-skjema-3-prod    |
-#   | preview | AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW | fa-skjema-3-preview |
+#   | preview | AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW | fa-skjema-3-preview-we |
 #
 # Prod krever godkjenning på GitHub-miljøet «prod», som før.
 #
@@ -54,7 +54,10 @@ jobs:
       MILJO: ${{ inputs.miljo }}
       # Navnene, ett sted. Verdiene slås opp med secrets[env.…] der de trengs.
       SWA_TOKEN_NAVN: ${{ inputs.miljo == 'prod' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3' || inputs.miljo == 'preview' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW' || 'AZURE_STATIC_WEB_APPS_API_TOKEN_DEV' }}
-      APPNAVN: fa-skjema-3-${{ inputs.miljo }}
+      # Preview heter `-we`: `fa-skjema-3-preview` ble ødelagt ved opprettingen
+      # 30.11.2026 og lar seg ikke slette, og navnet er globalt unikt. Se
+      # trinn 2 og 3 i docs/FORSLAG-PREVIEW-MILJO.md.
+      APPNAVN: ${{ inputs.miljo == 'preview' && 'fa-skjema-3-preview-we' || format('fa-skjema-3-{0}', inputs.miljo) }}
       # Se deploy-funcapp-pilot.yml: publiseringsprofilen vinner når den er
       # satt, ellers tjenestehovedobjektet. Boolsk her, så selve profilen bare
       # sendes til deploy-steget.

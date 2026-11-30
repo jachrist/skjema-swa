@@ -49,7 +49,7 @@ Det må også skilles fra produksjon på tre punkter, ellers gjør det skade:
 En tredje stabel i prod-tenanten, ved siden av prod:
 
 - `swa-skjema-3-preview` (Standard-planen, som prod), med egen adresse
-- `fa-skjema-3-preview`, lenket til den
+- `fa-skjema-3-preview-we` (i West Europe, se trinn 2 og 3), lenket til den
 - **samme user-assigned identitet som prod** — da har den rollene på
   prod-datakontoen og leser de ekte dataene, uten nye rolletildelinger
 - egne app settings: flyt-URL-ene peker på de nye flytversjonene,
@@ -98,7 +98,7 @@ det rett ut, så sjekk i portalen før den avvises helt.
 - `config/env.preview.json`: inventaret, avledet av prod sitt. Det som er
   annerledes har egen merknad.
 - `deploy-v3.yml`: valget `preview`, med `AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW`
-  og `fa-skjema-3-preview`. Tokenet sammenlignes med prod sitt begge veier, og
+  og `fa-skjema-3-preview-we`. Tokenet sammenlignes med prod sitt begge veier, og
   jobben stopper hvis preview-frontenden lander på prod.
 - `api/test/preview-miljo.test.js` krever alt dette, mot den ekte
   prod-konfigurasjonen.
@@ -128,7 +128,7 @@ mellom økter: kjør trinn 0 på nytt etter en pause.
 $RG       = 'fhs-prod-rg-01'
 $STED     = 'norwayeast'
 $SWASTED  = 'westeurope'
-$FA       = 'fa-skjema-3-preview'
+$FA       = 'fa-skjema-3-preview-we'
 $RT       = 'stskjema3previewrt'
 $SWA      = 'swa-skjema-3-preview'
 $MI       = 'mi-skjema-3-prod'
@@ -155,24 +155,43 @@ $rtArg = @('storage', 'account', 'create', '--name', $RT, '--resource-group', $R
 az @rtArg
 ```
 
-### 2. Function App
+### 2 og 3. Function App i West Europe, med prods identitet fra start
 
-```powershell
-$faArg = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--consumption-plan-location', $STED, '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--output', 'none')
-az @faArg
-```
+**Appen heter `fa-skjema-3-preview-we`, ikke `fa-skjema-3-preview`.** Første
+kjøring 30.11.2026 laget `fa-skjema-3-preview` i Norway East med
+`--consumption-plan-location`. CLI-en svarte `Cannot find ServerFarm with name
+NorwayEastLinuxDynamicPlan`, men appen ble opprettet og koblet til prods plan
+(`NorwayEastLinuxDynamicPlan`). Alt som skrev hele app-ressursen på nytt,
+feilet etterpå: `identity assign` med `Conflict`, `functionapp update` med
+«Cannot change the site … due to hosting constraints». Den lot seg heller ikke
+slette — `Internal Server Error`, også i portalen. Navnet er globalt unikt, så
+den nye appen måtte få et annet. Den ødelagte står igjen uten kostnad (se
+under).
 
-### 3. Prods identitet — ingen ny
-
-Identiteten har allerede rollene på prod-datakontoen og i `fhs-kv-01`. Den
-tildeles preview i tillegg, og brukes også til Key Vault-referansene (uten
-`keyVaultReferenceIdentity` feiler hver referanse med `MSINotEnabled`).
+**West Europe gir en egen Consumption-plan**, så preview deler ikke vert med
+prod. SWA-en ligger i West Europe uansett, og datakontoen kan godt ligge i
+Norway East. **Identiteten settes ved opprettingen** (`--assign-identity`),
+så det ikke trengs en `identity assign` etterpå. Uten
+`keyVaultReferenceIdentity` feiler hver Key Vault-referanse med
+`MSINotEnabled`.
 
 ```powershell
 $MIID = az identity show --name $MI --resource-group $RG --query id -o tsv
-az functionapp identity assign --name $FA --resource-group $RG --identities $MIID --output none
+$faArg = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--consumption-plan-location', 'westeurope', '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--disable-app-insights', '--assign-identity', $MIID, '--output', 'none')
+az @faArg
 az functionapp update --name $FA --resource-group $RG --set "keyVaultReferenceIdentity=$MIID" --output none
+az functionapp show --name $FA --resource-group $RG --query "{navn:name, region:location, plan:serverFarmId, kvIdentitet:keyVaultReferenceIdentity}" -o table
 ```
+
+Forventet: West Europe, planen `WestEuropeLinuxDynamicPlan`, og `kvIdentitet`
+lik ressurs-ID-en til `mi-skjema-3-prod` — ikke `SystemAssigned`.
+`--disable-app-insights` fordi den automatiske Application Insights-ressursen
+også feilet i første kjøring.
+
+**Den ødelagte `fa-skjema-3-preview`** koster ingenting (Consumption tar betalt
+per kjøring) og rører ikke prod. Prøv å slette den igjen senere; lar den seg
+fortsatt ikke slette, er det en sak for Azure-support, med feilmeldingen fra
+portalen. Slett aldri planen `NorwayEastLinuxDynamicPlan` — prod står i den.
 
 ### 4. SWA
 

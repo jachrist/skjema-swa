@@ -137,7 +137,7 @@ brukeren merger, blir liggende igjen.
 |---|---|---|---|---|
 | **dev** | lenket Function App (`fa-skjema-3-dev`) | `dev` | `env.dev.json` | se inventaret |
 | **prod** | lenket Function App (`fa-skjema-3-prod`) | `prod` | `env.prod.json` | `fhs-kv-01` |
-| **preview** | lenket Function App (`fa-skjema-3-preview`) | `preview` | `env.preview.json` | `fhs-kv-01` |
+| **preview** | lenket Function App (`fa-skjema-3-preview-we`) | `preview` | `env.preview.json` | `fhs-kv-01` |
 
 Dev er der testbrukere med ulike roller finnes. Prod er www.fskjema.no.
 **Preview** (besluttet 30.11.2026, `docs/FORSLAG-PREVIEW-MILJO.md`) er en egen
