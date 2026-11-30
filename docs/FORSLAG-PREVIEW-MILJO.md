@@ -256,11 +256,28 @@ hentet mens den var av, virker ikke).
 ```powershell
 az resource update --resource-group $RG --name "$FA/scm" --resource-type Microsoft.Web/sites/basicPublishingCredentialsPolicies --set properties.allow=true --api-version 2023-01-01 --output none
 gh api -X PUT "repos/$REPO/environments/preview" --silent
-az functionapp deployment list-publishing-profiles --resource-group $RG --name $FA --xml | gh secret set AZURE_FUNCAPP_PUBLISH_PROFILE --env preview --repo $REPO
+$profil = az functionapp deployment list-publishing-profiles --resource-group $RG --name $FA --xml
+($profil -join '').Length
+gh secret set AZURE_FUNCAPP_PUBLISH_PROFILE --env preview --repo $REPO --body ($profil -join "`n")
+Remove-Variable profil
 $token = az staticwebapp secrets list --name $SWA --resource-group $RG --query "properties.apiKey" -o tsv
 gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW --repo $REPO --body $token
 Remove-Variable token
 ```
+
+Lengden skal være noen tusen tegn. Kontroller at begge kom inn:
+
+```powershell
+gh secret list --env preview --repo $REPO
+gh secret list --repo $REPO
+```
+
+**Profilen med `--body`, ikke en pipe.** Første kjøring 30.11.2026 sendte den
+gjennom `| gh secret set`, og den kom aldri inn i miljøet. Deployen falt da
+tilbake på `AZURE_FUNCAPP_CREDENTIALS` og feilet med «Resource
+fa-skjema-3-preview-we … doesn't exist». Det leses som feil navn, men det er
+profilen som mangler — sammendraget sier «tjenestehovedobjekt», og jobben gir
+en advarsel.
 
 **SWA-tokenet på repo-nivå, ikke i miljøet.** Prod-jobben sammenligner sitt
 token med preview sitt for å stoppe hvis de er like, og den ser bare

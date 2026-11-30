@@ -139,7 +139,13 @@ jobs:
           if [ "$HAR_PROFIL" = "true" ]; then
             echo "### API-deploy: publiseringsprofil" >> $GITHUB_STEP_SUMMARY
           else
-            echo "### API-deploy: tjenestehovedobjekt" >> $GITHUB_STEP_SUMMARY
+            # Uten profil logger jobben inn med AZURE_FUNCAPP_CREDENTIALS. Har ikke
+            # det tjenestehovedobjektet tilgang til appen, svarer functions-action
+            # «Resource … doesn't exist» — som leses som feil navn. Første
+            # preview-deploy 30.11.2026 gikk akkurat slik: profilen var aldri
+            # kommet inn i miljøet. Si det her, med miljøet og appen navngitt.
+            echo "::warning::Ingen AZURE_FUNCAPP_PUBLISH_PROFILE i GitHub-miljøet «$MILJO». Logger inn med AZURE_FUNCAPP_CREDENTIALS i stedet. Feiler deployen med «Resource $APPNAVN … doesn't exist», er det trolig profilen som mangler (se trinn 6 i docs/FORSLAG-PREVIEW-MILJO.md og 8.1 i KOKEBOK-PROD-V3.md), ikke appen."
+            echo "### API-deploy: tjenestehovedobjekt — ingen publiseringsprofil i miljøet \`$MILJO\`" >> $GITHUB_STEP_SUMMARY
           fi
 
       - name: Logg inn i Azure
