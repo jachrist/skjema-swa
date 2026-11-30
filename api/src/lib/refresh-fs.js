@@ -297,7 +297,7 @@ async function ryddGamleTerminer(aktiveKortKoder) {
 }
 
 /**
- * Hovedfunksjon — kalles fra HTTP-trigger (via GitHub Actions cron).
+ * Hovedfunksjon — kalles av jobben i refresh-fs-jobb.js (timer eller «Kjør nå»).
  */
 async function refreshFS(log = (...a) => console.log(...a)) {
     const startTid = Date.now();

@@ -105,31 +105,25 @@ app.http('postnumreRefreshBring', {
 
 // ==================== TIMER-TRIGGER (steg 4) ====================
 //
-// Samme jobb, uten GitHub Actions i mellom. Første steg bort fra de åtte
-// cron-workflowene som kaller HTTP-endepunkter med en delt nøkkel — se steg 4
-// og 5 i docs/BESLUTNING-EGEN-FUNCTION-APP.md.
+// Samme jobb som HTTP-ruta, uten noe i mellom. De åtte cron-workflowene i
+// GitHub Actions som kalte rutene med en delt nøkkel, ble slettet 30.11.2026,
+// da pilot og v2-prod var borte — se steg 4 og 5 i
+// docs/BESLUTNING-EGEN-FUNCTION-APP.md.
 //
 // **VAKTEN STÅR RUNDT REGISTRERINGEN, IKKE INNE I HANDLEREN.** SWA Managed
 // Functions støtter ikke timer-triggere, og en timer som registreres der er
 // ikke en stille no-op — den kan velte oppstarten for HELE appen, og da er
 // alle HTTP-rutene borte også. `stotterTimere()` leses ved modullast, og i
-// pilot og prod blir `app.timer` aldri kalt.
+// et miljø uten timere blir `app.timer` aldri kalt.
 //
-// GitHub Actions-workflowen kjører MOT pilot og prod, ikke mot dev (se
-// matrisen i .github/workflows/refresh-postnumre.yml), så jobben kan ikke
-// kjøre to ganger i samme miljø. Workflowen fjernes først i steg 5, når alle
-// miljøene har timere.
-//
-// NCRONTAB har SEKS felt — sekund først. GitHub-cron har fem. Skrives
-// GitHub-uttrykket rett inn, blir «30 4 15 1,7 *» lest som
+// NCRONTAB har SEKS felt — sekund først. En vanlig cron har fem. Skrives et
+// femfelts uttrykk rett inn, blir «30 4 15 1,7 *» lest som
 // sekund-minutt-time-dag-måned og kjører 1,7 ganger i uka i stedet for to
-// ganger i året. Uttrykket står i `lib/jobber.js`, og
-// api/test/timer-trigger.test.js krever at det er det samme som cron-en i
-// workflowen, med et sekundfelt foran.
+// ganger i året. Uttrykket står i `lib/jobber.js`, og `gyldigNcrontab` der
+// avviser en overstyring med feil antall felt.
 if (stotterTimere()) {
-    // Tidspunktet står i `lib/jobber.js`, ikke her — sammen med ruta,
-    // statusraden og navnet på workflowen som kjører den samme jobben mot
-    // pilot og prod. `POSTNUMRE_SCHEDULE` kan overstyre det uten en deploy,
+    // Tidspunktet står i `lib/jobber.js`, ikke her — sammen med ruta og
+    // statusraden. `POSTNUMRE_SCHEDULE` kan overstyre det uten en deploy,
     // men leses VED REGISTRERING: en endret app-setting slår inn ved neste
     // omstart av appen.
     const jobb = jobbForId('postnumre-bring');

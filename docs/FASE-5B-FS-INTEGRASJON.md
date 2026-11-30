@@ -45,8 +45,10 @@ I repo → Settings → Secrets and variables → Actions:
 - **Variable** `SWA_URL` = f.eks. `https://swa-fhsskjema-pilot.azurestaticapps.net`
 - **Secret** `SCHEDULER_KEY` = samme verdi som i SWA Configuration
 
-Workflow: `.github/workflows/refresh-fs.yml` — kjører 04:00 UTC daglig,
-kan trigges manuelt fra Actions-fanen.
+Kjører på timer i Function App-en 04:00 UTC daglig (`lib/jobber.js`), og
+kan startes med «Kjør nå» under Administrasjon → Jobber. Til 30.11.2026 var
+det en GitHub-workflow (`refresh-fs.yml`); variabelen og hemmeligheten over
+gjaldt den.
 
 ## Endepunkter
 

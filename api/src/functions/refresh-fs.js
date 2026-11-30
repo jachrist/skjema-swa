@@ -7,7 +7,7 @@
  *   - Admin-bruker via SWA-cookie (x-ms-client-principal + ADMIN_UPNS)
  *     → for manuell trigging fra admin-panelet
  *   - Scheduler-nøkkel via header "x-scheduler-key" som må matche SCHEDULER_KEY
- *     → for GitHub Actions cron (headless, uten SWA-cookie)
+ *     → for kall uten innlogget bruker (headless, uten SWA-cookie)
  *
  * GET /api/refresh-fs/status — sist-kjørt-info fra CacheMetadata (åpent for innloggede)
  */
@@ -68,8 +68,7 @@ app.http('refreshFs', {
 // en timer på en vert som ikke støtter dem kan velte oppstarten for hele
 // appen, og da er HTTP-rutene borte også.
 //
-// Tidspunktet står i lib/jobber.js, ikke her, og testen krever at det er det
-// samme som cron-en i refresh-fs.yml med et sekundfelt foran.
+// Tidspunktet står i lib/jobber.js, ikke her.
 //
 // **DENNE VENTER, OG VENTINGEN ER LANG.** Jobben tar 2-4 minutter, og hele
 // den tiden er én funksjonskjøring. HTTP-veien slipper unna fordi den svarer

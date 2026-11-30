@@ -87,17 +87,17 @@ async function medAsync(valg, fn) {
     sjekk('og kilden sier det', dev[0].scheduleKilde, 'standard');
     sjekk('og ingenting er ignorert', dev[0].overstyringIgnorert, null);
 
-    // PROD ER UTE AV DENNE LISTA siden 27.10.2026 — den kjører timere nå, og
-    // har sin egen sjekk under. `production` står igjen med vilje: det er
-    // v2-prod, og den må fortsatt svare «github-actions».
-    for (const miljo of ['pilot', 'production', 'staging', undefined]) {
+    // Miljøer uten timere. Til 30.11.2026 kjørte GitHub Actions jobbene der
+    // (pilot og v2-prod, `production`); nå kjører ingenting av seg selv, og
+    // svaret skal si det i stedet for å peke på workflows som er slettet.
+    for (const miljo of ['lokal', 'pilot', 'production', 'staging', undefined]) {
         const o = med({ miljo }, jobbOversikt);
-        sjekk(`${miljo}: trigges av GitHub Actions`, o[0].trigger, 'github-actions');
-        // Og tidspunktet som vises er workflowens, ikke en app-setting som
-        // ikke har virkning her.
+        sjekk(`${miljo}: ingen trigger`, o[0].trigger, 'ingen');
+        // Tidspunktet som vises er standarden, ikke en app-setting som ikke
+        // har virkning her.
         sjekk(`${miljo}: viser standarden`, o[0].schedule, JOBBER[0].standardSchedule);
-        sjekk(`${miljo}: og sier hvor den kommer fra`, o[0].scheduleKilde, 'workflow');
-        sjekk(`${miljo}: workflownavnet er med`, o[0].workflow, JOBBER[0].workflow);
+        sjekk(`${miljo}: og sier at den ikke kjører her`, o[0].scheduleKilde, 'ingen');
+        sjekk(`${miljo}: ingen workflow i svaret`, 'workflow' in o[0], false);
     }
 
     // Prod kjører timere siden 27.10.2026 — samme form som dev.
@@ -280,12 +280,13 @@ async function endepunktsjekk() {
     sjekk('ingen statusfeil', kropp.jobber[0].statusFeil, null);
     sjekk('merknaden forklarer triggeren', /timer-trigger/i.test(kropp.merknad), true);
 
-    // «production» er v2-prod, som leses som pilot, og merknaden skal si det
-    // motsatte der.
-    const pilot = await medAsync({ miljo: 'production' }, () => kjor({ upn: 'a@b.no', admin: true, getEntity: okRad }));
-    sjekk('pilot: trigges av GitHub Actions', pilot.svar.jsonBody.jobber[0].trigger, 'github-actions');
-    sjekk('pilot: merknaden sier at timere ikke kjører',
-        /IKKE timer-trigger/i.test(pilot.svar.jsonBody.merknad), true);
+    // Et miljø uten timere: merknaden skal si det motsatte, og peke på
+    // «Kjør nå» — ikke på GitHub Actions, som ikke kjører jobbene lenger.
+    const lokal = await medAsync({ miljo: 'lokal' }, () => kjor({ upn: 'a@b.no', admin: true, getEntity: okRad }));
+    sjekk('lokal: ingen trigger', lokal.svar.jsonBody.jobber[0].trigger, 'ingen');
+    sjekk('lokal: merknaden sier at timere ikke kjører, og hva som gjelder',
+        [/IKKE timer-trigger/i.test(lokal.svar.jsonBody.merknad), /Kjør nå/.test(lokal.svar.jsonBody.merknad),
+            /GitHub/.test(lokal.svar.jsonBody.merknad)], [true, true, false]);
 
     // EN FEILET LESNING TAR IKKE NED OVERSIKTEN.
     const sprekk = await medAsync({ miljo: 'dev' }, () => kjor({

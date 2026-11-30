@@ -284,7 +284,7 @@ const lastAlle = (miljo) => {
     }
 }
 
-// ---------- 3. NCRONTAB mot GitHub-cron ----------
+// ---------- 3. NCRONTAB, og ingen cron-workflow ved siden av ----------
 //
 // Tidspunktet står i `lib/jobber.js` fra 17.10.2026, og det er DET registeret
 // som leses her — ikke et regulæruttrykk mot `schedule:` i postnumre.js. Den
@@ -297,50 +297,19 @@ const lastAlle = (miljo) => {
     for (const jobb of JOBBER) {
         sjekk(`${jobb.id}: standardSchedule har seks felt`,
             String(jobb.standardSchedule).split(/\s+/).length, 6);
-
-        // DEN EGENTLIGE SJEKKEN. Timeren i dev og cron-workflowen mot pilot og
-        // prod skal beskrive SAMME tidspunkt, og i dette tilfellet betyr det
-        // bokstavelig talt samme uttrykk med «0 » foran. Endres den ene uten
-        // den andre, kjører miljøene på ulik klokke — og ingenting feiler, det
-        // bare skjer til feil tid.
-        if (!jobb.workflow) continue;
-        const wf = les('.github', 'workflows', jobb.workflow);
-        const alle = [...wf.matchAll(/- cron: '([^']+)'/g)].map(m => m[1]);
-        sjekk(`${jobb.id}: fant cron i ${jobb.workflow}`, alle.length > 0, true);
-
-        // BACKUP HAR TO CRON-LINJER i samme workflow — full om søndagen,
-        // delta ellers. Uten `workflowCron` ville begge jobbene blitt
-        // sammenlignet mot den FØRSTE linja, og en drift i deltaet hadde gått
-        // upåaktet hen: sjekken ville vært grønn mens deltaet kjørte til feil
-        // tid i dev.
-        if (alle.length > 1) {
-            sjekk(`${jobb.id}: flertydig workflow krever workflowCron`, !!jobb.workflowCron, true);
-        }
-        const github = jobb.workflowCron || alle[0];
-        sjekk(`${jobb.id}: workflowCron står faktisk i workflowen`, alle.includes(github), true);
-        sjekk(`${jobb.id}: GitHub-cron har fem felt`, github.split(/\s+/).length, 5);
-        sjekk(`${jobb.id}: timeren og workflowen beskriver samme tidspunkt`,
-            jobb.standardSchedule, `0 ${github}`);
     }
 
-    // OG MOTSATT: hver cron-linje i en workflow må være krevd av en jobb.
-    // En kadens i GitHub Actions som ingen timer dekker, er en jobb som
-    // slutter å kjøre i dev den dagen workflowen fjernes — og ingenting
-    // sier fra.
+    // Fram til 30.11.2026 kjørte cron-workflows i GitHub Actions de samme
+    // jobbene mot pilot og v2-prod, og her sto en sammenligning av tidspunktene.
+    // Nå kjører alle miljøene jobbene på timer. En cron-workflow som kom
+    // tilbake, ville kjørt en jobb to ganger — med utsending og purring til
+    // eksterne mottakere blant dem — så det skal ikke finnes noen.
     {
-        const perWorkflow = new Map();
-        for (const j of JOBBER) {
-            if (!j.workflow) continue;
-            if (!perWorkflow.has(j.workflow)) perWorkflow.set(j.workflow, new Set());
-            perWorkflow.get(j.workflow).add(j.workflowCron || null);
-        }
-        for (const [wfNavn, krevde] of perWorkflow) {
-            const alle = [...les('.github', 'workflows', wfNavn)
-                .matchAll(/- cron: '([^']+)'/g)].map(m => m[1]);
-            if (alle.length === 1) continue;   // entydig, workflowCron trengs ikke
-            sjekk(`${wfNavn}: hver cron-linje er krevd av en jobb`,
-                alle.filter(c => !krevde.has(c)).sort(), []);
-        }
+        const mappe = path.join(__dirname, '..', '..', '.github', 'workflows');
+        const medCron = fs.readdirSync(mappe).filter(f => /\.ya?ml$/.test(f))
+            .filter(f => /^\s*-\s*cron:/m.test(fs.readFileSync(path.join(mappe, f), 'utf8')));
+        sjekk('ingen workflow kjører jobbene på cron', medCron, []);
+        sjekk('registeret peker ikke på workflows', JOBBER.filter(j => j.workflow || j.workflowCron).map(j => j.id), []);
     }
 
     // Kommentarene må bort: ordet står i forklaringen rett over schedulen, og

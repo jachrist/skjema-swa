@@ -106,8 +106,8 @@ hemmelighet med:
 - **konsekvens ved utløp** — hva som slutter å virke, og for hvem,
 - **rotasjonsprosedyre** — steg for steg, skrevet for en som ikke bygde løsningen.
 
-`.github/workflows/sjekk-nokler.yml` kaller `POST /api/nokkelkalender/sjekk`
-daglig kl. 07:00 UTC. Endepunktet varsler `ADMIN_UPNS` på e-post når en
+Jobben `sjekk-nokler` kjører på timer i Function App-en daglig kl. 07:00 UTC
+(samme kode som `POST /api/nokkelkalender/sjekk`). Endepunktet varsler `ADMIN_UPNS` på e-post når en
 hemmelighet passerer et nytt trinn — først på radens egen varslingsfrist,
 deretter 14, 7, 3 og 1 dag før, og så daglig etter utløp. Ett samlet brev per
 kjøring, ikke ett per hemmelighet.

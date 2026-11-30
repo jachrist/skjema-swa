@@ -4,9 +4,8 @@
  * Henter oppsettet, leser forekomstene av kildeskjematypen, dekrypterer dem,
  * bygger radene og skriver dem til `Oppslagsliste`-tabellen.
  *
- * Timer-triggere støttes ikke i SWA Managed Functions, så den kalles av en
- * GitHub Actions cron mot et HTTP-endepunkt — samme mønster som FS-refreshen
- * (`.github/workflows/refresh-oppslagsliste.yml`).
+ * Kjøres av timeren i `functions/oppslagsliste.js`, eller med «Kjør nå» via
+ * HTTP-ruta — samme mønster som FS-refreshen.
  *
  * `tørr: true` bygger uten å skrive, og gir de første radene tilbake. Det er
  * forhåndsvisningen: en skjematype defineres i prod, og den som setter opp
