@@ -374,9 +374,8 @@ function veier(env) {
 // koden» i helsesjekkens unntaksliste, er unntaket en løgn — og
 // env-inventar.test.js slutter å kreve at den finnes i miljøfilene.
 {
-    const system = require('../src/functions/system.js');
-    sjekk('STORAGE_ACCOUNT_NAME er ikke lenger erklært som ulest',
-        system._VIST_UTEN_AT_KODEN_LESER.includes('STORAGE_ACCOUNT_NAME'), false);
+    // Unntakslista for «vist, men ikke lest» (VIST_UTEN_AT_KODEN_LESER) ble
+    // fjernet 30.11.2026 sammen med AAD_*, de siste navnene på den.
 
     // Og helsesjekken viser valget fra REGELEN, ikke en egen oppsummering
     // bygget av hvilke env-varer som er satt. En slik oppsummering er den

@@ -16,8 +16,8 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   og `lib/blob.js`. **To veier inn, og valget står ett sted:**
   `lib/lagringsvalg.js` velger managed identity når `STORAGE_ACCOUNT_NAME` er
   satt og `STORAGE_CONNECTION_STRING` ikke er det — ellers tilkoblingsstreng.
-  Dev går på identitet; pilot og prod har strengen, og den vinner. Gaffelen
-  rives i steg 6. `*Fra`-variantene går alltid på delt nøkkel: de peker på en
+  Dev og prod (v3) går på identitet. Tilkoblingsstrengen var v2 sin vei, og
+  gaffelen rives i steg 6. `*Fra`-variantene går alltid på delt nøkkel: de peker på en
   annen tenant, der en MI ikke kan få rolle.
   - **SAS-signering** ligger i `lib/blob.js` (`sasUrl`), også begge veier:
     delt nøkkel signerer lokalt, identiteten må hente en delegeringsnøkkel
@@ -28,28 +28,30 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   - **Oppgavelista og nøkkelkalenderen** velger lager i `lib/delt-lager.js`:
     den delte SAS-en hvis `TODO_STORAGE_CONNECTION_STRING` er satt, ellers
     miljøets eget lager — og da er listene lokale for miljøet.
-- **Hemmeligheter:** app settings i SWA Configuration. Verdiene hentes manuelt
-  fra Key Vault når de settes — koden slår ikke opp i Key Vault selv.
+- **Hemmeligheter:** app settings på Function App-en, som
+  `@Microsoft.KeyVault(...)`-referanser plattformen løser — koden slår ikke opp
+  i Key Vault selv. Hvilke som er referanser og hvilke som settes direkte,
+  står i inventaret (`config/env.*.json`).
 
-> **Managed Identity er ikke tilgjengelig for koden vår i pilot og prod.** SWA
-> Managed Functions eksponerer ingen MI-token, så `DefaultAzureCredential` får
-> ikke tak i noe. `lib/keyvault.js` er død kode og importeres ingen steder.
+> **Begge miljøene (v3-dev og v3-prod) er en frittstående Function App med en
+> user-assigned identitet**, lenket til SWA-en. Lagringen går på den — målt i
+> dev (8e, 8f og 8j i `docs/BESLUTNING-EGEN-FUNCTION-APP.md`), og satt opp i
+> prod ved cutover (trinn 10 i kapittel 10 i `docs/KOKEBOK-PROD-V3.md`).
+> `lib/keyvault.js` er død kode og importeres ingen steder: Key
+> Vault-referansene løses av plattformen, ikke av oss.
 >
-> **I dev er det omvendt:** API-et er en frittstående Function App med en
-> user-assigned identitet, og lagringen går på den. Det er målt, ikke antatt —
-> se 8e, 8f og 8j i `docs/BESLUTNING-EGEN-FUNCTION-APP.md`. En påstand om MI i
-> dette repoet må derfor si HVILKET miljø den gjelder.
+> Til 30.11.2026 kjørte pilot (v2-dev) og v2-prod på SWA Managed Functions,
+> som ikke eksponerer noen MI-token til koden. Det er derfor repoet har to
+> veier inn til lagringen.
 >
-> Den ene MI-en som faktisk brukes, ligger på SWA-ressursen i prod og slås opp
-> av *plattformen*, ikke av oss: auth-sertifikatet hentes fra Key Vault via
+> SWA-ressursen i prod har sin egen identitet, som slås opp av *plattformen*:
+> auth-sertifikatet hentes fra Key Vault via
 > `clientSecretCertificateKeyVaultReference` i `staticwebapp.config.prod.json`.
-> Den identiteten trenger bare **Key Vault Secrets User** og **Key Vault
-> Certificate User** på `fhs-kv-01` — ingen storage-roller.
->
-> Pilot-SWA-en har storage-roller på sin MI. De er levninger fra det
-> opprinnelige designet og brukes ikke; ikke kopier dem til nye miljøer.
+> Den trenger bare **Key Vault Secrets User** og **Key Vault Certificate User**
+> på `fhs-kv-01` — ingen storage-roller.
 - **Auth:** Static Web Apps innebygd Entra ID — UPN leses fra `x-ms-client-principal`-header via `api/src/lib/auth.js`.
-- **Deploy:** GitHub Actions → SWA, med Environments (`pilot`, `prod`).
+- **Deploy:** GitHub Actions, «Deploy v3 (dev eller prod)» (`deploy-v3.yml`),
+  med Environments (`dev`, `prod`).
 
 ## Viktige konvensjoner
 
@@ -67,8 +69,7 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   `lib/flyt-kaller.js` — aldri håndskrevne headere. Den er `async`, og setter
   `x-flow-key` (det er oss) og, når `FLYT_AUTH=entra`, `Authorization: Bearer`
   (vi har lov). Tokenveien bor i `lib/plattform-token.js`, og ressursen må ha
-  skråstrek bakerst. Standard er uendret: uten `FLYT_AUTH` ser kallet ut som
-  før, og pilot og prod har ingen identitet å hente et token med.
+  skråstrek bakerst. Uten `FLYT_AUTH` sendes bare `x-flow-key`.
 - Autorisasjon på ruter håndteres primært deklarativt i `staticwebapp.config.json`. Fininnstilt admin-sjekk gjøres i handler via `erAdmin(upn)`.
 - HTML-filene har inline CSS/JS — samme mønster som referanse-appen. Ikke trekk ut felles CSS uten eksplisitt avtale.
 - Felles JS som flere sider trenger, bor som ES-modul i `frontend/js/` og
@@ -130,53 +131,36 @@ brukeren merger, blir liggende igjen.
 
 ## Miljøer
 
-**Fire verter, fire navn.** Så lenge v2 står parallelt med v3, er dette
-navnene vi bruker om dem — i samtale, i dokumentasjon og i kommentarer.
-`MILJO` er pinget, ikke lest av inventaret:
+**To miljøer, begge v3** fra 30.11.2026:
 
-| Navn | Hva | Vert | `MILJO` | Inventar |
+| Navn | Vert | `MILJO` | Inventar | Key Vault |
 |---|---|---|---|---|
-| **v2-dev** | «pilot» | SWA Managed Functions | `pilot` | `env.pilot.json` |
-| **v3-dev** | «dev» | lenket Function App | `dev` | `env.dev.json` |
-| **v2-prod** | prod i drift | SWA Managed Functions | `Production` | — |
-| **v3-prod** | prod v3 | lenket Function App | `prod` | `env.prod.json` |
+| **dev** | lenket Function App (`fa-skjema-3-dev`) | `dev` | `env.dev.json` | se inventaret |
+| **prod** | lenket Function App (`fa-skjema-3-prod`) | `prod` | `env.prod.json` | `fhs-kv-01` |
 
-v2-versjonene legges ned når cutover er kjørt og v3-prod er bekreftet. v3-dev
-blir stående: det er der testbrukere med ulike roller finnes.
+Dev er der testbrukere med ulike roller finnes. Prod er www.fskjema.no.
+Deploy er manuell, med «Deploy v3 (dev eller prod)» (`deploy-v3.yml`): API-et
+og frontenden fra samme commit, med en bryter for API-et. Prod krever
+Environment approval.
 
-`MILJO`-verdiene skal **ikke** byttes til de fire navnene. Verdien er
-partisjonsnøkkel i nøkkelkalenderen, `miljø` i hvert flytkall og prefiks på
-backupfilene — et bytte er en datamigrering på fire verter, for å rydde i to
-som skal bort. Se «Miljønavnet skifter» i kapittel 10 i
-`docs/KOKEBOK-PROD-V3.md`.
+**v2 er lagt ned.** Pilot (v2-dev, `MILJO=pilot`) og v2-prod (`MILJO=Production`)
+kjørte på SWA Managed Functions. v2-prod-SWA-en (gentle-dune) står fortsatt,
+men viser bare en videresending til www (`videresending-v2/`). Når den kan
+rives, står i «Når kan v2-prod rives?» i kapittel 10 i
+`docs/KOKEBOK-PROD-V3.md`. Ryddelista for resten står i kapittel 13 der.
 
-- **dev** — `config/env.dev.json`. Dev-tenanten. **Lenket Function App**, ikke
-  SWA Managed Functions: her har koden en managed identity, og lagringen går
-  uten tilkoblingsstreng. Deploy er manuell: «Deploy v3 (dev eller prod)»
-  (`deploy-v3.yml`) ruller ut API-et og frontenden fra samme commit, med en
-  bryter for API-et. Samme arbeidsflyt for v3-prod.
-- **pilot** — `config/env.pilot.json` + Key Vault `kv-fhsskjema-pilot`.
-- **prod** — `config/env.prod.json` + Key Vault `fhs-kv-01`. Deploy krever Environment approval.
-
-Dev kom til 15.10.2026, som steg 0 i `docs/BESLUTNING-EGEN-FUNCTION-APP.md`.
-**Pilot og prod er uendret** og kjører fortsatt på tilkoblingsstreng; koden
-bærer begge veier og velger på konfigurasjon. Den gaffelen skal bort i steg 6.
-
-**`production` er v2-prod, ikke pilot.** Repoet trodde det motsatte til
-27.10.2026, fordi `env.pilot.json` sa `MILJO=production` — pilot svarte
-`pilot`. `miljonavn()` leser likevel `production` som pilot, og det er
-riktig: v2-prod er en SWA Managed Functions-vert og skal ha pilots regler
-(ingen timere, fire-and-forget), ikke v3-prods. Det som skal skille v2-prod
-fra pilot — backupnavn, nøkkelkalender, flytkall — leser `MILJO` rått.
-`build-config.js` godtar verken `production` eller `development`: begge
-rutet til pilot, og begge lignet på et annet miljø. Begge listene over miljønavn
-(`build-config.js` og `system.js`) leses av `api/test/system-miljo.test.js`,
-som krever at de svarer likt.
+`MILJO`-verdiene er partisjonsnøkkel i nøkkelkalenderen, `miljø` i hvert
+flytkall og prefiks på backupfilene. De byttes ikke — se «Miljønavnet
+skifter» i kapittel 10 i kokeboka. `miljonavn()` i `lib/plattform.js` leser
+dem som de står, uten alias (aliaset `production` → pilot ble fjernet
+30.11.2026). Listene over miljønavn i `lib/plattform.js` og
+`scripts/build-config.js` leses av `api/test/system-miljo.test.js`, som krever
+at de svarer likt.
 
 `config/env.*.json` er en **inventarliste**, ikke en kilde: ingenting der
 settes automatisk. Hemmelige verdier bor i Key Vault og limes manuelt inn i
 app settings. `api/test/env-inventar.test.js` krever at hver `process.env` i
-`api/src` står i alle tre filene — ellers driver lista, og en oversikt som ser
+`api/src` står i begge filene — ellers driver lista, og en oversikt som ser
 komplett ut og ikke er det, er verre enn ingen.
 
 Unntaket er variabler **plattformen** setter, som `IDENTITY_ENDPOINT` og

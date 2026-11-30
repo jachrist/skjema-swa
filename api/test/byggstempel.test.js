@@ -45,7 +45,7 @@ const configFil = path.join(rot, 'frontend', 'js', 'config.js');
 // ---------- stempelet følger commiten ----------
 {
     // Kjør skriptet med en kjent SHA og se at den kommer ut i begge endene.
-    execFileSync('node', [path.join(rot, 'scripts', 'build-config.js'), 'pilot'], {
+    execFileSync('node', [path.join(rot, 'scripts', 'build-config.js'), 'dev'], {
         cwd: rot,
         env: { ...process.env, GITHUB_SHA: 'abcdef1234567890', GITHUB_RUN_NUMBER: '321' },
         stdio: 'pipe'
@@ -54,7 +54,7 @@ const configFil = path.join(rot, 'frontend', 'js', 'config.js');
     const versjon = JSON.parse(fs.readFileSync(versjonFil, 'utf8'));
     sjekk('API-stempelet har commiten', versjon.commit, 'abcdef1');
     sjekk('og kjøringsnummeret', versjon.kjoring, '321');
-    sjekk('og miljøet', versjon.miljø, 'pilot');
+    sjekk('og miljøet', versjon.miljø, 'dev');
     sjekk('og et tidspunkt', /^\d{4}-\d{2}-\d{2}T/.test(versjon.tid || ''), true);
 
     const config = fs.readFileSync(configFil, 'utf8');
@@ -69,7 +69,7 @@ const configFil = path.join(rot, 'frontend', 'js', 'config.js');
     const env = { ...process.env };
     delete env.GITHUB_SHA;
     delete env.GITHUB_RUN_NUMBER;
-    execFileSync('node', [path.join(rot, 'scripts', 'build-config.js'), 'pilot'],
+    execFileSync('node', [path.join(rot, 'scripts', 'build-config.js'), 'dev'],
         { cwd: rot, env, stdio: 'pipe' });
     const versjon = JSON.parse(fs.readFileSync(versjonFil, 'utf8'));
     sjekk('lokalt bygg merkes som lokalt', versjon.commit, 'lokal');

@@ -113,7 +113,7 @@ async function kjor() {
     const lagrer = /localStorage\.setItem\('([^']+)', JSON\.stringify\(data\)\);\s*localStorage\.setItem\('[^']+-tid'[\s\S]{0,80}?window\.open\('\/logikkart\.html'/.exec(editor);
     sjekk('editoren har knappen', /onclick="visLogikkart\(\)"/.test(editor), true);
     sjekk('siden leser nøkkelen editoren skriver', !!lagrer && side.includes(`localStorage.getItem('${lagrer[1]}')`), true);
-    for (const f of ['staticwebapp.config.dev.json', 'staticwebapp.config.pilot.json', 'staticwebapp.config.prod.json']) {
+    for (const f of ['staticwebapp.config.dev.json', 'staticwebapp.config.prod.json']) {
         const ruter = JSON.parse(fs.readFileSync(path.join(rot, f), 'utf8')).routes || [];
         sjekk(`${f}: siden krever innlogging`, ruter.find(r => r.route === '/logikkart.html')?.allowedRoles, ['authenticated']);
     }

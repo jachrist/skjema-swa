@@ -130,7 +130,7 @@ async function utfall(r, sid, handling, st = '45') {
     sjekk('nedlasting går via token når det finnes', /a\.addEventListener\('click', \(e\) => lastNedMedToken\(/.test(fr), true);
     sjekk('API-klienten gir headerne ut', /headere: \(\) => \(\{ \.\.\.defaultHeaders \}\)/.test(les('frontend', 'js', 'api-client.js')), true);
 
-    for (const fil of ['staticwebapp.config.dev.json', 'staticwebapp.config.pilot.json', 'staticwebapp.config.prod.json']) {
+    for (const fil of ['staticwebapp.config.dev.json', 'staticwebapp.config.prod.json']) {
         const ruter = JSON.parse(les(fil)).routes;
         const i = ruter.findIndex(r => r.route === '/api/vedlegg-fil/*');
         sjekk(`${fil}: nedlasting er anonym i gatewayen`, i > -1 && (ruter[i].allowedRoles || []).includes('anonymous'), true);

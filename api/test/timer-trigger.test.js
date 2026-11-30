@@ -68,56 +68,18 @@ const plattform = require('../src/lib/plattform');
     // på en Function App fullfører verten invokasjonen når handleren
     // returnerer, og alle ni jobbene sto på «aldri kjørt».
     sjekk('prod kjører timere', med('prod'), true);
-    // PILOT SKAL IKKE. Den kjører fortsatt på SWA Managed Functions, der en
-    // timer-registrering kan velte oppstarten for hele appen.
-    sjekk('pilot gjør ikke', med('pilot'), false);
-    // `production` er v2-prod (SWA Managed Functions), og må normaliseres FØR
-    // oppslaget. DETTE ER IKKE EN TEORETISK SJEKK: lista inneholder `prod`, og
-    // «production» ligner nok til at en manglende normalisering ville gitt
-    // v2-prod timere — altså nettopp den registreringen som kan ta ned appen,
-    // i produksjon.
-    sjekk('production (v2-prod) leses som pilot, ikke prod', med('production'), false);
+    // Til 30.11.2026 sto pilot og `production` (v2-prod) her som miljøer
+    // uten timere, og `production` måtte normaliseres til pilot FØR
+    // oppslaget. Begge er lagt ned, og aliaset med dem: navnene er ukjente
+    // nå, og et ukjent navn får ingen timere.
     sjekk('lokal gjør ikke', med('lokal'), false);
-    sjekk('ukjent miljø gjør ikke', med('staging'), false);
-    sjekk('usatt gjør ikke', med(undefined), false);
-
-    // ALIASET MÅ NORMALISERES FØR OPPSLAGET, og det kan ikke prøves på de
-    // ekte listene: ingen av dem inneholder et alias-mål ennå. Med et
-    // innsendt sett kan det prøves i dag, og feilen blir fanget nå i stedet
-    // for den dagen pilot legges inn i lista i steg 6.
-    const medSett = (miljo, sett) => {
-        const foer = process.env.MILJO;
-        process.env.MILJO = miljo;
-        try { return plattform.gjelderHer(sett); } finally {
-            if (foer === undefined) delete process.env.MILJO;
-            else process.env.MILJO = foer;
-        }
-    };
-    // EN ALIAS I SELVE EVNELISTA ER EN STILLE NO-OP.
-    //
-    // `miljonavn()` normaliserer FØR oppslaget, så `KJORER_TIMERE` som
-    // inneholder 'production' aldri kan treffe: navnet er allerede blitt
-    // 'pilot'. Oppdaget ved mutasjonstesting 27.10.2026 — mutasjonen som la
-    // 'production' inn i lista endret ingenting, og ingen test kunne se
-    // forskjell på den og originalen.
-    //
-    // Det er ikke en teoretisk pirk: den som vil gi v2-prod timere og skriver
-    // 'production' fordi det er det MILJO er satt til, får en liste som ser
-    // riktig ut og ikke gjør noe.
-    for (const [navn, sett] of [
-        ['KJORER_TIMERE', plattform.KJORER_TIMERE],
-        ['LØSER_KEYVAULT_REFERANSER', plattform.LØSER_KEYVAULT_REFERANSER]
-    ]) {
-        const aliaser = [...sett].filter(m => m in plattform.MILJO_ALIAS);
-        sjekk(`${navn} inneholder ingen alias — de ville aldri truffet`, aliaser, []);
+    for (const gammel of ['pilot', 'production', 'staging']) {
+        sjekk(`${gammel} (ukjent) gjør ikke`, med(gammel), false);
     }
-
-    sjekk('production treffer en liste med pilot i',
-        medSett('production', new Set(['pilot'])), true);
-    sjekk('og treffer ikke en liste med production i',
-        medSett('production', new Set(['production'])), false);
-    sjekk('store bokstaver og mellomrom teller ikke',
-        medSett('  PRODUCTION \n', new Set(['pilot'])), true);
+    sjekk('usatt gjør ikke', med(undefined), false);
+    // Store bokstaver og mellomrom teller ikke — prod skal ikke miste
+    // timerne på en skrivemåte.
+    sjekk('« Prod » kjører timere', med(' Prod '), true);
 }
 
 // ---------- 2. registreringen skjer bare der ----------
@@ -210,11 +172,8 @@ const lastAlle = (miljo) => {
     const forventede = JOBBER.map(j => jobbSchedule(j).schedule).sort();
     sjekk('de registrerte schedulene er registerets', registrerte, forventede);
 
-    // `production` er v2-prod og skal IKKE få timere, selv om lista nå
-    // inneholder `prod`. De to ligner nok til at en manglende normalisering
-    // ville gitt v2-prod nettopp den registreringen som kan ta ned appen —
-    // derfor står den fremst her.
-    for (const miljo of ['production', 'staging']) {
+    // Et miljø uten timere registrerer ingen, og rutene står likevel.
+    for (const miljo of ['lokal', 'staging']) {
         const m = lastAlle(miljo);
         sjekk(`${miljo} registrerer INGEN timer`, m.timere.length, 0);
         // Og rutene er uberørt — vakten skal ikke ha slått ut noe annet.
@@ -274,11 +233,11 @@ const lastAlle = (miljo) => {
     }
 
     // Vakten må stå i HVER fil. En fil som registrerer timeren sin uten
-    // `stotterTimere()` tar ned hele appen i pilot — og de andre filenes
-    // vakter skjuler det ikke.
+    // `stotterTimere()` registrerer den også der timere ikke skal være — og
+    // de andre filenes vakter skjuler det ikke.
     for (const fil of timerFiler) {
         sjekk(`${fil}: registrerer i dev`, lastFil(fil, 'dev').timere.length > 0, true);
-        sjekk(`${fil}: men ikke i pilot`, lastFil(fil, 'pilot').timere.length, 0);
+        sjekk(`${fil}: men ikke lokalt`, lastFil(fil, 'lokal').timere.length, 0);
         sjekk(`${fil}: vakten står rundt registreringen`,
             /if \(stotterTimere\(\)\) \{/.test(utenKommentarer(les('api', 'src', 'functions', fil))), true);
     }

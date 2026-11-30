@@ -1,9 +1,14 @@
 # Key Vault-secrets
 
 Hemmeligheter som hører hjemme i Key Vault: **`kv-skjema-3-dev`** for dev,
-**`kv-fhsskjema-pilot`** for pilot, **`fhs-kv-01`** for prod.
-`config/env.*.json` viser hvilken secret hver app-setting henter verdien sin
-fra.
+**`fhs-kv-01`** for prod. `config/env.*.json` viser hvilken secret hver
+app-setting henter verdien sin fra.
+
+> **Pilot er lagt ned (30.11.2026).** Avsnittene under som handler om pilot
+> og v2-prod — klartekst i SWA Configuration, URL-er med `sig=` — er
+> historikk. Begge miljøene i drift er Function Apps som løser
+> `@Microsoft.KeyVault(...)`-referanser, slik det står om dev rett under.
+> `kv-fhsskjema-pilot` kan slettes når ingenting lenger trengs fra den.
 
 > **Dev er annerledes, og det er poenget med miljøet.** Der er API-et en
 > frittstående Function App, og den LØSER `@Microsoft.KeyVault(...)`-referanser
@@ -64,7 +69,7 @@ fra.
 | `scheduler-key` | `SCHEDULER_KEY` | Eneste sperre foran cron-endepunktene | Ved lekkasje — husk repo-secreten `SCHEDULER_KEY(_PROD)` samtidig |
 | `backup-passphrase` | `BACKUP_PASSPHRASE` | Dekrypterer backupene | **Aldri** uten å ta vare på den gamle — eldre backuper blir ulesbare |
 | `anthropic-api-key` | `ANTHROPIC_API_KEY` | Fakturerbar API-nøkkel for AI-import | Ved lekkasje |
-| `aad-client-secret` | `AAD_CLIENT_SECRET` | Kun pilot. Prod bruker sertifikat, se under | Ved utløp |
+| `aad-client-secret` | `AAD_CLIENT_SECRET` | Ikke i bruk etter 30.11.2026 — var pilot sin. Dev har sin på SWA-ressursen, prod bruker sertifikat, se under | Ved utløp |
 | `graph-client-secret` | `GRAPH_CLIENT_SECRET` | Graph-app for direkte SharePoint-opplasting av backup | Ved utløp |
 
 | `diagnose-flow-url` | `DIAGNOSE_FLOW_URL` | Slår opp eksterne referanser for varslingsdiagnosen | Ved lekkasje |

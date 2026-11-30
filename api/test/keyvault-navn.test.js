@@ -37,10 +37,11 @@ const lesJson = (...p) => JSON.parse(les(...p));
 
 // ---------- 1. kanonisk navn per miljø, lest ut av kilden ----------
 //
-// dev og pilot: KEYVAULT_NAME i inventarfila. prod: KV-referansen i
-// staticwebapp.config.prod.json, som er levende konfigurasjon.
+// dev: KEYVAULT_NAME i inventarfila. prod: KV-referansen i
+// staticwebapp.config.prod.json, som er levende konfigurasjon. Pilot hadde
+// sin egen til den ble lagt ned 30.11.2026 — se UNNTAK.
 const KANONISK = {};
-for (const miljo of ['dev', 'pilot']) {
+for (const miljo of ['dev']) {
     const v = lesJson('config', `env.${miljo}.json`).KEYVAULT_NAME;
     sjekk(`env.${miljo}.json har KEYVAULT_NAME`, !!v, true);
     KANONISK[miljo] = v && v.value;
@@ -58,10 +59,10 @@ for (const miljo of ['dev', 'pilot']) {
     KANONISK.prod = m && m[1];
 }
 
-sjekk('tre miljøer har hvert sitt navn', Object.keys(KANONISK).sort(),
-    ['dev', 'pilot', 'prod']);
-sjekk('og de tre navnene er forskjellige',
-    new Set(Object.values(KANONISK)).size, 3);
+sjekk('to miljøer har hvert sitt navn', Object.keys(KANONISK).sort(),
+    ['dev', 'prod']);
+sjekk('og de to navnene er forskjellige',
+    new Set(Object.values(KANONISK)).size, 2);
 
 // Får env.prod.json en verdi en dag, skal den være den samme. Uten denne
 // kunne prod fått to kilder igjen, uten at noe ble rødt.
@@ -82,6 +83,7 @@ sjekk('og de tre navnene er forskjellige',
 // miljøene, med grunnen i seg. En liste uten grunner blir en liste folk
 // legger nye navn i for å få testen grønn.
 const UNNTAK = {
+    'kv-fhsskjema-pilot': 'v2-dev (pilot) sin vault — miljøet ble lagt ned 30.11.2026, og navnet står igjen i historikk og i rivelista',
     'kv-skjema-3-prod': 'alternativet i kokebokas valg «gjenbruk fhs-kv-01, eller ny» — ikke en vault som finnes',
     'kv-1': 'rad-ID i en testfikstur i jobb-bokforing.test.js, ikke et vault-navn',
     'FHSFunctionKeys': 'sitert fra Microsofts egen dokumentasjon i BESLUTNING-EGEN-FUNCTION-APP.md',
@@ -130,7 +132,7 @@ const ukjente = [...funnet.keys()]
     .filter(n => !kanoniske.has(n) && !(n in UNNTAK))
     .sort()
     .map(n => `${n} (${funnet.get(n)[0]})`);
-sjekk('ingen vault-navn i repoet utenom de tre og de erklærte unntakene',
+sjekk('ingen vault-navn i repoet utenom de kanoniske og de erklærte unntakene',
     ukjente, []);
 
 // Hvert miljøs navn skal faktisk stå et sted — ellers er «kanonisk» et navn

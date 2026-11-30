@@ -88,7 +88,7 @@ const kode = utenKommentarer(rå);
 
     // Endepunktet må være anonymt i SWA-ruta, ellers svarer plattformen 302
     // til innlogging før koden i det hele tatt kjører.
-    for (const f of ['staticwebapp.config.pilot.json', 'staticwebapp.config.prod.json']) {
+    for (const f of ['staticwebapp.config.dev.json', 'staticwebapp.config.prod.json']) {
         const d = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8'));
         const rute = d.routes.find(r => r.route === '/api/team-synk');
         sjekk(`${f}: ruta finnes`, !!rute, true);
