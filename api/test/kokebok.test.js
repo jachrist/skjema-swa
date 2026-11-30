@@ -965,7 +965,8 @@ const BASHISMER = [
 // ---------- 20. secreten kapittel 8 setter, er den workflowen leser ----------
 //
 // 22.10.2026 sa kapittel 8 `gh secret set AZURE_FUNCAPP_CREDENTIALS_PROD`.
-// `deploy-funcapp-pilot.yml` leser `secrets.AZURE_FUNCAPP_CREDENTIALS` i
+// Arbeidsflyten (da `deploy-funcapp-pilot.yml`, fra 30.11.2026 `deploy-v3.yml`)
+// leser `secrets.AZURE_FUNCAPP_CREDENTIALS` i
 // GitHub-MILJØET. En repo-secret med `_PROD` på slutten leses aldri, og
 // deployen ville feilet i `azure/login` med en JSON-feil om en tom verdi —
 // langt fra kommandoen som satte feil navn.
@@ -973,7 +974,7 @@ const BASHISMER = [
 // Navnet leses derfor ut av workflowen, ikke skrevet opp her.
 {
     const wf = fs.readFileSync(
-        path.join(rot, '.github', 'workflows', 'deploy-funcapp-pilot.yml'), 'utf8');
+        path.join(rot, '.github', 'workflows', 'deploy-v3.yml'), 'utf8');
 
     // TO VEIER siden 27.10.2026: publiseringsprofil eller tjenestehovedobjekt.
     // Begge hemmelighetene leses av workflowen, og begge settes i kapittel 8
@@ -1325,7 +1326,6 @@ const BASHISMER = [
     // `includes`, og en mutasjon som døpte om `deploy_api` til
     // `deploy_api_gammel` forble grønn — navnet sto jo fortsatt i fila.
     const kilder = [
-        ['deploy_api', '.github/workflows/deploy-prod.yml', /^\s+deploy_api:/m],
         ['ENTEN_ELLER', 'scripts/vis-appsettings.js', /^const ENTEN_ELLER = \[/m],
         ['INSTANSSPESIFIKKE', 'scripts/vis-appsettings.js',
             /^const INSTANSSPESIFIKKE = new Set\(/m]
@@ -1335,7 +1335,7 @@ const BASHISMER = [
         sjekk(`${navn} er fortsatt erkl\u00e6rt i ${fil}`, m.test(kilde), true);
     }
     // Og at ryddelista nevner dem, så den ikke blir ufullstendig i stillhet.
-    for (const navn of ['deploy_api', 'SWA_URL']) {
+    for (const navn of ['SWA_URL']) {
         sjekk(`ryddelista nevner ${navn}`, ryddes.includes(navn), true);
     }
 

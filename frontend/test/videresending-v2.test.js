@@ -72,7 +72,7 @@ sjekk('vertsnavnet er gentle-dune', v2Vert, 'gentle-dune-00a313603');
 sjekk('vertsnavnet stemmer med kokeboka', les('docs', 'KOKEBOK-PROD-V3.md').includes(`https://${v2Vert}.`), true);
 
 // Den vanlige deployen skal aldri ta med videresendingen.
-sjekk('deploy-prod.yml rører ikke videresending-v2', /videresending-v2/.test(les('.github', 'workflows', 'deploy-prod.yml')), false);
+sjekk('deploy-v3.yml rører ikke videresending-v2', /videresending-v2/.test(les('.github', 'workflows', 'deploy-v3.yml')), false);
 
 console.log(`\n${ok} OK, ${feil} feil`);
 process.exit(feil ? 1 : 0);

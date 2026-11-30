@@ -41,19 +41,20 @@ utrulling dit ruller ut halvferdig arbeid i et miljø ingen ser på.
 
 | Miljø | Arbeidsflyt | Bekreftelse |
 |---|---|---|
-| v3-dev | **Deploy v3 (dev eller prod)**, `miljo = dev` | — |
-| v3-prod | **Deploy v3 (dev eller prod)**, `miljo = prod` | Godkjenning på GitHub-miljøet `prod` |
-| preview | **Deploy v3**, `miljo = preview` | Det GitHub-miljøet `preview` krever |
+| v3-dev | **Deploy v3 (dev, prod eller preview)**, `miljo = dev` | — |
+| v3-prod | **Deploy v3 (dev, prod eller preview)**, `miljo = prod` | Godkjenning på GitHub-miljøet `prod` |
+| preview | **Deploy v3 (dev, prod eller preview)**, `miljo = preview` | Det GitHub-miljøet `preview` krever |
 
 **Deploy v3** (`deploy-v3.yml`, fra 28.11.2026) har to valg: miljøet, og en
 bryter for om API-et skal med. Frontenden rulles alltid ut. Token og Function
 App følger av miljøet, og API-et og frontenden kommer fra samme commit.
 Etterpå sjekkes `/js/config.js` og `/api/ping` mot commiten.
 
-De gamle v3-veiene, **Deploy frontend til dev-SWA** og **Deploy API til
-Function App**, står til den nye er prøvd i dev og prod, og slettes da.
-**Deploy prod eller pilot** med `miljo = prod` er nå tilbakeveien til v2-prod
-(se «Tilbakevei» i `KOKEBOK-PROD-V3.md`), ikke måten å rulle ut v3 på.
+Den er eneste deploy-vei fra 30.11.2026. «Deploy frontend til dev-SWA»,
+«Deploy API til Function App» og «Deploy prod eller pilot» er slettet. Den
+siste var også tilbakeveien til v2-prod; den finnes i git-historikken (se
+«Tilbakevei» i `KOKEBOK-PROD-V3.md`). Ved siden av står bare
+«Videresending på v2-prod (gentle-dune)», som ruller ut videresendingssiden.
 
 Deployen gjør, i denne rekkefølgen:
 
@@ -62,7 +63,10 @@ Deployen gjør, i denne rekkefølgen:
   `node_modules`. Røde tester her stopper utrullingen
 - `node scripts/build-config.js <miljø>` — bygger `frontend/js/config.js` og
   `staticwebapp.config.json` for miljøet
-- laster opp til SWA, og verifiserer at `/api/ping` bærer riktig commit
+- ruller ut API-et til Function App-en (hvis bryteren er på), så frontenden
+  til SWA-en
+- verifiserer at `/js/config.js` — og med API-et, `/api/ping` — bærer riktig
+  commit
 
 **8. Endringene er deployet dit du valgte.**
 
@@ -77,24 +81,21 @@ Triggeren er fjernet. Azures egen genererte workflow HAR den, så
 regenererer noen fila, kommer den tilbake av seg selv —
 `api/test/arbeidsflyter.test.js` slår ned på det.
 
-Dette gjelder **bare** preview per PR på pilot. Det navngitte preview-miljøet
-i `deploy-prod.yml` er noe helt annet, og er verdifullt nettopp fordi det har
-sitt eget sett app settings: en ny funksjon eller en endret flyt kan prøves
-mot ekte brukere, team og SharePoint-områder i produksjonstenanten uten å
-røre produksjon.
+Dette gjelder **bare** preview per PR. Å prøve en ny funksjon eller en endret
+flyt mot ekte brukere og data i prod-tenanten gjøres i **preview** — en egen
+stabel med egne innstillinger (`docs/FORSLAG-PREVIEW-MILJO.md`). Det navngitte
+preview-miljøet i den slettede `deploy-prod.yml` hadde samme formål, men delte
+API-et med prod.
 
 ### Når deployen ikke kjører, eller ryker
 
 `paths-ignore` hopper over deploy for rene `.md`- og `docs/`-endringer.
 Berører en commit både kode og dokumentasjon, kjører deployen som normalt.
 
-Ryker deployen, ligger commiten fortsatt i `main`, men pilot har gammel kode.
-Da må en ny commit — eller **Run workflow** fra Actions-fanen — til for å
-rette det. Den knappen er også den du bruker når en innstilling er endret i
-Azure og deployen skal kjøres om igjen uten en ny commit.
-
-Prod er utenfor dette løpet: `deploy-prod.yml` startes bare manuelt, med
-bekreftelsestekst.
+Ryker deployen, ligger commiten fortsatt i `main`, men miljøet har gammel
+kode. Da kjøres **Run workflow** fra Actions-fanen på nytt. Den knappen er også
+den du bruker når en innstilling er endret i Azure og deployen skal kjøres om
+igjen uten en ny commit. Ingen deploy starter av seg selv.
 
 ### Skal grenen slettes etter merge?
 
@@ -249,6 +250,7 @@ manuelt når bruker- og aksepansetest er godkjent på pilot.
 ### Workflows
 
 - **`.github/workflows/deploy-prod.yml`** — «Deploy prod eller pilot».
+  *Slettet 30.11.2026 sammen med pilot; erstattet av `deploy-v3.yml`.*
   Trigges kun manuelt. `miljo` velger tenant, og bekreftelsen må stemme med
   valget: `DEPLOY-PROD` eller `DEPLOY-PILOT`. Bygger med
   `env.<miljø>.json`.

@@ -147,9 +147,8 @@ const skript = les('scripts', 'bygg-dokumentasjon.sh');
         /app_location:\s*"\.\/frontend"/.test(fs.readFileSync(path.join(mappe, f), 'utf8')));
 
     // Antallet er bare en forsikring om at skanningen fant noe — regelen er
-    // de to sjekkene under. Det var 3 til 22.10.2026, da deploy-pilot.yml
-    // ble slått sammen med deploy-prod.yml; nå er det dev og prod/pilot.
-    sjekk('fant deploy-jobbene som laster opp frontend', frontendJobber.length >= 2, true);
+    // de to sjekkene under. Fra 30.11.2026 er det én: deploy-v3.yml.
+    sjekk('fant deploy-jobbene som laster opp frontend', frontendJobber, ['deploy-v3.yml']);
 
     // Siden 26.10.2026 går alle tre gjennom den samme sammensatte actionen.
     // De to linjene sto før i tre filer, og tre kopier av samme regel er
