@@ -155,11 +155,34 @@ $rtArg = @('storage', 'account', 'create', '--name', $RT, '--resource-group', $R
 az @rtArg
 ```
 
-### 2. Function App
+### 2. Function App — i prods Consumption-plan
+
+**I samme plan som prod, ikke en ny.** Første kjøring 30.11.2026 brukte
+`--consumption-plan-location`, som ber CLI-en lage en plan. Den feilet med
+`Cannot find ServerFarm with name NorwayEastLinuxDynamicPlan`, men appen ble
+likevel opprettet — pekende på en plan som ikke fantes. Alt etterpå feilet:
+`identity assign` med `Conflict`, `functionapp update` med «Cannot change
+the site … due to hosting constraints». En Consumption-plan rommer flere
+apper, og hver skalerer for seg, så prods plan er det enkleste. Planen må
+ligge i samme ressursgruppe som appen.
 
 ```powershell
-$faArg = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--consumption-plan-location', $STED, '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--output', 'none')
+$PLAN = az functionapp show --name $PROD_FA --resource-group $RG --query serverFarmId -o tsv
+az appservice plan show --ids $PLAN --query "{navn:name, sku:sku.name, region:location, gruppe:resourceGroup}" -o table
+$faArg = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--plan', $PLAN, '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--disable-app-insights', '--output', 'none')
 az @faArg
+```
+
+Planen skal ha SKU `Y1`, Norway East og `fhs-prod-rg-01`. `--disable-app-insights`
+fordi CLI-en ellers prøver å lage en Application Insights-ressurs, og det
+feilet også i første kjøring (uten å stoppe noe).
+
+**Ble appen laget i en plan som ikke finnes** (feilene over), slett den og
+kjør blokka på nytt. Første linje viser hva som slettes:
+
+```powershell
+az functionapp show --name $FA --resource-group $RG --query "{navn:name, plan:serverFarmId}" -o table
+az functionapp delete --name $FA --resource-group $RG
 ```
 
 ### 3. Prods identitet — ingen ny
@@ -172,7 +195,11 @@ tildeles preview i tillegg, og brukes også til Key Vault-referansene (uten
 $MIID = az identity show --name $MI --resource-group $RG --query id -o tsv
 az functionapp identity assign --name $FA --resource-group $RG --identities $MIID --output none
 az functionapp update --name $FA --resource-group $RG --set "keyVaultReferenceIdentity=$MIID" --output none
+az functionapp show --name $FA --resource-group $RG --query "{navn:name, plan:serverFarmId, kvIdentitet:keyVaultReferenceIdentity}" -o table
 ```
+
+`plan` skal være prods, og `kvIdentitet` ressurs-ID-en til `mi-skjema-3-prod`
+— ikke `SystemAssigned`.
 
 ### 4. SWA
 
