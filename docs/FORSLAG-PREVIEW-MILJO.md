@@ -111,6 +111,13 @@ Skrevet 30.11.2026 for Cloud Shell (PowerShell), etter samme mønster som
 kommandoene er satt sammen av dem som er prøvd for prod (kapittel 1–8 i
 kokeboka), med `preview` i navnene.
 
+> **Variabelnavn i PowerShell skiller ikke på store og små bokstaver.**
+> `$rt` og `$RT` er SAMME variabel. Første utgave av denne lista lagde
+> argumentlista i `$rt` og `$fa`, og overskrev dermed navnene `$RT` og `$FA`:
+> lagringskontoen ble opprettet, men Function App-kommandoen fikk en liste der
+> navnet skulle stå, og feilet med `unrecognized arguments` (30.11.2026).
+> Argumentlistene heter nå `$rtArg` og `$faArg`.
+
 Krever samme roller som prod-oppsettet (kapittel 0.1 i kokeboka), og `gh`
 logget inn (`gh auth login`) for trinn 6. **Cloud Shell mister variablene**
 mellom økter: kjør trinn 0 på nytt etter en pause.
@@ -144,15 +151,15 @@ Preview sine DATA ligger i prod-kontoen. Denne er bare for Functions-verten
 (`AzureWebJobsStorage`), som i prod.
 
 ```powershell
-$rt = @('storage', 'account', 'create', '--name', $RT, '--resource-group', $RG, '--location', $STED, '--sku', 'Standard_LRS', '--kind', 'StorageV2', '--min-tls-version', 'TLS1_2', '--allow-blob-public-access', 'false', '--output', 'none')
-az @rt
+$rtArg = @('storage', 'account', 'create', '--name', $RT, '--resource-group', $RG, '--location', $STED, '--sku', 'Standard_LRS', '--kind', 'StorageV2', '--min-tls-version', 'TLS1_2', '--allow-blob-public-access', 'false', '--output', 'none')
+az @rtArg
 ```
 
 ### 2. Function App
 
 ```powershell
-$fa = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--consumption-plan-location', $STED, '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--output', 'none')
-az @fa
+$faArg = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--consumption-plan-location', $STED, '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--output', 'none')
+az @faArg
 ```
 
 ### 3. Prods identitet — ingen ny
