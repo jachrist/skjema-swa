@@ -729,6 +729,10 @@ for (const fil of deployer) {
     sjekk('v3: Function App-en følger miljøet, og preview heter -we',
         /APPNAVN: \$\{\{ inputs\.miljo == 'preview' && 'fa-skjema-3-preview-we' \|\| format\('fa-skjema-3-\{0\}', inputs\.miljo\) \}\}/.test(w), true);
     // Den ødelagte appen fra 30.11.2026 skal aldri få en deploy.
+    // Uten profil faller jobben tilbake på tjenestehovedobjektet, og feilen
+    // «doesn't exist» peker da på feil ting. Advarselen skal navngi miljøet.
+    sjekk('v3: manglende profil gir en advarsel med miljøet',
+        /::warning::Ingen AZURE_FUNCAPP_PUBLISH_PROFILE i GitHub-miljøet «\$MILJO»/.test(w), true);
     sjekk('v3: den ødelagte fa-skjema-3-preview er ikke et mål', /fa-skjema-3-preview['"\s]/.test(w.replace(/^\s*#.*$/gm, '')), false);
     sjekk('v3: ingen Managed Functions på SWA-en', /api_location: ""/.test(w) && !/api_location: "api"/.test(w), true);
 
