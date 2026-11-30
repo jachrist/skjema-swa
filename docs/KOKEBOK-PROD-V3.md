@@ -1145,17 +1145,16 @@ ikke, og det er derfor v2 har klartekst.
 seg når appen prøver å løse dem. Generer dem i stedet:
 
 ```powershell
-node scripts/vis-appsettings.js prod --kommandoer --vault $KV --velg GRAPH_CLIENT_CERT_PEM --velg STORAGE_ACCOUNT_NAME
+node scripts/vis-appsettings.js prod --kommandoer --vault $KV --velg GRAPH_CLIENT_CERT_PEM
 ```
 
-**To `--velg`, fordi to par utelukker hverandre.** Det andre er lagringen:
-`STORAGE_CONNECTION_STRING` mot `STORAGE_ACCOUNT_NAME`. Settes strengen,
-vinner den i `lagringsvalg.js` — og den leser til og med KONTONAVNET ut av
-strengen, så `STORAGE_ACCOUNT_NAME` kan peke på en annen konto uten at noe
-sier fra. v3 skal gå på identitet (kapittel 9, punkt 3), så strengen skal
-stå tom.
+**Lagringen trenger ikke noe valg lenger.** Til 30.11.2026 var det et
+`--velg STORAGE_ACCOUNT_NAME` her også, fordi tilkoblingsstrengen vant i
+`lagringsvalg.js` når den var satt. Nå leses den ikke i drift (dev, prod,
+preview) — identiteten med `STORAGE_ACCOUNT_NAME` er eneste vei — og
+inventaret kaller strengen `valgfri`.
 
-Det første `--velg` er der fordi Graph-legitimasjonen finnes i to varianter, og
+`--velg` er der fordi Graph-legitimasjonen finnes i to varianter, og
 inventaret bærer begge: **`GRAPH_CLIENT_SECRET`** (pilot og prod v2) og
 **`GRAPH_CLIENT_CERT_PEM`** (v3, etter 0.4). Uten flagget genereres
 hemmeligheten — og settes den, vinner den i `tokenKropp()`, så sertifikatet
@@ -1221,7 +1220,7 @@ når hver av dem står på Function App-en, og det er en sammenligning, ikke en
 magefølelse:
 
 ```powershell
-node scripts/vis-appsettings.js prod --navn --velg GRAPH_CLIENT_CERT_PEM --velg STORAGE_ACCOUNT_NAME | Set-Content krav.txt
+node scripts/vis-appsettings.js prod --navn --velg GRAPH_CLIENT_CERT_PEM | Set-Content krav.txt
 $arg = @(
     'functionapp', 'config', 'appsettings', 'list',
     '--name', $FA, '--resource-group', $RG,
@@ -1280,7 +1279,9 @@ positiv er en liste folk slutter å lese.
 > **Har du klonen fra før: `git pull` først.** Inventaret og `--velg`-gruppene
 > endrer seg mens kjøringen pågår, og en klone i Cloud Shell blir liggende.
 > 22.10.2026 ga en gammel klone «`--velg STORAGE_ACCOUNT_NAME`: ikke et navn
-> i en enten/eller-gruppe» — navnet var riktig, skriptet var gammelt.
+> i en enten/eller-gruppe» — navnet var riktig, skriptet var gammelt. (Fra
+> 30.11.2026 er det omvendt: lagringsparet er borte, og det er `--velg
+> STORAGE_ACCOUNT_NAME` som er gammelt.)
 
 **Rydd opp etterpå.** De to filene er et øyeblikksbilde av en liste som har
 en kilde — inventaret — og en kopi som blir liggende, blir lest som fasit en
@@ -1308,7 +1309,8 @@ SWA-en. I v3 gjør det ikke det, og **seks av de sju leses av API-et selv:**
 
 | Variabel | Leses av | Står den ikke på Function App-en |
 |---|---|---|
-| `STORAGE_ACCOUNT_NAME` | `lib/lagringsvalg.js` | identitetsveien slår aldri inn — lagringen faller til tilkoblingsstreng, eller feiler |
+| `STORAGE_ACCOUNT_NAME` | `lib/lagringsvalg.js` | lagringen er ukonfigurert — i drift er identiteten eneste vei (fra 30.11.2026) |
+| `AZURE_CLIENT_ID` | `@azure/identity` og `lib/lagringsvalg.js` | SDK-en leter etter en system-assigned identitet, og lagring og flytkall feiler |
 | `ADMIN_UPNS` | `lib/auth.js` (`erAdmin`) | ingen er administrator |
 | `GRAPH_TENANT_ID` | `lib/graph-opplast.js` | backupen hopper over Graph-veien |
 | `GRAPH_CLIENT_ID` | `lib/graph-opplast.js` | samme |
@@ -2515,11 +2517,12 @@ versjoner kjører samtidig, eller fordi pilot har en annen arkitektur:
 
 | Kan strykes | Hvorfor det står der nå |
 |---|---|
-| `--velg`-mekanismen og begge enten/eller-parene | Inventaret bærer både hemmelighet og sertifikat, både tilkoblingsstreng og kontonavn, fordi pilot og v2 bruker den ene og v3 den andre. Steg 6 i `BESLUTNING-EGEN-FUNCTION-APP.md` river gaffelen |
+| ~~**Lagringsgaffelen**~~ — **revet 30.11.2026**: `lagringsvalg.js` leser ikke `STORAGE_CONNECTION_STRING` i dev, prod eller preview (`DRIFTSMILJOER` i `lib/plattform.js`); står den der, sier helsesjekken fra. Lagringsparet er ute av `ENTEN_ELLER`, og strengen er `valgfri` i inventaret. Lokalt (`func start` mot Azurite) virker strengen som før. Igjen i Azure: secreten `storage-connection-string` i `fhs-kv-01`, som ingen driftsapp leser — men den er v2-prods lagringsnøkkel, så **roter kontonøkkelen** før den slettes | Pilot og v2 gikk på tilkoblingsstreng, v3 på identitet |
+| `--velg`-mekanismen og Graph-paret (`GRAPH_CLIENT_SECRET` mot `GRAPH_CLIENT_CERT_PEM`) | **Blir stående**: dev bruker hemmeligheten, prod-registreringen sertifikatet. Det er et valg per instans, ikke en rest etter v2 |
 | ~~`deploy_api`-valget i `deploy-prod.yml`~~ — **borte 30.11.2026** med arbeidsflyten | Finnes bare fordi v2 kjører API-et på SWA-en og v3 ikke gjør det |
 | ~~`KUN_I_MILJO` for `AAD_CLIENT_ID`~~ — **fjernet 30.11.2026**, sammen med `AAD_*` i helsesjekken | Erklæringen beskriver v2-arkitekturen, inventaret v3. De kan ikke bli enige før v2 er borte |
 | ~~`AAD_CLIENT_SECRET` i prod-inventaret~~ — **fjernet 30.11.2026** | Står igjen bare fordi pilot bruker secret-navnet |
-| `SWA_URL` som instansspesifikk | Relevant bare under parallellkjøring |
+| `SWA_URL` som instansspesifikk | **Blir stående** (vurdert 30.11.2026): preview har samme inventar som prod, men sin egen adresse |
 | 0.3 og 0.5 i sin helhet | Begge handler om å dele ressursgruppe og app-registreringer med v2 |
 | ~~**Pilot-konfigurasjonen**~~ — **fjernet 30.11.2026**: `env.pilot.json`, `staticwebapp.config.pilot.json`, `pilot` i `build-config.js` og `KJENTE_MILJOER`, CI bygger dev. Prod står nå i `LØSER_KEYVAULT_REFERANSER`, så helsesjekken gir riktig råd der | Pilot var v2-dev |
 | ~~`production` i `MILJO_ALIAS`~~ — **fjernet 30.11.2026**, med hele aliaset og `pilot` i miljølistene | v2-prods `MILJO`. Aliaset får den til å lese som pilot, og må stå så lenge v2-prod finnes |

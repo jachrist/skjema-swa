@@ -90,53 +90,27 @@ for (const miljo of ['dev', 'prod']) {
     }
 }
 
-// ---------- 2b. lagringsparet: strengen vinner, og den er standardvalget ----------
+// ---------- 2b. lagringsparet er IKKE et enten/eller lenger ----------
 //
-// Samme form som GRAPH-paret, og den sto i repoet lenge før den ble erklært:
-// `lagringsvalg.js` tar tilkoblingsstrengen når den er satt, og leser da til
-// og med KONTONAVNET ut av strengen. `STORAGE_ACCOUNT_NAME` blir ikke bare
-// ignorert — den kan peke på en annen konto uten at noe sier fra.
+// Det sto her fra 22.10.2026 til 30.11.2026: tilkoblingsstrengen vant i
+// `lagringsvalg.js`, og kokeboka måtte velge kontonavnet eksplisitt. Nå
+// leses strengen ikke i drift, så det finnes ikke noe valg å ta. Kommer paret
+// tilbake, er det et tegn på at gaffelen er det også.
 {
-    const kilde = fs.readFileSync(
-        path.join(rot, 'api', 'src', 'lib', 'lagringsvalg.js'), 'utf8');
-
-    // Navnene leses ut av modulen, ikke skrevet opp her.
-    const streng = /const STRENG_VAR = '([^']+)'/.exec(kilde);
-    const konto = /const KONTO_VAR = '([^']+)'/.exec(kilde);
-    sjekk('fant begge variabelnavnene i lagringsvalg.js',
-        !!streng && !!konto, true);
-
-    if (streng && konto) {
-        const gruppe = gruppenTil(streng[1]);
-        sjekk('lagringsparet er erklært', !!gruppe, true);
-        if (gruppe) {
-            sjekk('og begge navnene er med',
-                gruppe.slice().sort(), [streng[1], konto[1]].sort());
-
-            // Hvem som vinner, AVGJØRES VED Å KJØRE funksjonen med begge
-            // satt. Første utgave sammenlignet posisjonen til to tekstlige
-            // `if`-linjer, og en mutasjon som la inn en ny gren foran dem
-            // forble grønn — proxyen målte ikke oppførselen.
-            const { lagringsvalg } = require(
-                path.join(rot, 'api', 'src', 'lib', 'lagringsvalg.js'));
-            sjekk('lagringsvalg er eksportert', typeof lagringsvalg, 'function');
-
-            const begge = lagringsvalg({
-                [streng[1]]: 'DefaultEndpointsProtocol=https;AccountName=stfrastrengen;'
-                    + 'AccountKey=xx;EndpointSuffix=core.windows.net',
-                [konto[1]]: 'stfrakontonavn'
-            });
-            sjekk('med BEGGE satt vinner tilkoblingsstrengen',
-                begge.maate, 'tilkoblingsstreng');
-            // Og kontoen leses ut av strengen, ikke av KONTO_VAR. Det er
-            // grunnen til at paret er et enten/eller og ikke en preferanse:
-            // de to kan peke på hver sin konto.
-            sjekk('og kontonavnet kommer fra strengen',
-                begge.konto, 'stfrastrengen');
-
-            const vinner = begge.maate === 'tilkoblingsstreng' ? streng[1] : konto[1];
-            sjekk('den som vinner, er standardvalget', gruppe[0], vinner);
-        }
+    sjekk('lagringsparet er ikke en gruppe',
+        [gruppenTil('STORAGE_CONNECTION_STRING'), gruppenTil('STORAGE_ACCOUNT_NAME')], [null, null]);
+    const { lagringsvalg } = require(path.join(rot, 'api', 'src', 'lib', 'lagringsvalg.js'));
+    const begge = lagringsvalg({
+        MILJO: 'prod',
+        STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=stfrastrengen;'
+            + 'AccountKey=xx;EndpointSuffix=core.windows.net',
+        STORAGE_ACCOUNT_NAME: 'stfrakontonavn'
+    });
+    sjekk('fordi kontonavnet vinner i drift', [begge.maate, begge.konto], ['managed-identity', 'stfrakontonavn']);
+    for (const m of ['prod', 'preview']) {
+        const inv = JSON.parse(fs.readFileSync(path.join(rot, 'config', `env.${m}.json`), 'utf8'));
+        sjekk(`env.${m}.json: strengen er valgfri, ikke en referanse`,
+            [inv.STORAGE_CONNECTION_STRING?.valgfri, inv.STORAGE_CONNECTION_STRING?.keyvault], [true, undefined]);
     }
 }
 

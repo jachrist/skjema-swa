@@ -112,9 +112,10 @@ const STRENG = `DefaultEndpointsProtocol=https;AccountName=${KONTO};AccountKey=O
     sjekk('streng satt → streng',
         lv.lagringsvalg({ STORAGE_CONNECTION_STRING: STRENG }).maate, 'tilkoblingsstreng');
 
-    // Begge satt: strengen vinner. Det er den viktigste retningen i hele
-    // filen. Pilot og prod har BEGGE verdiene i inventaret, og ville byttet
-    // til en identitet som ikke finnes der i samme øyeblikk dette ble merget.
+    // Begge satt UTENFOR drift (lokalt, eller uten MILJO): strengen vinner,
+    // slik at `func start` med Azurite-strengen ikke faller over på
+    // utviklerens egen `az login` mot et ekte lager. I drift er det motsatt —
+    // se 1b.
     sjekk('begge satt → strengen vinner',
         lv.lagringsvalg({ STORAGE_CONNECTION_STRING: STRENG, STORAGE_ACCOUNT_NAME: KONTO }).maate,
         'tilkoblingsstreng');
@@ -170,6 +171,35 @@ const STRENG = `DefaultEndpointsProtocol=https;AccountName=${KONTO};AccountKey=O
         false);
     sjekk('og clientId følger med i valget',
         lv.lagringsvalg({ STORAGE_ACCOUNT_NAME: KONTO, AZURE_CLIENT_ID: KLIENTID }).klientId, KLIENTID);
+}
+
+// ---------- 1b. i drift leses strengen ikke ----------
+//
+// Gaffelen ble revet 30.11.2026: alle driftsmiljøene går på identitet, målt
+// i prod («lagring: managed-identity, fhsprodrg01abdd»). En streng som står
+// igjen i en app setting skal verken vinne i stillhet eller ta miljøet ned.
+{
+    const { DRIFTSMILJOER, KJENTE_MILJOER } = require('../src/lib/plattform');
+    sjekk('driftsmiljøene er alle kjente unntatt lokal',
+        [...KJENTE_MILJOER].filter(m => m !== 'lokal').sort(), [...DRIFTSMILJOER].sort());
+    for (const m of ['dev', 'prod', 'preview', ' Prod ']) {
+        const env = { MILJO: m, STORAGE_CONNECTION_STRING: STRENG, STORAGE_ACCOUNT_NAME: KONTO };
+        const valg = lv.lagringsvalg(env);
+        sjekk(`${m.trim()}: begge satt → identiteten`, valg.maate, 'managed-identity');
+        sjekk(`${m.trim()}: og det sies at strengen står der`, /STORAGE_CONNECTION_STRING er satt, men leses ikke/.test(valg.grunn), true);
+        sjekk(`${m.trim()}: ingen streng å hente`, lv.tilkoblingsstreng(env), '');
+        sjekk(`${m.trim()}: kontoen er STORAGE_ACCOUNT_NAME`, lv.miljoetsKonto(env), KONTO);
+        sjekk(`${m.trim()}: bare streng → ukonfigurert, ikke delt nøkkel`,
+            lv.lagringsvalg({ MILJO: m, STORAGE_CONNECTION_STRING: STRENG }).maate, 'ukonfigurert');
+    }
+    sjekk('drift uten streng: ingen advarsel',
+        /leses ikke/.test(lv.lagringsvalg({ MILJO: 'prod', STORAGE_ACCOUNT_NAME: KONTO }).grunn), false);
+    sjekk('lokal: strengen vinner fortsatt',
+        lv.lagringsvalg({ MILJO: 'lokal', STORAGE_CONNECTION_STRING: STRENG, STORAGE_ACCOUNT_NAME: KONTO }).maate,
+        'tilkoblingsstreng');
+    // Og grunnen bærer aldri nøkkelen, heller ikke når den ignoreres.
+    sjekk('advarselen lekker ikke nøkkelen',
+        JSON.stringify(lv.lagringsvalg({ MILJO: 'prod', STORAGE_CONNECTION_STRING: STRENG })).includes('OPPDIKTET'), false);
 }
 
 // ---------- 2. valget lekker ikke nøkkelen ----------

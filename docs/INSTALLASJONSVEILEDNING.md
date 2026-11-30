@@ -483,7 +483,7 @@ Kokeboka **4**, **4.0–4.3**. Først Key Vault-referansene og de faste
 verdiene, generert fra inventaret og kjørt direkte:
 
 ```powershell
-node scripts/vis-appsettings.js prod --kommandoer --vault $KV --velg GRAPH_CLIENT_CERT_PEM --velg STORAGE_ACCOUNT_NAME | Out-String | Invoke-Expression
+node scripts/vis-appsettings.js prod --kommandoer --vault $KV --velg GRAPH_CLIENT_CERT_PEM | Out-String | Invoke-Expression
 ```
 
 Så fjernes referansene til hemmeligheter som ikke finnes i vaulten (hoppet
@@ -528,7 +528,7 @@ az staticwebapp appsettings set --name $SWA --resource-group $RG --setting-names
 **Kontroll** — sammenligner navn, aldri verdier (4.2):
 
 ```powershell
-node scripts/vis-appsettings.js prod --navn --velg GRAPH_CLIENT_CERT_PEM --velg STORAGE_ACCOUNT_NAME | Set-Content krav.txt
+node scripts/vis-appsettings.js prod --navn --velg GRAPH_CLIENT_CERT_PEM | Set-Content krav.txt
 $arg = @('functionapp', 'config', 'appsettings', 'list', '--name', $FA, '--resource-group', $RG, '--query', '[].name', '-o', 'tsv')
 az @arg | Set-Content satt.txt
 Compare-Object (Get-Content krav.txt | Sort-Object) (Get-Content satt.txt | Sort-Object)
