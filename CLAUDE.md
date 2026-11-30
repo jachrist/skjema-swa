@@ -137,9 +137,15 @@ brukeren merger, blir liggende igjen.
 |---|---|---|---|---|
 | **dev** | lenket Function App (`fa-skjema-3-dev`) | `dev` | `env.dev.json` | se inventaret |
 | **prod** | lenket Function App (`fa-skjema-3-prod`) | `prod` | `env.prod.json` | `fhs-kv-01` |
+| **preview** | lenket Function App (`fa-skjema-3-preview`) | `preview` | `env.preview.json` | `fhs-kv-01` |
 
 Dev er der testbrukere med ulike roller finnes. Prod er www.fskjema.no.
-Deploy er manuell, med «Deploy v3 (dev eller prod)» (`deploy-v3.yml`): API-et
+**Preview** (besluttet 30.11.2026, `docs/FORSLAG-PREVIEW-MILJO.md`) er en egen
+stabel i prod-tenanten mot de **ekte prod-dataene**, for å prøve endringer og
+nye flytversjoner. Bare admin kommer inn — SWA-konfigurasjonen avledes av prod
+sin i `scripts/preview-swa-config.js`, uten egen fil. **Preview kjører aldri
+timere** (`preview` står ikke i `KJORER_TIMERE`); jobbene kjøres med «Kjør nå».
+Deploy er manuell, med «Deploy v3» (`deploy-v3.yml`): API-et
 og frontenden fra samme commit, med en bryter for API-et. Prod krever
 Environment approval.
 

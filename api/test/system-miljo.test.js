@@ -170,7 +170,7 @@ const før = process.env.MILJO;
 
     // Fila heter etter miljøet, og MILJO skal si det samme. env.pilot.json sa
     // `MILJO=production` til 27.10.2026, mens pilot faktisk svarte `pilot`.
-    for (const m of ['dev', 'prod']) {
+    for (const m of ['dev', 'prod', 'preview']) {
         const verdi = JSON.parse(fs.readFileSync(path.join(rot, 'config', `env.${m}.json`), 'utf8')).MILJO?.value;
         sjekk(`env.${m}.json: MILJO er ${m}`, verdi, m);
     }

@@ -1,4 +1,4 @@
-name: Deploy v3 (dev eller prod)
+name: Deploy v3 (dev, prod eller preview)
 
 # Én utrulling for v3: API-et til Function App-en og frontenden til SWA-en,
 # FRA SAMME COMMIT. Laget 28.11.2026, etter cutover.
@@ -17,12 +17,19 @@ name: Deploy v3 (dev eller prod)
 #
 # Valgene er bare MILJØET og OM API-ET skal med. Resten følger av miljøet:
 #
-#   | miljø | SWA-token                               | Function App     |
-#   |-------|-----------------------------------------|------------------|
-#   | dev   | AZURE_STATIC_WEB_APPS_API_TOKEN_DEV     | fa-skjema-3-dev  |
-#   | prod  | AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3 | fa-skjema-3-prod |
+#   | miljø   | SWA-token                               | Function App        |
+#   |---------|-----------------------------------------|---------------------|
+#   | dev     | AZURE_STATIC_WEB_APPS_API_TOKEN_DEV     | fa-skjema-3-dev     |
+#   | prod    | AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3 | fa-skjema-3-prod    |
+#   | preview | AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW | fa-skjema-3-preview |
 #
 # Prod krever godkjenning på GitHub-miljøet «prod», som før.
+#
+# PREVIEW (fra 30.11.2026, docs/FORSLAG-PREVIEW-MILJO.md) er en egen stabel i
+# prod-tenanten mot prod-dataene, der bare admin kommer inn. SWA-konfigurasjonen
+# avledes av prod sin (scripts/preview-swa-config.js). Den sammenlignes med
+# prod-tokenet begge veier: lander preview-frontenden på prod, slipper bare
+# admin inn i produksjon.
 
 on:
   workflow_dispatch:
@@ -32,7 +39,7 @@ on:
         required: true
         default: 'dev'
         type: choice
-        options: [dev, prod]
+        options: [dev, prod, preview]
       deploy_api:
         description: 'Rull ut API-et til Function App-en også (frontenden rulles alltid ut)'
         required: false
@@ -46,7 +53,7 @@ jobs:
     env:
       MILJO: ${{ inputs.miljo }}
       # Navnene, ett sted. Verdiene slås opp med secrets[env.…] der de trengs.
-      SWA_TOKEN_NAVN: ${{ inputs.miljo == 'prod' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3' || 'AZURE_STATIC_WEB_APPS_API_TOKEN_DEV' }}
+      SWA_TOKEN_NAVN: ${{ inputs.miljo == 'prod' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3' || inputs.miljo == 'preview' && 'AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW' || 'AZURE_STATIC_WEB_APPS_API_TOKEN_DEV' }}
       APPNAVN: fa-skjema-3-${{ inputs.miljo }}
       # Se deploy-funcapp-pilot.yml: publiseringsprofilen vinner når den er
       # satt, ellers tjenestehovedobjektet. Boolsk her, så selve profilen bare
@@ -72,13 +79,26 @@ jobs:
         env:
           SWA_TOKEN: ${{ secrets[env.SWA_TOKEN_NAVN] }}
           V2_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROD }}
+          PROD_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3 }}
+          PREVIEW_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW }}
         run: |
           if [ -z "$SWA_TOKEN" ]; then
             echo "::error::Hemmeligheten «$SWA_TOKEN_NAVN» finnes ikke, eller er tom. Legg den inn under Settings → Secrets → Actions (repo eller miljøet «$MILJO»)."
             exit 1
           fi
-          if [ "$MILJO" = "prod" ] && [ -n "$V2_TOKEN" ] && [ "$SWA_TOKEN" = "$V2_TOKEN" ]; then
+          if [ "$MILJO" != "dev" ] && [ -n "$V2_TOKEN" ] && [ "$SWA_TOKEN" = "$V2_TOKEN" ]; then
             echo "::error::$SWA_TOKEN_NAVN har samme verdi som v2-prod sitt token (AZURE_STATIC_WEB_APPS_API_TOKEN_PROD). Frontenden ville landet på gentle-dune. Stopper."
+            exit 1
+          fi
+          # Preview og prod er to SWA-er i samme tenant. Er tokenene like,
+          # lander den ene på den andre: preview-konfigurasjonen i prod
+          # slipper bare admin inn i produksjon.
+          if [ "$MILJO" = "preview" ] && [ -n "$PROD_TOKEN" ] && [ "$SWA_TOKEN" = "$PROD_TOKEN" ]; then
+            echo "::error::AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW har samme verdi som prod sitt token. Preview ville landet på prod-SWA-en. Stopper."
+            exit 1
+          fi
+          if [ "$MILJO" = "prod" ] && [ -n "$PREVIEW_TOKEN" ] && [ "$SWA_TOKEN" = "$PREVIEW_TOKEN" ]; then
+            echo "::error::AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3 har samme verdi som preview sitt token. Prod ville landet på preview-SWA-en. Stopper."
             exit 1
           fi
 
@@ -175,6 +195,15 @@ jobs:
               echo "::error::Frontenden landet på gentle-dune (v2-prod), ikke på v3. Tokenet $SWA_TOKEN_NAVN tilhører feil SWA. Kjør «Videresending på v2-prod» for å legge videresendingen tilbake."
               exit 1 ;;
           esac
+          # Preview sin frontend slipper bare admin inn. Landet den på prod
+          # (kind-mud), må prod rulles ut på nytt med en gang.
+          if [ "$MILJO" = "preview" ]; then
+            case "$MAAL" in
+              *kind-mud*|*fskjema.no*)
+                echo "::error::Preview-frontenden landet på PROD ($MAAL). Bare admin slipper inn der nå. Kjør «Deploy v3» med miljo=prod med en gang."
+                exit 1 ;;
+            esac
+          fi
           echo "Forventer $KORT på $MAAL"
 
           frontend() {

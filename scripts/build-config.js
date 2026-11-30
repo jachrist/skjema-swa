@@ -5,14 +5,15 @@
  *
  * Bruk:  node scripts/build-config.js dev
  *        node scripts/build-config.js prod
+ *        node scripts/build-config.js preview
  *        node scripts/build-config.js lokal
  */
 const fs = require('fs');
 const path = require('path');
 
 const miljo = process.argv[2];
-if (!['dev', 'prod', 'lokal'].includes(miljo)) {
-    console.error('Bruk: node scripts/build-config.js <dev|prod|lokal>');
+if (!['dev', 'prod', 'preview', 'lokal'].includes(miljo)) {
+    console.error('Bruk: node scripts/build-config.js <dev|prod|preview|lokal>');
     process.exit(1);
 }
 
@@ -82,9 +83,22 @@ console.log(`Skrev ${utFil} for miljø=${miljo}`);
 console.log(`Publiserte ${Object.keys(publicVerdier).length} public-verdier: ${Object.keys(publicVerdier).join(', ')}`);
 
 // Kopier riktig staticwebapp.config.<miljø>.json → staticwebapp.config.json
-// Pilot og prod har ulik auth-konfig (ClientSecret vs sertifikat via KV).
+// Dev og prod har ulik auth-konfig (klienthemmelighet mot sertifikat via KV).
+//
+// PREVIEW HAR INGEN EGEN FIL. Den avledes av prod sin, med bare admin
+// slippet inn — se scripts/preview-swa-config.js.
+const swaMal = [
+    path.join(__dirname, '..', 'staticwebapp.config.json'),
+    path.join(__dirname, '..', 'frontend', 'staticwebapp.config.json')
+];
 const swaConfigKilde = path.join(__dirname, '..', `staticwebapp.config.${miljo}.json`);
-if (fs.existsSync(swaConfigKilde)) {
+if (miljo === 'preview') {
+    const { previewKonfig } = require('./preview-swa-config');
+    const prodFil = path.join(__dirname, '..', 'staticwebapp.config.prod.json');
+    const tekst = JSON.stringify(previewKonfig(JSON.parse(fs.readFileSync(prodFil, 'utf8'))), null, 4) + '\n';
+    for (const m of swaMal) fs.writeFileSync(m, tekst);
+    console.log(`Avledet preview-konfigurasjonen fra staticwebapp.config.prod.json → ${swaMal.map(m => path.relative(path.join(__dirname, '..'), m)).join(' og ')}`);
+} else if (fs.existsSync(swaConfigKilde)) {
     // SWA leser staticwebapp.config.json fra app_location — som er frontend/,
     // ikke repo-roten. Kopien i roten er derfor bare til lesing og lokal
     // referanse; det er den i frontend/ plattformen faktisk bruker.
@@ -92,12 +106,8 @@ if (fs.existsSync(swaConfigKilde)) {
     // Sto den bare i roten, ble hele fila ignorert i stillhet: ingen
     // ruteregler, ingen globale headere, og innloggingen falt tilbake til
     // SWA sin innebygde AAD-provider mot /common/. Alt så ut til å virke.
-    const mal = [
-        path.join(__dirname, '..', 'staticwebapp.config.json'),
-        path.join(__dirname, '..', 'frontend', 'staticwebapp.config.json')
-    ];
-    for (const m of mal) fs.copyFileSync(swaConfigKilde, m);
-    console.log(`Kopierte staticwebapp.config.${miljo}.json → ${mal.map(m => path.relative(path.join(__dirname, '..'), m)).join(' og ')}`);
+    for (const m of swaMal) fs.copyFileSync(swaConfigKilde, m);
+    console.log(`Kopierte staticwebapp.config.${miljo}.json → ${swaMal.map(m => path.relative(path.join(__dirname, '..'), m)).join(' og ')}`);
 } else if (miljo !== 'lokal') {
     console.warn(`ADVARSEL: ${swaConfigKilde} finnes ikke — beholder eksisterende staticwebapp.config.json`);
 }
