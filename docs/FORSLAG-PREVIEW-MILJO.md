@@ -2,7 +2,7 @@
 
 Skrevet 30.11.2026, etter at pilot ble lagt ned. **Besluttet samme dag:
 alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»).
-Ressursene i Azure finnes ikke ennå — oppsettet står nederst.
+Ressursene i Azure finnes ikke ennå — kommandoene står nederst.
 
 | Spørsmål | Beslutning |
 |---|---|
@@ -103,49 +103,221 @@ det rett ut, så sjekk i portalen før den avvises helt.
 - `api/test/preview-miljo.test.js` krever alt dette, mot den ekte
   prod-konfigurasjonen.
 
-## Oppsett i Azure (ikke gjort)
+## Oppsett i Azure — kommandoene
 
-Kommandoene står i `KOKEBOK-PROD-V3.md`, og er de samme som for prod med
-`preview` i navnene. Det som skiller seg ut, er i fet skrift.
+Skrevet 30.11.2026 for Cloud Shell (PowerShell), etter samme mønster som
+`KOKEBOK-PROD-V3.md`: argumentlister i stedet for delte linjer, og
+`--output none` på alt som kan skrive ut hemmeligheter. **Ikke kjørt ennå** —
+kommandoene er satt sammen av dem som er prøvd for prod (kapittel 1–8 i
+kokeboka), med `preview` i navnene.
 
-1. **Function App** `fa-skjema-3-preview`, som i kapittel 3 — Linux
-   Consumption, Node 22, Functions v4, egen lagringskonto for verten
-   (`AzureWebJobsStorage`).
-   - **Ingen ny identitet:** tildel prods user-assigned identitet
-     (`mi-skjema-3-prod`) til appen, og sett `keyVaultReferenceIdentity` til
-     den. Den har allerede rollene på prod-datakontoen og i `fhs-kv-01`.
-2. **App settings** etter `config/env.preview.json`
-   (`node scripts/vis-appsettings.js preview`). Det viktige:
-   - `MILJO=preview` — det er den som holder timerne av.
-   - lagringen: samme verdi og samme vei som i prod.
-   - `SWA_URL`: preview-adressen.
-   - flyt-URL-ene: de nye flytversjonene (prods adresse der det ikke finnes
-     en ny).
-   - `ADMIN_UPNS`: de som skal slippe inn.
-3. **SWA** `swa-skjema-3-preview` på Standard, som i kapittel 5.
-   - Slå på SWA-ens systemidentitet, og gi den **Key Vault Secrets User** og
-     **Key Vault Certificate User** på `fhs-kv-01` (auth-sertifikatet).
-   - `AAD_CLIENT_ID` i SWA-ens app settings, samme som prod.
-4. **Lenk** Function App-en til SWA-en (5.3).
-5. **Entra:** legg `https://<preview-adressen>/.auth/login/aad/callback` til
-   som redirect-URI i app-registreringen.
-6. **GitHub:** miljøet `preview`, med `AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW`
-   og publiseringsprofilen (`AZURE_FUNCAPP_PUBLISH_PROFILE`) for
-   `fa-skjema-3-preview`. Vurder godkjenning som i prod: preview skriver i
-   prod-dataene.
-7. **Flytene:** se at de tåler `miljø: "preview"` i kallet — særlig der
-   Planner-plan, mottakere eller logging velges på miljøet.
-8. **Rull ut** med «Deploy v3», `miljo = preview`.
+Krever samme roller som prod-oppsettet (kapittel 0.1 i kokeboka), og `gh`
+logget inn (`gh auth login`) for trinn 6. **Cloud Shell mister variablene**
+mellom økter: kjør trinn 0 på nytt etter en pause.
 
-**Kontroll etterpå:**
+### 0. Navn, og en kontroll av at prod-navnene stemmer
 
-- `/api/ping` på preview-adressen: `miljø` er `preview`.
-- Administrasjon → Jobber: «Ingen timer i dette miljøet — bruk «Kjør nå»» på
-  alle jobbene. Står det «Timer i appen», er `MILJO` feil — **stopp appen**
-  før natta, ellers kjører utsending og backup dobbelt.
-- Logg inn som en som ikke er admin: du skal havne på siden for avvist
-  tilgang.
-- System-siden: lagringen peker på prod-kontoen.
+```powershell
+$RG       = 'fhs-prod-rg-01'
+$STED     = 'norwayeast'
+$SWASTED  = 'westeurope'
+$FA       = 'fa-skjema-3-preview'
+$RT       = 'stskjema3previewrt'
+$SWA      = 'swa-skjema-3-preview'
+$MI       = 'mi-skjema-3-prod'
+$KV       = 'fhs-kv-01'
+$PROD_FA  = 'fa-skjema-3-prod'
+$PROD_SWA = 'swa-skjema-3-prod'
+$REPO     = 'jachrist/skjema-swa'
+az account show --query name -o tsv
+az functionapp show --name $PROD_FA --resource-group $RG --query name -o tsv
+az staticwebapp show --name $PROD_SWA --resource-group $RG --query defaultHostname -o tsv
+az identity show --name $MI --resource-group $RG --query name -o tsv
+```
+
+De tre siste skal svare med `fa-skjema-3-prod`, `kind-mud-…` og
+`mi-skjema-3-prod`. Svarer én av dem med en feil, er navnet feil — stopp der.
+
+### 1. Lagringskonto for vertens egen bokføring
+
+Preview sine DATA ligger i prod-kontoen. Denne er bare for Functions-verten
+(`AzureWebJobsStorage`), som i prod.
+
+```powershell
+$rt = @('storage', 'account', 'create', '--name', $RT, '--resource-group', $RG, '--location', $STED, '--sku', 'Standard_LRS', '--kind', 'StorageV2', '--min-tls-version', 'TLS1_2', '--allow-blob-public-access', 'false', '--output', 'none')
+az @rt
+```
+
+### 2. Function App
+
+```powershell
+$fa = @('functionapp', 'create', '--name', $FA, '--resource-group', $RG, '--storage-account', $RT, '--consumption-plan-location', $STED, '--runtime', 'node', '--runtime-version', '22', '--functions-version', '4', '--os-type', 'Linux', '--output', 'none')
+az @fa
+```
+
+### 3. Prods identitet — ingen ny
+
+Identiteten har allerede rollene på prod-datakontoen og i `fhs-kv-01`. Den
+tildeles preview i tillegg, og brukes også til Key Vault-referansene (uten
+`keyVaultReferenceIdentity` feiler hver referanse med `MSINotEnabled`).
+
+```powershell
+$MIID = az identity show --name $MI --resource-group $RG --query id -o tsv
+az functionapp identity assign --name $FA --resource-group $RG --identities $MIID --output none
+az functionapp update --name $FA --resource-group $RG --set "keyVaultReferenceIdentity=$MIID" --output none
+```
+
+### 4. SWA
+
+```powershell
+az staticwebapp create --name $SWA --resource-group $RG --location $SWASTED --sku Standard --output none
+$VERT = az staticwebapp show --name $SWA --resource-group $RG --query defaultHostname -o tsv
+"https://$VERT"
+```
+
+### 5. App settings — kopiert fra prod, med `MILJO` og `SWA_URL` byttet
+
+Kopien gjør at lagringen, identiteten (`AZURE_CLIENT_ID`), Key
+Vault-referansene, Graph og flyt-URL-ene er nøyaktig som i prod. Verten sine
+egne innstillinger (`AzureWebJobsStorage`, `WEBSITE_*`, `FUNCTIONS_*`,
+Application Insights) hoppes over — de hører til appen, ikke til miljøet.
+
+**`MILJO=preview` settes i SAMME kall som kopien.** Kopieres prod sin
+`MILJO=prod` over, kjører preview timere mot prod-dataene. Testen krever at
+`preview` aldri får timere, men bare så lenge `MILJO` faktisk er `preview`.
+
+Ingenting skrives ut: verdiene ligger bare i variabelen, og den fjernes etterpå.
+
+```powershell
+$prod = az functionapp config appsettings list --name $PROD_FA --resource-group $RG -o json | ConvertFrom-Json
+$hopp = '^(AzureWebJobsStorage|AzureWebJobsDashboard|FUNCTIONS_.*|WEBSITE_.*|APPLICATIONINSIGHTS_.*|APPINSIGHTS_.*|SCM_.*|MILJO|SWA_URL)$'
+$kopi = @($prod | Where-Object { $_.name -notmatch $hopp } | ForEach-Object { "$($_.name)=$($_.value)" })
+$kopi += 'MILJO=preview'
+$kopi += "SWA_URL=https://$VERT"
+$arg = @('functionapp', 'config', 'appsettings', 'set', '--name', $FA, '--resource-group', $RG, '--settings') + $kopi + @('--output', 'none')
+az @arg
+Remove-Variable prod, kopi, arg
+```
+
+Kontroll — bare navn og de to ikke-hemmelige verdiene:
+
+```powershell
+az functionapp config appsettings list --name $FA --resource-group $RG --query "[?name=='MILJO' || name=='SWA_URL'].{navn:name, verdi:value}" -o table
+$a = az functionapp config appsettings list --name $PROD_FA --resource-group $RG --query "[].name" -o tsv
+$b = az functionapp config appsettings list --name $FA --resource-group $RG --query "[].name" -o tsv
+Compare-Object $a $b
+```
+
+`MILJO` skal være `preview`. `Compare-Object` skal bare vise vertens egne
+innstillinger (`WEBSITE_*`, Application Insights) — ikke noe som `FLYT_`,
+`STORAGE_` eller `GRAPH_`.
+
+**`ADMIN_UPNS` er nå prods.** Den avgjør hvem som kommer inn i preview. Skal
+færre slippe inn, sett den nå:
+
+```powershell
+az functionapp config appsettings set --name $FA --resource-group $RG --settings "ADMIN_UPNS=<upn1>,<upn2>" --output none
+```
+
+Flyt-URL-ene er også prods. Det er riktig til en ny flytversjon finnes; da
+byttes den ene (se «Når en ny flyt skal prøves» under).
+
+### 6. GitHub: miljøet `preview`, publiseringsprofil og SWA-token
+
+Basic auth på SCM må være på FØR profilen hentes (kokeboka 8.1: en profil
+hentet mens den var av, virker ikke).
+
+```powershell
+az resource update --resource-group $RG --name "$FA/scm" --resource-type Microsoft.Web/sites/basicPublishingCredentialsPolicies --set properties.allow=true --api-version 2023-01-01 --output none
+gh api -X PUT "repos/$REPO/environments/preview" --silent
+az functionapp deployment list-publishing-profiles --resource-group $RG --name $FA --xml | gh secret set AZURE_FUNCAPP_PUBLISH_PROFILE --env preview --repo $REPO
+$token = az staticwebapp secrets list --name $SWA --resource-group $RG --query "properties.apiKey" -o tsv
+gh secret set AZURE_STATIC_WEB_APPS_API_TOKEN_PREVIEW --repo $REPO --body $token
+Remove-Variable token
+```
+
+**SWA-tokenet på repo-nivå, ikke i miljøet.** Prod-jobben sammenligner sitt
+token med preview sitt for å stoppe hvis de er like, og den ser bare
+hemmeligheter på repo-nivå eller i sitt eget miljø. Prods token
+(`AZURE_STATIC_WEB_APPS_API_TOKEN_PROD_V3`) ligger på repo-nivå av samme grunn.
+
+Vil du ha godkjenning før en preview-utrulling (preview skriver i
+prod-dataene), legg det inn under *Settings → Environments → preview*.
+
+### 7. SWA-ens identitet, Key Vault-rollene og `AAD_CLIENT_ID`
+
+SWA-en henter auth-sertifikatet fra `fhs-kv-01` med sin EGEN identitet, som
+prod-SWA-en. Samme app-registrering som prod.
+
+```powershell
+$SWAPRINCIPAL = az staticwebapp identity assign --name $SWA --resource-group $RG --query principalId -o tsv
+$KVID = az keyvault show --name $KV --query id -o tsv
+foreach ($rolle in @('Key Vault Secrets User', 'Key Vault Certificate User')) { az role assignment create --assignee-object-id $SWAPRINCIPAL --assignee-principal-type ServicePrincipal --role $rolle --scope $KVID --output none }
+$APPID = az staticwebapp appsettings list --name $PROD_SWA --resource-group $RG --query "properties.AAD_CLIENT_ID" -o tsv
+az staticwebapp appsettings set --name $SWA --resource-group $RG --setting-names "AAD_CLIENT_ID=$APPID" --output none
+```
+
+### 8. Første utrulling — bare frontenden
+
+En SWA uten innhold kan ikke lenkes (kokeboka 5). Kjør **«Deploy v3»** med
+`miljo = preview` og **API-et av**. Vent til miljøet står på `Ready`:
+
+```powershell
+az staticwebapp environment list --name $SWA --resource-group $RG --query "[].{navn:name, status:status}" -o table
+```
+
+### 9. Lenk Function App-en til SWA-en
+
+```powershell
+az webapp auth update --name $FA --resource-group $RG --enabled false --output none
+$FAID = az functionapp show --name $FA --resource-group $RG --query id -o tsv
+$FAREGION = az functionapp show --name $FA --resource-group $RG --query location -o tsv
+az staticwebapp backends link --name $SWA --resource-group $RG --backend-resource-id $FAID --backend-region $FAREGION --output none
+az staticwebapp backends show --name $SWA --resource-group $RG -o table
+```
+
+### 10. Redirect-URI i app-registreringen
+
+Krever Application Administrator eller eierskap på app-registreringen
+(kokeboka kapittel 6, med bestillingsteksten hvis du ikke har det). De gamle
+URI-ene leses først og sendes inn igjen, så ingen forsvinner:
+
+```powershell
+$NY = "https://$VERT/.auth/login/aad/callback"
+$gamle = az ad app show --id $APPID --query 'web.redirectUris' -o tsv
+$alle = @($gamle) + $NY | Where-Object { $_ } | Select-Object -Unique
+$arg = @('ad', 'app', 'update', '--id', $APPID, '--web-redirect-uris') + $alle
+az @arg
+az ad app show --id $APPID --query 'web.redirectUris' -o tsv
+```
+
+Den siste skal liste prods URI-er OG den nye.
+
+### 11. Andre utrulling — med API-et
+
+Kjør **«Deploy v3»** med `miljo = preview` og API-et **på**. Den verifiserer
+selv at `/js/config.js` og `/api/ping` melder commiten.
+
+### Kontroll
+
+| Hva | Forventet |
+|---|---|
+| `https://<preview>/api/ping` | `miljø` er `preview` |
+| Administrasjon → Jobber | «Ingen timer i dette miljøet — bruk «Kjør nå»» på alle jobbene. **Står det «Timer i appen», er `MILJO` feil: stopp appen** (`az functionapp stop --name $FA --resource-group $RG`) før natta, ellers går utsending og backup dobbelt |
+| Logg inn som en som ikke er admin | Siden for avvist tilgang |
+| Administrasjon → System | Lagringen peker på prod-kontoen, og `MILJO` er `preview` |
+| Skjemaoversikten | De samme skjematypene som i prod |
+
+### Når en ny flyt skal prøves
+
+Bytt bare den ene flyt-URL-en på preview, prøv, og bytt prod når den er god:
+
+```powershell
+az functionapp config appsettings set --name $FA --resource-group $RG --settings "VARSLING_FLOW_URL=<adressen til den nye flyten>" --output none
+```
+
+Den nye flyten må godta kall fra samme identitet som prod (`mi-skjema-3-prod`,
+`FLYT_AUTH=entra`), og tåle `miljø: "preview"` i kallet.
 
 ## Kilder
 
