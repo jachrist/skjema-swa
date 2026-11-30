@@ -30,11 +30,11 @@
  *     sendingen — da skal ikke kalleren sende i tillegg.
  *
  *   POST /api/utsending/send-forfalte
- *     Auth: x-scheduler-key eller admin. Sender lenker med forfalt
+ *     Auth: admin. Sender lenker med forfalt
  *     utsendingsdato. Se handleren nederst.
  *
  *   POST /api/utsending/purre
- *     Auth: x-scheduler-key eller admin. Purrer ubesvarte lenker.
+ *     Auth: admin. Purrer ubesvarte lenker.
  *
  *     Begge kaller varslingsflyten med samme payload, og skiller seg bare på
  *     `handling` ('sendUtsendinger' / 'purreUtsendinger'). Flyten må forgrene
@@ -391,7 +391,7 @@ app.http('utsendingValider', {
 
 /**
  * POST /api/utsending/purre — kalles av timeren (samme jobb) eller admin.
- * Auth: x-scheduler-key (SCHEDULER_KEY) eller admin.
+ * Auth: admin.
  *
  * Går gjennom alle ubesvarte utsendinger som ikke ble purret nylig, kaller
  * flyten med batch av mottakere, og markerer hver som purret. Ruta VENTER på
@@ -426,13 +426,10 @@ app.http('utsendingPurre', {
     authLevel: 'anonymous',
     route: 'utsending/purre',
     handler: async (request, context) => {
-        // Auth: scheduler-key eller admin
-        const schedulerKey = request.headers.get('x-scheduler-key');
-        const configuredKey = String(process.env.SCHEDULER_KEY || '').trim();
+        // Bare admin («Kjør nå») — timeren kaller jobben direkte.
         const upn = hentInnloggetUpn(request);
-        const schedulerOk = configuredKey && schedulerKey && schedulerKey === configuredKey;
-        if (!schedulerOk && !(upn && erAdmin(upn))) {
-            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever x-scheduler-key eller admin' } };
+        if (!(upn && erAdmin(upn))) {
+            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
         const body = await request.json().catch(() => ({}));
@@ -444,7 +441,7 @@ app.http('utsendingPurre', {
         // Bokføringen bor i jobbmodulen, slik at timeren i dev og denne veien
         // gir admin-panelet SAMME bilde av samme kjøring.
         const res = await kjorPurring({
-            kilde: upn || 'scheduler', batchFilter, tekstOverstyring, request,
+            kilde: upn, batchFilter, tekstOverstyring, request,
             log: (m) => context.log(m)
         });
 
@@ -494,7 +491,7 @@ app.http('utsendingBatchStatus', {
 
 /**
  * POST /api/utsending/send-forfalte — kalles av timeren (samme jobb) eller
- * admin. Auth: x-scheduler-key (SCHEDULER_KEY) eller admin.
+ * admin. Auth: admin.
  *
  * Sender ut lenker for batcher der utsendingsdatoen er passert, og markerer
  * dem som sendt. Speiler purre-jobben, med én forskjell: purringen markerer
@@ -515,19 +512,17 @@ app.http('utsendingSendForfalte', {
     authLevel: 'anonymous',
     route: 'utsending/send-forfalte',
     handler: async (request, context) => {
-        const schedulerKey = request.headers.get('x-scheduler-key');
-        const configuredKey = String(process.env.SCHEDULER_KEY || '').trim();
+        // Bare admin («Kjør nå») — timeren kaller jobben direkte.
         const upn = hentInnloggetUpn(request);
-        const schedulerOk = configuredKey && schedulerKey && schedulerKey === configuredKey;
-        if (!schedulerOk && !(upn && erAdmin(upn))) {
-            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever x-scheduler-key eller admin' } };
+        if (!(upn && erAdmin(upn))) {
+            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
         const body = await request.json().catch(() => ({}));
         const batchFilter = String(body?.batchId || '').trim();
 
         const res = await kjorSendForfalte({
-            kilde: upn || 'scheduler', batchFilter, request, log: (m) => context.log(m)
+            kilde: upn, batchFilter, request, log: (m) => context.log(m)
         });
 
         // Samme kart som purringen, med én ekstra: 503 når flyt-adressen

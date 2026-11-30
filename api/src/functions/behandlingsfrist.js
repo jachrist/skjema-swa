@@ -22,11 +22,8 @@ const { SYSTEMBESLUTNING } = require('../lib/behandling');
 const { stotterTimere } = require('../lib/plattform');
 const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 
-/** Samme to veier inn som de andre jobbene: admin-cookie eller scheduler-nøkkel. */
+/** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
-    const nokkel = request.headers.get('x-scheduler-key');
-    const konfigurert = process.env.SCHEDULER_KEY;
-    if (nokkel && konfigurert && nokkel === konfigurert) return { ok: true, aktor: 'scheduler' };
     const upn = hentInnloggetUpn(request);
     if (upn && erAdmin(upn)) return { ok: true, aktor: upn };
     return { ok: false };

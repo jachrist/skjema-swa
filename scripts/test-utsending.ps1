@@ -1,23 +1,22 @@
 ﻿<#
 .SYNOPSIS
-    Oppretter en utsending til noen få testmottakere og sender den med en
-    gang — og purrer den, om du vil. For å prøve e-post via Graph i dev.
+    Oppretter en utsending til noen få testmottakere, med utsendingsdato i
+    dag — og purredato i dag, om du vil. For å prøve e-post via Graph i dev.
 
 .DESCRIPTION
-    Gjør det en flyt ellers gjør, i tre kall mot API-et:
+    Gjør det en flyt ellers gjør: POST /api/utsending (x-flow-key).
 
-      1. POST /api/utsending                — oppretter batchen (x-flow-key)
-      2. POST /api/utsending/send-forfalte  — sender den nå (x-scheduler-key)
-      3. POST /api/utsending/purre          — purrer den nå, med -Purr
-
-    Batchen får utsendingsdato i dag, så sendejobben plukker den opp med en
-    gang. Med -Purr får den også purredato i dag, så purringen kan prøves
-    uten å vente. Hvilken vei e-posten går — Graph eller flyten — avgjøres av
+    Batchen får utsendingsdato i dag, så sendejobben plukker den opp ved
+    neste kjøring. Med -Purr får den også purredato i dag, så purringen kan
+    prøves uten å vente. Selve sendingen og purringen starter du med «Kjør nå»
+    under Administrasjon → Jobber: «Utsendinger (send forfalte)» og
+    «Utsendinger (purring)». Til 30.11.2026 kalte skriptet de to rutene selv
+    med `SCHEDULER_KEY`; nå godtar de bare admin-innlogging. Hvilken vei e-posten går — Graph eller flyten — avgjøres av
     EPOST_VEI på Function App-en, ikke av skriptet.
 
-    Nøklene hentes fra Key Vault med az og holdes i variabler. De skrives
-    aldri ut, og slettes til slutt. Har du ikke tilgang til vaulten, spør
-    skriptet om dem i stedet (skjult inntasting).
+    Nøkkelen (FLOW_CALLBACK_KEY) hentes fra Key Vault med az og holdes i en
+    variabel. Den skrives aldri ut, og slettes til slutt. Har du ikke tilgang
+    til vaulten, spør skriptet om den i stedet (skjult inntasting).
 
     Skjematypen må ha «Ekstern innsender» på — ellers avviser API-et
     utsendingen. Mottakerne får ekte e-post.
@@ -37,13 +36,13 @@
     Adressen til miljøet. Standard er v3-dev.
 
 .PARAMETER Vault
-    Key Vault-en nøklene hentes fra. Standard er dev sin.
+    Key Vault-en nøkkelen hentes fra. Standard er dev sin.
 
 .PARAMETER Purretekst
     Teksten i purringen. Tom gir standardteksten.
 
 .PARAMETER Purr
-    Purr batchen rett etter at den er sendt.
+    Gi batchen purredato i dag, så purrejobben tar den med en gang.
 
 .PARAMETER TorrKjor
     Vis hva som ville blitt sendt til API-et, og gjør ingenting.
@@ -120,17 +119,6 @@ function Hent-Nokkel([string] $secret, [string] $navn) {
 }
 
 $flytNokkel = Hent-Nokkel 'flow-callback-key' 'FLOW_CALLBACK_KEY'
-$planNokkel = Hent-Nokkel 'scheduler-key' 'SCHEDULER_KEY'
-
-function Vis-Utfall($svar, [string] $antallFelt) {
-    $d = $svar.Data
-    Write-Host "   HTTP $($svar.Status), $($antallFelt): $(Eller $d.$antallFelt 0) av $(Eller $d.antallKandidater '?') kandidater"
-    if ($d.gjenstaar -gt 0) {
-        Write-Host "   $($d.gjenstaar) gjenstår til neste kjøring (høyst 25 per kjøring via Graph). Kjør jobben igjen fra Administrasjon → Jobber." -ForegroundColor Yellow
-    }
-    if ($d.feil) { Write-Host "   Feil: $($d.feil)" -ForegroundColor Red }
-    if ($d.melding) { Write-Host "   $($d.melding)" }
-}
 
 function Kall([string] $sti, [hashtable] $headere, $innhold) {
     $json = $innhold | ConvertTo-Json -Depth 5
@@ -172,22 +160,17 @@ try {
     foreach ($l in @($r.Data.lenker)) { Write-Host "   $($l.mottaker)  (lenka utløper $($l.utloper))" }
     Write-Host "   Sendes av appen: $($r.Data.sendesAvAppen)"
 
-    # ---------- 2. send ----------
+    # ---------- 2. send og purr: fra admin-panelet ----------
+    # Rutene godtar bare admin-innlogging, som et skript ikke har.
     Write-Host ''
-    Write-Host '2. Sender nå ...'
-    $s = Kall '/api/utsending/send-forfalte' @{ 'x-scheduler-key' = $planNokkel } @{ batchId = $batchId }
-    Vis-Utfall $s 'antallSendt'
-
-    # ---------- 3. purr ----------
+    Write-Host '2. Send den nå: Administrasjon → Jobber → «Utsendinger (send forfalte)» → Kjør nå.'
     if ($Purr) {
-        Write-Host '3. Purrer nå ...'
-        $p = Kall '/api/utsending/purre' @{ 'x-scheduler-key' = $planNokkel } @{ batchId = $batchId }
-        Vis-Utfall $p 'antallPurret'
+        Write-Host '3. Purr den etterpå: Administrasjon → Jobber → «Utsendinger (purring)» → Kjør nå.'
     }
-
-    Write-Host "Ferdig. Status per mottaker: Administrasjon → Utsendinger, batch $batchId."
+    Write-Host '   Høyst 25 per kjøring via Graph — kjør igjen hvis noe gjenstår.'
+    Write-Host "Status per mottaker: Administrasjon → Utsendinger, batch $batchId."
     Write-Host 'Hvilken vei e-posten gikk, står i Hendelser (vei: graph) og på systemsiden (epostVei).'
 }
 finally {
-    Remove-Variable flytNokkel, planNokkel -ErrorAction SilentlyContinue
+    Remove-Variable flytNokkel -ErrorAction SilentlyContinue
 }

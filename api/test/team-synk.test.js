@@ -269,9 +269,14 @@ const { utenKommentarer } = require('../../scripts/test-kilde.js');
     // fortsatt i functions/team-synk.js. Den leses derfor derfra, ikke fra
     // lib-en — en blanding av de to filene gjorde denne sjekken grønn på feil
     // grunnlag da jobben ble flyttet ut 17.10.2026.
+    //
+    // Til 30.11.2026 sto det `&& a.upn !== 'scheduler'` her, fordi cron-kallet
+    // kom inn gjennom samme rute med `x-scheduler-key`. Nå slipper bare admin
+    // inn på ruta, og avvisningen må skje FØR `tillatFall` leses.
     const ruta = les('functions', 'team-synk.js');
-    sjekk('scheduler kan ikke overstyre',
-        /tillatFall = body\?\.tillatFall === true && a\.upn !== 'scheduler'/.test(ruta), true);
+    const enGruppe = ruta.slice(ruta.indexOf("route: 'team-synk/{rolle}'", ruta.indexOf("methods: ['POST']")));
+    sjekk('bare admin kan overstyre',
+        /const a = admin\(request\);\s*if \(a\.svar\) return a\.svar;[\s\S]*tillatFall = body\?\.tillatFall === true/.test(enGruppe), true);
 
     // OG DEN NYE VEIEN: timeren og «kjør alle» går gjennom kjorTeamSynk, som
     // ikke skal sende tillatFall i det hele tatt. Gjør den det, er sperren

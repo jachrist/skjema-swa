@@ -206,7 +206,6 @@ Etter opprettelse (og oppgradering til Standard):
 - Sett required reviewer på `production`-environment
 - Legg til secret `AZURE_STATIC_WEB_APPS_API_TOKEN` (hentes fra SWA → Manage deployment token)
 - Legg til environment variable `SWA_URL` = `https://<swa-navn>.<random>.azurestaticapps.net`
-- Legg til secret `SCHEDULER_KEY` (samme verdi som i KV-secret `scheduler-key`)
 - Aktiver Dependabot alerts + secret scanning + push protection under Security
 
 ## Endepunkt-URLer
@@ -294,7 +293,7 @@ og GitHub secret for deployment-token skiller dem.
    - `ADMIN_UPNS`
    - `SWA_URL` (viktig for varsling-lenker!)
    - `FS_*`, `VARSLING_FLOW_URL`, `OTP_FLOW_URL`, `SP_LISTE_FLOW_URL`
-   - `OTP_HMAC_KEY`, `FLOW_CALLBACK_KEY`, `SCHEDULER_KEY`, `HASH_SALT`
+   - `OTP_HMAC_KEY`, `FLOW_CALLBACK_KEY`, `HASH_SALT`
 5. **Kopier deployment-token** fra prod-SWA Overview → Manage
    deployment token → legg som GitHub repo secret
    `AZURE_STATIC_WEB_APPS_API_TOKEN_PROD`.

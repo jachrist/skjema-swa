@@ -60,7 +60,7 @@ const OFFENTLIGE_ENV = [
  */
 const HEMMELIGE_ENV = [
     'STORAGE_CONNECTION_STRING', 'TODO_STORAGE_CONNECTION_STRING',
-    'HASH_SALT', 'OTP_HMAC_KEY', 'FLOW_CALLBACK_KEY', 'SCHEDULER_KEY',
+    'HASH_SALT', 'OTP_HMAC_KEY', 'FLOW_CALLBACK_KEY',
     'FS_API_USER', 'FS_API_PASSWORD',
     'GRAPH_TENANT_ID', 'GRAPH_CLIENT_ID', 'GRAPH_CLIENT_SECRET',
     // Sertifikatet bærer PRIVATNØKKELEN. Står her, aldri blant de
@@ -108,9 +108,7 @@ function uloestReferanse() {
 /**
  * Hemmeligheter som må ha SAMME verdi i alle apper som deler lagringen.
  *
- * De fleste hemmelighetene er per app: `SCHEDULER_KEY` skal være ulik på
- * v2-prod og v3-prod, nettopp så et gjenglemt cron-kall mot den ene ikke
- * virker på den andre. Disse tre er bundet til dataene eller til flytene, og
+ * Disse tre er bundet til dataene eller til flytene, og
  * en ulik verdi feiler stille:
  *
  *   HASH_SALT          Pseudonymene i lagrede, anonymiserte svar. Ulikt salt

@@ -3,13 +3,12 @@
  *
  *   GET    /api/oppslaglister             — oppsett + status (admin)
  *   PUT    /api/oppslaglister             — lagre oppsettet (admin)
- *   POST   /api/oppslaglister/oppdater    — bygg listene (admin ELLER scheduler-nøkkel)
+ *   POST   /api/oppslaglister/oppdater    — bygg listene (admin)
  *                                           ?liste=Navn  — bare én
  *                                           ?tort=1      — forhåndsvis, skriv ingenting
  *
- * Autentisering følger `refresh-fs.js`: admin via SWA-cookie for manuell
- * kjøring fra admin-panelet, eller `x-scheduler-key` for et kall uten
- * innlogget bruker. Til vanlig kjører timeren under.
+ * Bare admin via SWA-cookie, for manuell kjøring fra admin-panelet. Til
+ * vanlig kjører timeren under, som kaller jobben direkte.
  */
 const { app } = require('@azure/functions');
 const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
@@ -19,12 +18,8 @@ const hendelser = require('../lib/hendelser-storage');
 const { stotterTimere } = require('../lib/plattform');
 const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 
-/** Samme to veier inn som refresh-fs: admin-cookie eller scheduler-nøkkel. */
+/** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
-    const nokkel = request.headers.get('x-scheduler-key');
-    const konfigurert = process.env.SCHEDULER_KEY;
-    if (nokkel && konfigurert && nokkel === konfigurert) return { ok: true, aktor: 'scheduler' };
-
     const upn = hentInnloggetUpn(request);
     if (upn && erAdmin(upn)) return { ok: true, aktor: upn };
 

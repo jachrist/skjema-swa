@@ -1684,7 +1684,7 @@ Målt i dev 16.10.2026 (8k):
       `baseUrl()` kaster nå heller enn å sende lenker uten adresse
 - [x] `backup` — to kadenser, to registreringer. 8p
 - [ ] De åtte workflowene fjernet
-- [ ] `SCHEDULER_KEY` ute av koden, miljøfilene og helsesjekken
+- [x] `SCHEDULER_KEY` ute av koden, miljøfilene og helsesjekken (30.11.2026)
 - [ ] `node scripts/api-oversikt.js` viser færre anonyme endepunkter
 
 ### Steg 5b — ta i bruk i pilot

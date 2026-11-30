@@ -32,17 +32,6 @@ function admin(request) {
     return { upn };
 }
 
-/**
- * Samme mønster som backup og postnumre: den daglige kjøringen har ingen
- * innlogget bruker, men en delt nøkkel (`x-scheduler-key`).
- */
-function schedulerEllerAdmin(request) {
-    const konfigurert = String(process.env.SCHEDULER_KEY || '').trim();
-    const gitt = request.headers.get('x-scheduler-key');
-    if (konfigurert && gitt === konfigurert) return { upn: 'scheduler' };
-    return admin(request);
-}
-
 app.http('teamSynkStatus', {
     methods: ['GET'],
     authLevel: 'anonymous',
@@ -99,16 +88,16 @@ app.http('teamSynkEn', {
     authLevel: 'anonymous',
     route: 'team-synk/{rolle}',
     handler: async (request, context) => {
-        const a = schedulerEllerAdmin(request);
+        const a = admin(request);
         if (a.svar) return a.svar;
         try {
             const rolle = String(request.params.rolle || '');
             const body = await request.json().catch(() => ({}));
             const omfang = String(body?.omfang || '');
             // «Kjør likevel» er en handling en administrator gjør bevisst
-            // etter å ha sett avviket. Den daglige kjøringen skal aldri kunne
-            // overstyre sperren — da ville den ikke vært en sperre.
-            const tillatFall = body?.tillatFall === true && a.upn !== 'scheduler';
+            // etter å ha sett avviket. Den daglige kjøringen (timeren) går
+            // ikke denne veien, og sender aldri `tillatFall`.
+            const tillatFall = body?.tillatFall === true;
 
             const gruppe = await gruppeStorage.hent(rolle, omfang);
             if (!gruppe || !teamSynk.harTeam(gruppe)) {
@@ -130,7 +119,7 @@ app.http('teamSynkAlle', {
     authLevel: 'anonymous',
     route: 'team-synk',
     handler: async (request, context) => {
-        const a = schedulerEllerAdmin(request);
+        const a = admin(request);
         if (a.svar) return a.svar;
         // Bokføringen bor i jobbmodulen, slik at timeren i dev og denne veien
         // gir admin-panelet SAMME bilde av samme kjøring.

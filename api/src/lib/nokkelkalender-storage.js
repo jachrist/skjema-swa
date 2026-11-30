@@ -430,14 +430,6 @@ const STANDARD = [
         VarsleDagerFor: 30
     },
     {
-        Navn: 'SCHEDULER_KEY',
-        Type: 'secret',
-        Hvor: 'Key Vault («scheduler-key»), lest via referanse. Jobbenes HTTP-ruter godtar den ved siden av admin-innlogging.',
-        Konsekvens: 'I v3 kjører jobbene på timer i Function App-en og bruker ikke nøkkelen. Bare kall utenfra med nøkkelen stopper.',
-        Rotasjon: 'Ingen utløpsdato — sett en planlagt dato. Ny verdi som ny versjon i Key Vault, og omstart av Function App-en så referansen leses på nytt.',
-        VarsleDagerFor: 30
-    },
-    {
         Navn: 'FLOW_CALLBACK_KEY',
         Type: 'secret',
         Hvor: 'Key Vault («flow-callback-key»). Sendes som x-flow-key fra flytene som kaller inn, og fra stegflytene skjemaeiere har bygd.',

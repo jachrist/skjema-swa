@@ -128,10 +128,11 @@ HTTP-endepunktene med `x-scheduler-key` — SWA Managed Functions har ingen
 timere. Nå kjører de på **timer i Function App-en** (`lib/jobber.js`), og
 workflowene er slettet.
 
-HTTP-endepunktene står fortsatt, for «Kjør nå» i admin. De godtar fortsatt
-`x-scheduler-key` i tillegg til admin-innlogging, og noen av dem er anonyme i
-gatewayen av den grunn (kapittel 5). Ingen kaller dem med nøkkelen lenger, så
-de kan strammes inn: det står på ryddelista i `KOKEBOK-PROD-V3.md`.
+HTTP-endepunktene står fortsatt, for «Kjør nå» i admin, og godtar **bare
+admin-innlogging**. Nøkkelen (`SCHEDULER_KEY`) og de anonyme gatewayreglene
+for jobbrutene ble fjernet 30.11.2026, da ingenting lenger kalte dem uten
+innlogget bruker. `api/test/ingen-scheduler-nokkel.test.js` krever at de ikke
+kommer tilbake.
 
 | Jobb | Tid (UTC) | Endepunkt («Kjør nå») |
 |---|---|---|
@@ -158,7 +159,6 @@ de kan strammes inn: det står på ryddelista i `KOKEBOK-PROD-V3.md`.
 | FS API | Studenter, emner, klasser, kull | Nattjobb → `/api/refresh-fs` → FS API | Tjenestebruker (`FS_API_USER`/`FS_API_PASSWORD`) |
 | Bring | Postnummerregister | Halvårlig jobb | Åpent API |
 | Power Automate | Teammedlemskap, flyt-utfall, backup-kvitteringer | Flyt → `/api/*` | `x-flow-key` (`FLOW_CALLBACK_KEY`) |
-| GitHub Actions | Utløser for jobbene på klokke | Runner → `/api/*` | `x-scheduler-key` (`SCHEDULER_KEY`) |
 
 ### Ut av løsningen
 
@@ -260,11 +260,10 @@ En slik lenke gir tilgang **uten Entra-pålogging**. Den som har lenken, er
 mottakeren. 90 dager er lenge, og valget er bevisst (studenter skal ha tid),
 men det er en avveining en evaluator bør se på.
 
-### 4.4 Maskin-til-maskin: tre delte nøkler
+### 4.4 Maskin-til-maskin: to delte nøkler
 
 | Nøkkel | Header | Brukes av |
 |---|---|---|
-| `SCHEDULER_KEY` | `x-scheduler-key` | GitHub Actions-jobbene |
 | `FLOW_CALLBACK_KEY` | `x-flow-key` | Power Automate-flytene, inkludert skjemaeieres per-steg-flyter |
 | Power BI-token | i query-strengen | Power BI-feeden. `?skjematype_id=…&guid=…&upn=…` — **URL-en er legitimasjonen**, ingen cookie kreves. GUID-en er bundet til UPN, skjematype og utløp i Tilgangskontroll-tabellen |
 
@@ -312,8 +311,8 @@ fem som ikke har det, er erklært med begrunnelse i koden, og
 | | |
 |---|---|
 | Endepunkter i alt | 147 |
-| Anonyme i SWA-gatewayen | 41 |
-| — av dem med vakt i handleren | 36 |
+| Anonyme i SWA-gatewayen | 32 |
+| — av dem med vakt i handleren | 27 |
 | — av dem åpne med vilje, erklært og begrunnet | 5 |
 | — av dem åpne UTEN forklaring | 0 |
 | Endepunkter uten noen vakt i handleren | 5 — alle erklærte |
@@ -560,7 +559,7 @@ SWA Managed Functions løser dem ikke, uansett rolletildeling på identiteten.
 **Konsekvensen: hemmelighetene står i klartekst i SWA Configuration.** Det
 gjelder `STORAGE_CONNECTION_STRING`, alle flyt-URLene med `sig=`-signaturen
 sin, `OTP_HMAC_KEY`, `HASH_SALT`, `BACKUP_PASSPHRASE`, `FS_API_PASSWORD`,
-`SCHEDULER_KEY`, `FLOW_CALLBACK_KEY`, Graph-hemmeligheten og
+`FLOW_CALLBACK_KEY`, Graph-hemmeligheten og
 `ANTHROPIC_API_KEY`.
 
 Den som kan **lese app settings** på SWA-ressursen, ser dem alle. Å liste app
@@ -624,7 +623,7 @@ Unntaket er SAS-strenger, som bærer utløpet i seg selv (`se=`).
 | Flate | Hva en angriper ville prøve | Hva som står imot |
 |---|---|---|
 | **Anonyme endepunkter** | Finne ett uten vakt | De anonyme er listet i `docs/API-OVERSIKT.md`; alle unntatt fem har vakt i handleren. De fem er erklært og begrunnet. Test feiler på et sjette |
-| **Delte nøkler** | Få tak i `FLOW_CALLBACK_KEY` eller `SCHEDULER_KEY` | Klartekst i app settings (7.2). `FLOW_CALLBACK_KEY` er delt med skjemaeiere — se 9.3 |
+| **Delte nøkler** | Få tak i `FLOW_CALLBACK_KEY` | Klartekst i app settings (7.2). `FLOW_CALLBACK_KEY` er delt med skjemaeiere — se 9.3 |
 | **Utsendingslenker** | Gjette eller gjenbruke en lenke | HMAC-signert, bundet til batch + mottaker + skjematype. 90 dagers levetid |
 | **OTP** | Brute-force en kode | 6 sifre, 5 forsøk, 15 min, 60 s rate-limit, kode lagret kun som hash |
 | **Rolle- og eiertilgang** | Lese en skjematype man ikke eier | Vakt i handleren på alle endepunkter som leverer data; rolleoppslag feiler lukket |

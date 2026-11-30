@@ -2,7 +2,7 @@
  * Backup-endepunkter.
  *
  *   POST /api/backup/kjor
- *     Auth: x-scheduler-key eller admin. Bygging, kryptering og opplasting
+ *     Auth: admin (timeren kaller jobben direkte). Bygging, kryptering og opplasting
  *     tar lengre tid enn SWA-gatewayen holder en forbindelse åpen, så der
  *     plattformen holder bakgrunnsarbeid i live svarer ruta 202 med én
  *     gang. Der den IKKE gjør det, ventes jobben ut og svaret er 200
@@ -83,13 +83,6 @@ function admin(request) {
     if (!upn) return { ok: false, status: 401, melding: 'Ikke innlogget' };
     if (!erAdmin(upn)) return { ok: false, status: 403, melding: 'Krever admin' };
     return { ok: true, upn };
-}
-
-function schedulerEllerAdmin(request) {
-    const konfigurert = String(process.env.SCHEDULER_KEY || '').trim();
-    const gitt = request.headers.get('x-scheduler-key');
-    if (konfigurert && gitt === konfigurert) return { ok: true, upn: 'scheduler' };
-    return admin(request);
 }
 
 async function backupContainer() {
@@ -484,7 +477,7 @@ app.http('backupKjor', {
     authLevel: 'anonymous',
     route: 'backup/kjor',
     handler: async (request, context) => {
-        const auth = schedulerEllerAdmin(request);
+        const auth = admin(request);
         if (!auth.ok) return { status: auth.status, jsonBody: { status: 'feil', melding: auth.melding } };
 
         // modus: 'full' (standard) eller 'delta'. Et delta tar alle dynamiske
@@ -820,7 +813,7 @@ app.http('backupRestore', {
 // lenge jobben kjører. Bruk helst et kortlevd, lesebegrenset SAS framfor
 // kontonøkkelen; se docs/BACKUP-SHAREPOINT.md.
 //
-// Endepunktet krever admin — bevisst ikke x-scheduler-key. Dette skal ikke
+// Endepunktet krever admin, som alle jobbrutene. Dette skal ikke
 // kunne automatiseres i stillhet, og ordningen skal være ubehagelig nok til
 // at den blir fjernet når prod står på egne bein.
 //
@@ -1122,7 +1115,7 @@ async function kjorVerifisering(aktor, filnavn, kilde, jobbLog) {
 
 /**
  * POST /api/backup/verifiser-lagret
- * Admin eller x-scheduler-key. Body: { filnavn?, kilde? }
+ * Admin. Body: { filnavn?, kilde? }
  *
  * filnavn utelatt → siste backup fra statusraden.
  * kilde: 'sharepoint' (standard når Graph er satt opp) eller 'blob'.
@@ -1135,7 +1128,7 @@ app.http('backupVerifiserLagret', {
     authLevel: 'anonymous',
     route: 'backup/verifiser-lagret',
     handler: async (request, context) => {
-        const auth = schedulerEllerAdmin(request);
+        const auth = admin(request);
         if (!auth.ok) return { status: auth.status, jsonBody: { status: 'feil', melding: auth.melding } };
 
         const body = await request.json().catch(() => ({}));

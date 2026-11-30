@@ -139,7 +139,7 @@ Manuelt: **Oppdater** (én liste) eller **Oppdater alle nå** i admin-panelet.
 |---|---|
 | `GET /api/oppslaglister` | admin |
 | `PUT /api/oppslaglister` | admin |
-| `POST /api/oppslaglister/oppdater` | admin **eller** `x-scheduler-key` |
+| `POST /api/oppslaglister/oppdater` | admin (timeren kaller jobben direkte) |
 
 `?liste=<navn>` kjører én liste, `?tort=1` forhåndsviser uten å skrive.
 

@@ -66,7 +66,6 @@ app-setting henter verdien sin fra.
 | `hash-salt` | `HASH_SALT` | Salt for pseudonymisering — lekker det, kan hashene reverseres | Aldri uten migrering |
 | `otp-hmac-key` | `OTP_HMAC_KEY` | Signerer engangskoder til eksterne innsendere | Ved lekkasje — invaliderer aktive koder |
 | `flow-callback-key` | `FLOW_CALLBACK_KEY` | Eneste sperre foran de skrivende flyt-endepunktene | Ved lekkasje — husk å oppdatere flytene samtidig |
-| `scheduler-key` | `SCHEDULER_KEY` | Eneste sperre foran cron-endepunktene | Ved lekkasje — husk repo-secreten `SCHEDULER_KEY(_PROD)` samtidig |
 | `backup-passphrase` | `BACKUP_PASSPHRASE` | Dekrypterer backupene | **Aldri** uten å ta vare på den gamle — eldre backuper blir ulesbare |
 | `anthropic-api-key` | `ANTHROPIC_API_KEY` | Fakturerbar API-nøkkel for AI-import | Ved lekkasje |
 | `aad-client-secret` | `AAD_CLIENT_SECRET` | Ikke i bruk etter 30.11.2026 — var pilot sin. Dev har sin på SWA-ressursen, prod bruker sertifikat, se under | Ved utløp |

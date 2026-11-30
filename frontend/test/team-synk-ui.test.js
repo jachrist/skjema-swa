@@ -86,16 +86,13 @@ const kode = utenKommentarer(rå);
     // Den skal ikke kunne overstyre sperren mot store fall.
     sjekk('timeren sender ikke tillatFall', /tillatFall/.test(timer), false);
 
-    // Endepunktet må være anonymt i SWA-ruta, ellers svarer plattformen 302
-    // til innlogging før koden i det hele tatt kjører.
+    // Endepunktet var anonymt i SWA-ruta så lenge cron-workflowen kalte det.
+    // Nå kaller timeren jobben direkte, og ruta faller inn under /api/* —
+    // bare innloggede kommer fram, og handleren krever admin.
     for (const f of ['staticwebapp.config.dev.json', 'staticwebapp.config.prod.json']) {
         const d = JSON.parse(fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8'));
-        const rute = d.routes.find(r => r.route === '/api/team-synk');
-        sjekk(`${f}: ruta finnes`, !!rute, true);
-        sjekk(`${f}: den er anonym`, rute?.allowedRoles, ['anonymous']);
-        // Og den må ligge FØR /api/*, ellers treffes den aldri.
-        sjekk(`${f}: den ligger før /api/*`,
-            d.routes.indexOf(rute) < d.routes.findIndex(r => r.route === '/api/*'), true);
+        sjekk(`${f}: ingen anonym regel for /api/team-synk`,
+            d.routes.some(r => r.route === '/api/team-synk'), false);
     }
 }
 

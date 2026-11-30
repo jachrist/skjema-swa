@@ -17,12 +17,6 @@
             ]
         },
         {
-            "route": "/api/refresh-fs",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
             "route": "/api/power-bi",
             "allowedRoles": [
                 "anonymous"
@@ -95,12 +89,6 @@
             ]
         },
         {
-            "route": "/api/utsending/purre",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
             "route": "/api/logo/*",
             "allowedRoles": [
                 "anonymous"
@@ -113,25 +101,7 @@
             ]
         },
         {
-            "route": "/api/postnumre/refresh-bring",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
-            "route": "/api/backup/kjor",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
             "route": "/api/backup/kvittering",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
-            "route": "/api/backup/verifiser-lagret",
             "allowedRoles": [
                 "anonymous"
             ]
@@ -149,18 +119,6 @@
             ]
         },
         {
-            "route": "/api/nokkelkalender/sjekk",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
-            "route": "/api/utsending/send-forfalte",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
             "route": "/api/roller-swa",
             "allowedRoles": [
                 "anonymous"
@@ -168,12 +126,6 @@
         },
         {
             "route": "/api/hendelser/logg",
-            "allowedRoles": [
-                "anonymous"
-            ]
-        },
-        {
-            "route": "/api/team-synk",
             "allowedRoles": [
                 "anonymous"
             ]

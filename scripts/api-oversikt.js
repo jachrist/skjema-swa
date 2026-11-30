@@ -36,7 +36,6 @@ const VAKTER = [
     ['eier', /\bharEierTilgang\s*\(/, 'eier av skjematypen'],
     ['skjemaskaper', /\berSkjemaskaper\s*\(/, 'rollen Skjemaskaper'],
     ['flytnøkkel', /harFlytNokkel\s*\(|['"]x-flow-key['"]/, 'x-flow-key (FLOW_CALLBACK_KEY)'],
-    ['scheduler', /['"]x-scheduler-key['"]/, 'x-scheduler-key (SCHEDULER_KEY)'],
     ['otp', /autentiserEkstern\s*\(|['"]x-otp-token['"]/, 'OTP-token (ekstern innsender)'],
     ['utsendingstoken', /utsendingToken\.valider\s*\(|['"]x-utsending-token['"]/, 'utsending-token (lenke i e-post)'],
     ['sak-lenke', /autentiserSak\s*\(|['"]x-sak-token['"]/, 'sak-token (lenke i e-post til ekstern innsender, bundet til én sak)'],
@@ -104,10 +103,10 @@ function lesEndepunkter() {
     const ut = [];
     const katalog = path.join(ROT, 'api', 'src', 'functions');
     for (const navn of fs.readdirSync(katalog).filter(n => n.endsWith('.js')).sort()) {
-        // Kommentarene må bort FØR vi leter etter vakter. Tre filer nevner
-        // `x-scheduler-key` i en kommentar over handleren, og én nevner den
-        // for å si at endepunktet BEVISST ikke godtar den. Leses rå tekst,
-        // teller den kommentaren som en vakt — og et endepunkt uten vakt ser
+        // Kommentarene må bort FØR vi leter etter vakter. En kommentar kan
+        // nevne en header — også for å si at endepunktet BEVISST ikke godtar
+        // den (slik backup-rutene gjorde med `x-scheduler-key` til
+        // 30.11.2026). Leses rå tekst, teller den kommentaren som en vakt — og et endepunkt uten vakt ser
         // bevoktet ut, som er feil retning for en slik feil.
         const tekst = utenKommentarer(fs.readFileSync(path.join(katalog, navn), 'utf8'));
         // Hver registrering, med kroppen fram til neste `app.http(` eller

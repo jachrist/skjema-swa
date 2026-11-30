@@ -6,8 +6,6 @@
  * Autentisering:
  *   - Admin-bruker via SWA-cookie (x-ms-client-principal + ADMIN_UPNS)
  *     → for manuell trigging fra admin-panelet
- *   - Scheduler-nøkkel via header "x-scheduler-key" som må matche SCHEDULER_KEY
- *     → for kall uten innlogget bruker (headless, uten SWA-cookie)
  *
  * GET /api/refresh-fs/status — sist-kjørt-info fra CacheMetadata (åpent for innloggede)
  */
@@ -18,11 +16,8 @@ const { stotterTimere } = require('../lib/plattform');
 const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 const { startBakgrunnsjobb, jobbSvar } = require('../lib/bakgrunn');
 
+/** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
-    const schedulerKey = request.headers.get('x-scheduler-key');
-    const configuredKey = process.env.SCHEDULER_KEY;
-    if (schedulerKey && configuredKey && schedulerKey === configuredKey) return { ok: true, kilde: 'scheduler' };
-
     const upn = hentInnloggetUpn(request);
     if (upn && erAdmin(upn)) return { ok: true, kilde: `admin:${upn}` };
 
