@@ -1,8 +1,10 @@
 # Forslag: et preview-miljø i prod-tenanten
 
 Skrevet 30.11.2026, etter at pilot ble lagt ned. **Besluttet samme dag:
-alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»).
-Ressursene i Azure finnes ikke ennå — kommandoene står nederst.
+alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»), og
+**preview ble satt opp og rullet ut 30.11.2026**: `swa-skjema-3-preview`
+(`gentle-pebble-06a79b403.4.azurestaticapps.net`) med `fa-skjema-3-preview-we`
+i West Europe. Kommandoene står nederst, rettet etter det kjøringen viste.
 
 | Spørsmål | Beslutning |
 |---|---|
@@ -107,9 +109,10 @@ det rett ut, så sjekk i portalen før den avvises helt.
 
 Skrevet 30.11.2026 for Cloud Shell (PowerShell), etter samme mønster som
 `KOKEBOK-PROD-V3.md`: argumentlister i stedet for delte linjer, og
-`--output none` på alt som kan skrive ut hemmeligheter. **Ikke kjørt ennå** —
-kommandoene er satt sammen av dem som er prøvd for prod (kapittel 1–8 i
-kokeboka), med `preview` i navnene.
+`--output none` på alt som kan skrive ut hemmeligheter. **Kjørt 30.11.2026.**
+Kommandoene var satt sammen av dem som er prøvd for prod (kapittel 1–8 i
+kokeboka), og er rettet der kjøringen viste noe annet. Hver rettelse står med
+det som skjedde, så neste oppsett slipper omveiene.
 
 > **Variabelnavn i PowerShell skiller ikke på store og små bokstaver.**
 > `$rt` og `$RT` er SAMME variabel. Første utgave av denne lista lagde
@@ -253,8 +256,20 @@ byttes den ene (se «Når en ny flyt skal prøves» under).
 Basic auth på SCM må være på FØR profilen hentes (kokeboka 8.1: en profil
 hentet mens den var av, virker ikke).
 
+**Slå den på i portalen:** Function App → Settings → Configuration → General
+settings → «SCM Basic Auth Publishing Credentials» → på → **Apply**.
+`az resource update` på policyen svarte `Not Found` 30.11.2026, som den har
+gjort før (kokeboka 8.1). Kontroller med et direkte kall — svaret skal være
+`true`:
+
 ```powershell
-az resource update --resource-group $RG --name "$FA/scm" --resource-type Microsoft.Web/sites/basicPublishingCredentialsPolicies --set properties.allow=true --api-version 2023-01-01 --output none
+$SUB = az account show --query id -o tsv
+az rest --method get --url "https://management.azure.com/subscriptions/$SUB/resourceGroups/$RG/providers/Microsoft.Web/sites/$FA/basicPublishingCredentialsPolicies/scm?api-version=2023-01-01" --query properties.allow -o tsv
+```
+
+Så GitHub:
+
+```powershell
 gh api -X PUT "repos/$REPO/environments/preview" --silent
 $profil = az functionapp deployment list-publishing-profiles --resource-group $RG --name $FA --xml
 ($profil -join '').Length
@@ -292,13 +307,26 @@ prod-dataene), legg det inn under *Settings → Environments → preview*.
 SWA-en henter auth-sertifikatet fra `fhs-kv-01` med sin EGEN identitet, som
 prod-SWA-en. Samme app-registrering som prod.
 
+**Slå på systemidentiteten i portalen:** SWA → Settings → Identity → System
+assigned → On → Save. `az staticwebapp identity assign` svarte 30.11.2026
+`BadRequest … Unexpected token Null when parsing enum`, og `$SWAPRINCIPAL` ble
+tom. Hent ID-en etterpå, og se at den har en verdi før rollene tildeles:
+
 ```powershell
-$SWAPRINCIPAL = az staticwebapp identity assign --name $SWA --resource-group $RG --query principalId -o tsv
+$SWAPRINCIPAL = az staticwebapp identity show --name $SWA --resource-group $RG --query principalId -o tsv
+$SWAPRINCIPAL
 $KVID = az keyvault show --name $KV --query id -o tsv
 foreach ($rolle in @('Key Vault Secrets User', 'Key Vault Certificate User')) { az role assignment create --assignee-object-id $SWAPRINCIPAL --assignee-principal-type ServicePrincipal --role $rolle --scope $KVID --output none }
 $APPID = az staticwebapp appsettings list --name $PROD_SWA --resource-group $RG --query "properties.AAD_CLIENT_ID" -o tsv
 az staticwebapp appsettings set --name $SWA --resource-group $RG --setting-names "AAD_CLIENT_ID=$APPID" --output none
+az role assignment list --assignee $SWAPRINCIPAL --scope $KVID --query "[].roleDefinitionName" -o tsv
+$APPID
+az staticwebapp appsettings list --name $SWA --resource-group $RG --query "properties.AAD_CLIENT_ID" -o tsv
 ```
+
+Rollelista skal vise begge rollene, og de to siste linjene samme GUID.
+«App settings have been redacted» etter `set` er bare CLI-en som ikke skriver
+ut verdiene.
 
 ### 8. Første utrulling — bare frontenden
 
@@ -311,23 +339,47 @@ az staticwebapp environment list --name $SWA --resource-group $RG --query "[].{n
 
 ### 9. Lenk Function App-en til SWA-en
 
+**Se at `$FA` er `fa-skjema-3-preview-we` før lenkingen.** 30.11.2026 sto den
+igjen med det gamle navnet fra en tidligere økt, og SWA-en ble lenket til den
+ødelagte appen. Det løses med `az staticwebapp backends unlink --name $SWA
+--resource-group $RG` og en ny lenking — men det er lettere å la være.
+
 ```powershell
+$FA = 'fa-skjema-3-preview-we'
 az webapp auth update --name $FA --resource-group $RG --enabled false --output none
 $FAID = az functionapp show --name $FA --resource-group $RG --query id -o tsv
 $FAREGION = az functionapp show --name $FA --resource-group $RG --query location -o tsv
+$FAID
+if ($FAID -notmatch '/sites/fa-skjema-3-preview-we$') { throw "Feil app: $FAID" }
 az staticwebapp backends link --name $SWA --resource-group $RG --backend-resource-id $FAID --backend-region $FAREGION --output none
 az staticwebapp backends show --name $SWA --resource-group $RG -o table
+az staticwebapp backends show --name $PROD_SWA --resource-group $RG -o table
 ```
+
+Den første skal vise `fa-skjema-3-preview-we`, den andre fortsatt
+`fa-skjema-3-prod`.
 
 ### 10. Redirect-URI i app-registreringen
 
 Krever Application Administrator eller eierskap på app-registreringen
 (kokeboka kapittel 6, med bestillingsteksten hvis du ikke har det). De gamle
-URI-ene leses først og sendes inn igjen, så ingen forsvinner:
+URI-ene leses først og sendes inn igjen, så ingen forsvinner.
+
+**`--web-redirect-uris` setter HELE lista.** Er `$gamle` tom — fordi
+oppslaget feilet, eller `$APPID` var tom — ville prods URI-er blitt
+overskrevet med bare den nye, og innloggingen i prod sluttet å virke. Derfor
+stopper blokka hvis prods adresse ikke er med. 30.11.2026 var `$APPID` tom
+etter en ny Cloud Shell-økt; kommandoen stoppet da på `--id` uten å endre noe.
 
 ```powershell
+$VERT = az staticwebapp show --name $SWA --resource-group $RG --query defaultHostname -o tsv
+$APPID = az staticwebapp appsettings list --name $SWA --resource-group $RG --query "properties.AAD_CLIENT_ID" -o tsv
+$VERT
+$APPID
 $NY = "https://$VERT/.auth/login/aad/callback"
-$gamle = az ad app show --id $APPID --query 'web.redirectUris' -o tsv
+$gamle = @(az ad app show --id $APPID --query 'web.redirectUris' -o tsv)
+$gamle
+if (-not ($gamle -match 'fskjema\.no')) { throw 'Fant ikke prods redirect-URI-er. Stopper, ellers ville de blitt overskrevet.' }
 $alle = @($gamle) + $NY | Where-Object { $_ } | Select-Object -Unique
 $arg = @('ad', 'app', 'update', '--id', $APPID, '--web-redirect-uris') + $alle
 az @arg
@@ -340,6 +392,12 @@ Den siste skal liste prods URI-er OG den nye.
 
 Kjør **«Deploy v3»** med `miljo = preview` og API-et **på**. Den verifiserer
 selv at `/js/config.js` og `/api/ping` melder commiten.
+
+**Feiler den med `Failed to fetch Kudu App Settings. Unauthorized (CODE: 401)`**
+— og sammendraget sier «publiseringsprofil» — er profilen i GitHub hentet før
+basic auth var på. Slik gikk det 30.11.2026, som i prod 27.10.2026. Prøven i
+«Får du 401 likevel» (kokeboka 8.1) svarte `HTTP 200` på en fersk profil; den
+ble hentet på nytt og satt med blokka i trinn 6, og deployen gikk gjennom.
 
 ### Kontroll
 
