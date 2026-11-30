@@ -1,8 +1,10 @@
 # Forslag: et preview-miljø i prod-tenanten
 
 Skrevet 30.11.2026, etter at pilot ble lagt ned. **Besluttet samme dag:
-alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»).
-Ressursene i Azure finnes ikke ennå — kommandoene står nederst.
+alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»), og
+**preview ble satt opp og rullet ut 30.11.2026**: `swa-skjema-3-preview`
+(`gentle-pebble-06a79b403.4.azurestaticapps.net`) med `fa-skjema-3-preview-we`
+i West Europe. Kommandoene står nederst, rettet etter det kjøringen viste.
 
 | Spørsmål | Beslutning |
 |---|---|
@@ -107,9 +109,10 @@ det rett ut, så sjekk i portalen før den avvises helt.
 
 Skrevet 30.11.2026 for Cloud Shell (PowerShell), etter samme mønster som
 `KOKEBOK-PROD-V3.md`: argumentlister i stedet for delte linjer, og
-`--output none` på alt som kan skrive ut hemmeligheter. **Ikke kjørt ennå** —
-kommandoene er satt sammen av dem som er prøvd for prod (kapittel 1–8 i
-kokeboka), med `preview` i navnene.
+`--output none` på alt som kan skrive ut hemmeligheter. **Kjørt 30.11.2026.**
+Kommandoene var satt sammen av dem som er prøvd for prod (kapittel 1–8 i
+kokeboka), og er rettet der kjøringen viste noe annet. Hver rettelse står med
+det som skjedde, så neste oppsett slipper omveiene.
 
 > **Variabelnavn i PowerShell skiller ikke på store og små bokstaver.**
 > `$rt` og `$RT` er SAMME variabel. Første utgave av denne lista lagde
@@ -389,6 +392,12 @@ Den siste skal liste prods URI-er OG den nye.
 
 Kjør **«Deploy v3»** med `miljo = preview` og API-et **på**. Den verifiserer
 selv at `/js/config.js` og `/api/ping` melder commiten.
+
+**Feiler den med `Failed to fetch Kudu App Settings. Unauthorized (CODE: 401)`**
+— og sammendraget sier «publiseringsprofil» — er profilen i GitHub hentet før
+basic auth var på. Slik gikk det 30.11.2026, som i prod 27.10.2026. Prøven i
+«Får du 401 likevel» (kokeboka 8.1) svarte `HTTP 200` på en fersk profil; den
+ble hentet på nytt og satt med blokka i trinn 6, og deployen gikk gjennom.
 
 ### Kontroll
 
