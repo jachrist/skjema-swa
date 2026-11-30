@@ -119,8 +119,11 @@ const DELT_STRENG = 'BlobEndpoint=https://stdelt.blob.core.windows.net/;'
     + 'TableEndpoint=https://stdelt.table.core.windows.net/;'
     + 'SharedAccessSignature=sv=2022&sig=OPPDIKTET';
 
+// MILJO er med: i drift leses tilkoblingsstrengen ikke (lagringsvalg.js), så
+// en `MILJO=dev` arvet fra deploy-jobben gjorde hvert «streng»-tilfelle til et
+// «ukonfigurert» (30.11.2026). Et tilfelle uten MILJO er nå uten MILJO.
 const VARER = ['STORAGE_CONNECTION_STRING', 'STORAGE_ACCOUNT_NAME', 'AZURE_CLIENT_ID',
-    'TODO_STORAGE_CONNECTION_STRING'];
+    'TODO_STORAGE_CONNECTION_STRING', 'MILJO'];
 
 async function medMiljo(env, f) {
     const foer = {};

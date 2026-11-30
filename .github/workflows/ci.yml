@@ -23,8 +23,15 @@ jobs:
 
       # Deploy kjører testene uten npm ci. Denne fanger en test som drar inn
       # en npm-pakke her, i stedet for at utrullingen stopper på det.
+      #
+      # Og med MILJO satt, som i deploy-jobben. 30.11.2026 var CI grønn mens
+      # deploy til dev stoppet: to tester arvet MILJO=dev, og i drift leser
+      # lagringsvalg.js ikke tilkoblingsstrengen. Et miljø testene ikke ble
+      # kjørt i her, ble oppdaget først der.
       - name: Kjør tester uten node_modules (som deploy)
         run: node scripts/kjor-tester.js --uten-pakker
+        env:
+          MILJO: prod
       # Bygger et miljø som faktisk rulles ut. Først «development», som ingen
       # rullet ut, så pilot til den ble lagt ned 30.11.2026, nå dev.
       - name: Bygg config for dev
