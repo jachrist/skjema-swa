@@ -2,8 +2,11 @@
 
 ## Gangen i en endring
 
-Fra en endring er skrevet til den står på pilot. Dette er den daglige
+Fra en endring er skrevet til den står i dev. Dette er den daglige
 arbeidsflyten; alt under «Første oppsett» er engangsarbeid.
+
+> **Pilot er lagt ned (30.11.2026).** Der det står pilot under, er det
+> historikk: miljøene er v3-dev og v3-prod.
 
 **1. Endringen skrives** på en egen gren (`claude/...`).
 
@@ -40,7 +43,6 @@ utrulling dit ruller ut halvferdig arbeid i et miljø ingen ser på.
 |---|---|---|
 | v3-dev | **Deploy v3 (dev eller prod)**, `miljo = dev` | — |
 | v3-prod | **Deploy v3 (dev eller prod)**, `miljo = prod` | Godkjenning på GitHub-miljøet `prod` |
-| pilot (v2-dev) | **Deploy prod eller pilot**, `miljo = pilot` | `DEPLOY-PILOT` |
 
 **Deploy v3** (`deploy-v3.yml`, fra 28.11.2026) har to valg: miljøet, og en
 bryter for om API-et skal med. Frontenden rulles alltid ut. Token og Function

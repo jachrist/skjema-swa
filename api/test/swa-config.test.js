@@ -37,7 +37,7 @@ function sjekk(navn, faktisk, forventet) {
 
 // Begge miljøvariantene er kilder og MÅ finnes. Forsvinner én, deployes det
 // ingenting til det miljøet — og det skal ikke oppdages først da.
-for (const n of ['staticwebapp.config.pilot.json', 'staticwebapp.config.prod.json']) {
+for (const n of ['staticwebapp.config.dev.json', 'staticwebapp.config.prod.json']) {
     sjekk(`${n} finnes`, filer.includes(n), true);
 }
 

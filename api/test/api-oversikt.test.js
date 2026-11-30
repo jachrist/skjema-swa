@@ -37,7 +37,7 @@ function sjekk(navn, faktisk, forventet) {
 }
 
 const rot = path.join(__dirname, '..', '..');
-const MILJØER = ['dev', 'pilot', 'prod'];
+const MILJØER = ['dev', 'prod'];
 
 // ---------- parseren må faktisk finne noe ----------
 //

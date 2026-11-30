@@ -189,7 +189,7 @@ const BASHISMER = [
     sjekk('env-inventar.test.js har de samme formene', fraTest, former);
 
     // Miljøfilenes egen beskrivelse. `{"keyvault": "navn"}`, `{"valgfri"}` …
-    for (const miljo of ['dev', 'pilot', 'prod']) {
+    for (const miljo of ['dev', 'prod']) {
         const d = JSON.parse(fs.readFileSync(path.join(rot, 'config', `env.${miljo}.json`), 'utf8'));
         const iKommentar = [...new Set([...String(d._kommentar || '')
             .matchAll(/\{"([a-z_]+)"/g)].map(x => x[1]))].sort();
@@ -205,7 +205,7 @@ const BASHISMER = [
 
     // Og navnet som løy, skal ikke finnes noe sted igjen.
     const steder = ['scripts/vis-appsettings.js', 'docs/KOKEBOK-PROD-V3.md',
-        'config/env.dev.json', 'config/env.pilot.json', 'config/env.prod.json',
+        'config/env.dev.json', 'config/env.prod.json',
         'config/keyvault-secrets.md'];
     sjekk('ingen bruker det gamle formnavnet',
         steder.filter(f => fs.readFileSync(path.join(rot, f), 'utf8').includes('settes_i_swa')), []);
@@ -1326,7 +1326,6 @@ const BASHISMER = [
     // `deploy_api_gammel` forble grønn — navnet sto jo fortsatt i fila.
     const kilder = [
         ['deploy_api', '.github/workflows/deploy-prod.yml', /^\s+deploy_api:/m],
-        ['KUN_I_MILJO', 'api/src/functions/system.js', /^const KUN_I_MILJO = \{/m],
         ['ENTEN_ELLER', 'scripts/vis-appsettings.js', /^const ENTEN_ELLER = \[/m],
         ['INSTANSSPESIFIKKE', 'scripts/vis-appsettings.js',
             /^const INSTANSSPESIFIKKE = new Set\(/m]
@@ -1336,7 +1335,7 @@ const BASHISMER = [
         sjekk(`${navn} er fortsatt erkl\u00e6rt i ${fil}`, m.test(kilde), true);
     }
     // Og at ryddelista nevner dem, så den ikke blir ufullstendig i stillhet.
-    for (const navn of ['deploy_api', 'KUN_I_MILJO', 'SWA_URL']) {
+    for (const navn of ['deploy_api', 'SWA_URL']) {
         sjekk(`ryddelista nevner ${navn}`, ryddes.includes(navn), true);
     }
 

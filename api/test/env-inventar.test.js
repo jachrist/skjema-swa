@@ -59,7 +59,7 @@ const rot = path.join(__dirname, '..', '..');
  * som slipper unna inventaret er nettopp et inventar som ser komplett ut og
  * ikke er det.
  */
-const MILJOER = ['dev', 'pilot', 'prod'];
+const MILJOER = ['dev', 'prod'];
 
 /**
  * Hver app-setting api/src leser.
@@ -312,11 +312,11 @@ for (const miljo of MILJOER) {
         fs.existsSync(path.join(rot, 'config', 'env.production.json')), false);
 
     // `development` hadde ingen deploy-workflow. CI bygde den som røyktest,
-    // og bygger nå pilot i stedet — et miljø som faktisk finnes.
+    // så pilot til 30.11.2026, og nå dev — et miljø som faktisk finnes.
     sjekk('env.development.json er fjernet',
         fs.existsSync(path.join(rot, 'config', 'env.development.json')), false);
     const ci = fs.readFileSync(path.join(rot, '.github', 'workflows', 'ci.yml'), 'utf8');
-    sjekk('CI bygger et miljø som finnes', /build-config\.js (pilot|prod)\b/.test(ci), true);
+    sjekk('CI bygger et miljø som finnes', /build-config\.js (dev|prod)\b/.test(ci), true);
     sjekk('og ikke development', /build-config\.js development/.test(ci), false);
 }
 
@@ -367,10 +367,8 @@ for (const miljo of MILJOER) {
     // fortsatt Key Vault — og en oversikt som ser komplett ut og ikke er det,
     // er verre enn ingen.
     //
-    // PILOT er motsatt: dens URL-er bærer fortsatt signaturen, og en
-    // klartekst-oppføring der ville vært en hemmelighet på avveie. De to
-    // retningene sjekkes hver for seg, fordi en kopiert oppføring mellom
-    // miljøene er feil begge veier.
+    // Pilot var motsatt — URL-ene bar signaturen — til den ble lagt ned
+    // 30.11.2026.
     {
         const flytVarer = (d) => Object.keys(d).filter(n => n.endsWith('_FLOW_URL'));
         for (const miljo of ['dev', 'prod']) {
@@ -383,9 +381,6 @@ for (const miljo of MILJOER) {
                 flytVarer(d).filter(n => 'value' in (d[n] || {})).sort(), []);
             sjekk(`${miljo}: det finnes flyt-URLer i det hele tatt`, flytVarer(d).length > 0, true);
         }
-        const pilot = JSON.parse(fs.readFileSync(path.join(rot, 'config', 'env.pilot.json'), 'utf8'));
-        sjekk('pilot: hver flyt-URL er fortsatt en keyvault-referanse',
-            flytVarer(pilot).filter(n => !('keyvault' in (pilot[n] || {}))).sort(), []);
     }
 
     // Og motsatt: unntaket skal være ETT, ikke to. TODO_STORAGE_CONNECTION_STRING

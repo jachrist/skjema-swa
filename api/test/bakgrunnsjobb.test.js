@@ -47,43 +47,22 @@ const iMiljo = (navn, fn) => { process.env.MILJO = navn; try { return fn(); } fi
 
 // ---------- 1. hvilke miljøer venter ----------
 //
-// Pilot MÅ ikke vente: SWA-proxyen der gir opp etter ~45 s, og jobbene tar
-// 30-90 s til 2-4 min. Ventet vi, ville cron-jobbene i GitHub Actions meldt
-// rødt for jobber som gikk fint.
+// Dev og prod er Function Apps: verten fullfører invokasjonen når handleren
+// returnerer, så der må vi vente. Andre steder (lokalt, ukjent MILJO) går
+// jobben i bakgrunnen.
+//
+// Til 30.11.2026 sto pilot og `production` (v2-prod) her som miljøene som
+// IKKE skulle vente — SWA-proxyen der ga opp etter ~45 s. Begge er lagt
+// ned, og `production` leses ikke lenger som pilot. Fire-and-forget-veien
+// prøves under med `lokal`.
 sjekk('dev venter', iMiljo('dev', maaVentePaaBakgrunnsarbeid), true);
 sjekk('prod venter', iMiljo('prod', maaVentePaaBakgrunnsarbeid), true);
-sjekk('pilot venter IKKE', iMiljo('pilot', maaVentePaaBakgrunnsarbeid), false);
-// `MILJO=production` er v2-prod, som leses som pilot. Leses det som et ukjent
-// navn, er utfallet det samme i dag — men det er aliaset som bærer det.
-sjekk('production (v2-prod) venter IKKE', iMiljo('production', maaVentePaaBakgrunnsarbeid), false);
+sjekk('lokal venter IKKE', iMiljo('lokal', maaVentePaaBakgrunnsarbeid), false);
 sjekk('ukjent miljø venter IKKE', iMiljo('tull', maaVentePaaBakgrunnsarbeid), false);
-
-// Aliaset må normaliseres FØR oppslaget. Ingen av listene inneholder et
-// alias-mål i dag, så feilen er usynlig til den dagen pilot legges inn.
-sjekk('gjelderHer normaliserer aliaset',
-    iMiljo('production', () => gjelderHer(new Set(['pilot']))), true);
-// Et alias INNE i lista er en stille no-op — det slås aldri opp.
-sjekk('ingen alias-nøkkel i FULLFOERER_VED_RETUR',
-    [...FULLFOERER_VED_RETUR].filter(n => n === 'production'), []);
-sjekk('ingen alias-nøkkel i KJORER_TIMERE',
-    [...KJORER_TIMERE].filter(n => n === 'production'), []);
-
-// ---------- 1b. de TO prod-SWA-ene ----------
-//
-// «prod» i listene over betyr v3-prod. Det finnes en v2-prod også, den er i
-// drift, og den kjører på SWA Managed Functions — der en timer-registrering
-// kan velte oppstarten for hele appen og fire-and-forget er nødvendig.
-//
-// `MILJO` skiller dem ikke av seg selv: begge er «prod» for et menneske, og
-// env.prod.json sier `MILJO=prod`. Det som skiller dem er at app-settingen på
-// v2-prod står til `Production` — med stor P — og normaliseres til pilot.
-//
-// Så lenge begge finnes er den settingen en VAKT, ikke en levning. Testen
-// leser den påstanden, slik at «rydd bort aliaset» ikke blir et stille
-// produksjonsutfall.
-sjekk('prod v2 sin setting leser som pilot', iMiljo('Production', miljonavn), 'pilot');
-sjekk('prod v2 får ingen timere', iMiljo('Production', stotterTimere), false);
-sjekk('prod v2 beholder fire-and-forget', iMiljo('Production', maaVentePaaBakgrunnsarbeid), false);
+sjekk('Prod med stor P venter også', iMiljo(' Prod ', maaVentePaaBakgrunnsarbeid), true);
+sjekk('gjelderHer slår opp miljøet som det står',
+    [iMiljo('prod', () => gjelderHer(new Set(['prod']))), iMiljo('production', () => gjelderHer(new Set(['prod'])))],
+    [true, false]);
 
 // ---------- 2. venter den faktisk? ----------
 //
@@ -102,16 +81,16 @@ sjekk('prod v2 beholder fire-and-forget', iMiljo('Production', maaVentePaaBakgru
     sjekk('prod: jobben var FERDIG da vi returnerte', sporProd.ferdig, true);
     sjekk('prod: feil er null, ikke borte', utProd.feil, null);
 
-    const [sporPilot, jobbPilot] = lagJobb();
-    process.env.MILJO = 'pilot';
-    const utPilot = await startBakgrunnsjobb(jobbPilot, { navn: 'prøve' });
-    sjekk('pilot: ventet ikke', utPilot.ventet, false);
-    sjekk('pilot: jobben var ikke ferdig ennå', sporPilot.ferdig, false);
+    const [sporLokal, jobbLokal] = lagJobb();
+    process.env.MILJO = 'lokal';
+    const utLokal = await startBakgrunnsjobb(jobbLokal, { navn: 'prøve' });
+    sjekk('lokal: ventet ikke', utLokal.ventet, false);
+    sjekk('lokal: jobben var ikke ferdig ennå', sporLokal.ferdig, false);
     // …men den ble startet, og den blir ferdig. Fire-and-forget skal fortsatt
     // starte jobben, ikke droppe den.
     await new Promise(r => setImmediate(r));
     await new Promise(r => setImmediate(r));
-    sjekk('pilot: jobben ble likevel kjørt', sporPilot.ferdig, true);
+    sjekk('lokal: jobben ble likevel kjørt', sporLokal.ferdig, true);
     process.env.MILJO = forrigeMiljo;
 }
 
@@ -133,30 +112,30 @@ sjekk('prod v2 beholder fire-and-forget', iMiljo('Production', maaVentePaaBakgru
     sjekk('synkron throw fanges', sync.feil, 'mangler nøkkel');
     sjekk('og regnes som kjent utfall', sync.ventet, true);
 
-    // OGSÅ I PILOT. Det er her det betyr noe: en jobb som kastet FØR den kom i
+    // OGSÅ DER VI IKKE VENTER. Det er her det betyr noe: en jobb som kastet FØR den kom i
     // gang har vi et svar på, uansett hva plattformen gjør med bakgrunnsarbeid
     // — og da skal ruta si «feil», ikke 202 «startet» på noe som aldri startet.
     // Blir den synkrone throw-en gjort om til en vanlig rejection, forsvinner
     // nettopp denne forskjellen, og den er usynlig i prod.
-    process.env.MILJO = 'pilot';
-    const syncPilot = await startBakgrunnsjobb(() => { throw new Error('mangler nøkkel'); },
+    process.env.MILJO = 'lokal';
+    const syncLokal = await startBakgrunnsjobb(() => { throw new Error('mangler nøkkel'); },
         { log, navn: 'prøve' });
-    sjekk('pilot: synkron throw gir kjent utfall', syncPilot.ventet, true);
-    sjekk('pilot: og årsaken er med', syncPilot.feil, 'mangler nøkkel');
-    sjekk('pilot: så ruta svarer feil, ikke startet',
-        jobbSvar(syncPilot, { startet: 'x', asynkronMelding: 'a', ferdigMelding: 'f' }).status, 500);
+    sjekk('lokal: synkron throw gir kjent utfall', syncLokal.ventet, true);
+    sjekk('lokal: og årsaken er med', syncLokal.feil, 'mangler nøkkel');
+    sjekk('lokal: så ruta svarer feil, ikke startet',
+        jobbSvar(syncLokal, { startet: 'x', asynkronMelding: 'a', ferdigMelding: 'f' }).status, 500);
     process.env.MILJO = 'prod';
 
-    // Pilot venter ikke, så feilen kan ikke returneres — men den MÅ logges.
+    // Lokalt venter vi ikke, så feilen kan ikke returneres — men den MÅ logges.
     // En uhåndtert rejection tar ned hele prosessen i Node 15+.
-    process.env.MILJO = 'pilot';
+    process.env.MILJO = 'lokal';
     const logget2 = [];
     const utP = await startBakgrunnsjobb(async () => { throw new Error('smtp nede'); },
         { log: (m) => logget2.push(String(m)), navn: 'prøve' });
-    sjekk('pilot: feilen kan ikke returneres', utP.feil, null);
+    sjekk('lokal: feilen kan ikke returneres', utP.feil, null);
     await new Promise(r => setImmediate(r));
     await new Promise(r => setImmediate(r));
-    sjekk('pilot: men den logges', logget2.some(m => m.includes('smtp nede')), true);
+    sjekk('lokal: men den logges', logget2.some(m => m.includes('smtp nede')), true);
 
     // Uten log skal den ikke kaste. Rutene sender alltid en, men en ny
     // kaller som glemmer det skal ikke velte innsendingen.

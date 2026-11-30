@@ -105,7 +105,7 @@ const skript = les('scripts', 'bygg-dokumentasjon.sh');
     // `build-config.js` og er GITIGNORERT. En hardkodet liste med den i
     // kræsjer i CI, der klonen er frisk — og består lokalt hos den som nettopp
     // har bygget. Den valideres hvis den finnes, og kreves ikke.
-    const MILJOER = ['dev', 'pilot', 'prod'];
+    const MILJOER = ['dev', 'prod'];
     const KONFIGER = fs.readdirSync(rot)
         .filter(n => /^staticwebapp\.config(\.[a-z]+)?\.json$/.test(n)).sort();
 

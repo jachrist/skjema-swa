@@ -77,7 +77,7 @@ param(
     [string[]]$Eiere = @(),
     [string]$Rolle = 'Publikum',
     [string]$Omfang = 'TEST',
-    [string]$Miljo = 'pilot',
+    [string]$Miljo = 'dev',
     [switch]$TorrKjor,
     [switch]$Force
 )

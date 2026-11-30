@@ -4,15 +4,15 @@
  * server-side og eksponeres aldri til nettleseren.
  *
  * Bruk:  node scripts/build-config.js dev
- *        node scripts/build-config.js pilot
  *        node scripts/build-config.js prod
+ *        node scripts/build-config.js lokal
  */
 const fs = require('fs');
 const path = require('path');
 
 const miljo = process.argv[2];
-if (!['dev', 'pilot', 'prod', 'lokal'].includes(miljo)) {
-    console.error('Bruk: node scripts/build-config.js <dev|pilot|prod|lokal>');
+if (!['dev', 'prod', 'lokal'].includes(miljo)) {
+    console.error('Bruk: node scripts/build-config.js <dev|prod|lokal>');
     process.exit(1);
 }
 
@@ -31,6 +31,9 @@ if (!['dev', 'pilot', 'prod', 'lokal'].includes(miljo)) {
 // `pilot`, og den som har `Production` er v2-PROD. Et byggnavn som heter
 // production og bygger pilot, er nøyaktig fellen over — med prod i stedet
 // for dev. Ingen workflow sendte det.
+//
+// `pilot` ER FJERNET (30.11.2026): v2-dev er ute av drift, og med den
+// config/env.pilot.json og staticwebapp.config.pilot.json.
 const envFil = path.join(__dirname, '..', 'config', `env.${miljo}.json`);
 if (!fs.existsSync(envFil)) {
     console.error(`Fant ikke ${envFil}`);

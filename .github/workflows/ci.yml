@@ -25,12 +25,10 @@ jobs:
       # en npm-pakke her, i stedet for at utrullingen stopper på det.
       - name: Kjør tester uten node_modules (som deploy)
         run: node scripts/kjor-tester.js --uten-pakker
-      # Bygger PILOT, ikke «development». Det fantes ingen deploy-workflow
-      # for development — fila var bare input til denne røyktesten, og en
-      # miljøfil ingen ruller ut, vedlikeholdes ikke. Nå testes et miljø som
-      # faktisk finnes.
-      - name: Bygg config for pilot
-        run: node scripts/build-config.js pilot
+      # Bygger et miljø som faktisk rulles ut. Først «development», som ingen
+      # rullet ut, så pilot til den ble lagt ned 30.11.2026, nå dev.
+      - name: Bygg config for dev
+        run: node scripts/build-config.js dev
 
       # Dokumentasjonen bygges HER med --strict, og det er med vilje:
       # en død lenke mellom to dokumenter, eller en fil som ikke står i

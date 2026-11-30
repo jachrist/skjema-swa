@@ -20,7 +20,7 @@
  *   node scripts/api-oversikt.js            # tabell til skjermen
  *   node scripts/api-oversikt.js --markdown # til dokumentasjonen
  *   node scripts/api-oversikt.js --json
- *   node scripts/api-oversikt.js --miljo=pilot
+ *   node scripts/api-oversikt.js --miljo=dev
  *   node scripts/api-oversikt.js --skriv     # oppdater docs/
  */
 const fs = require('fs');

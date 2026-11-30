@@ -11,7 +11,7 @@ const { flytAuthModus, sasIUrlTrossEntra } = require('../lib/flyt-auth');
 // Miljønavnet og plattformens evner bor i lib-en, sammen med timer-vakten
 // i postnumre.js. Samme type liste, samme dag de endres.
 const {
-    MILJO_ALIAS, KJENTE_MILJOER, miljonavn, LØSER_KEYVAULT_REFERANSER
+    KJENTE_MILJOER, miljonavn, LØSER_KEYVAULT_REFERANSER
 } = require('../lib/plattform');
 
 // SWA-safe env-vars å vise. Aldri eksponer hemmeligheter — bare
@@ -52,28 +52,14 @@ const OFFENTLIGE_ENV = [
     'UBRUKT_VARSEL_SCHEDULE'
 ];
 /**
- * Vist i helsesjekken, men IKKE lest av api/src.
- *
- * De brukes av PLATTFORMEN, ikke av koden vår: auth-innstillingene leses av
- * `staticwebapp.config.<miljø>.json`. Uten dem ville helsesjekken tiet om at
- * innloggingen er feilkonfigurert — og det er det verste tilfellet å ikke få
- * vite om.
- *
- * `STORAGE_ACCOUNT_NAME` sto her til 16.10.2026, med «står for orienteringens
- * skyld» som begrunnelse. Nå LESER koden den: `lagringsvalg.js` velger
- * managed identity på den når tilkoblingsstrengen ikke er satt. Et unntak som
- * ikke lenger er et unntak er en løgn med lav halveringstid — testen under
- * fanger begge retninger.
- *
- * Lista er erklært fordi `api/test/env-inventar.test.js` ellers krever at alt
- * helsesjekken viser også leses av koden. Et unntak uten begrunnelse er et
- * hull; et unntak med begrunnelse er en beslutning.
+ * Til 30.11.2026 viste helsesjekken også `AAD_CLIENT_ID` og
+ * `AAD_CLIENT_SECRET`, med et unntak per miljø (`KUN_I_MILJO`). De leses av
+ * plattformen fra SWA-ressursens innstillinger, ikke av koden — og i v3 er
+ * API-et en egen Function App som ikke ser dem. En verdi der ville vært en
+ * kopi ingen bruker. Innloggingen kontrolleres på SWA-en, ikke her.
  */
-const VIST_UTEN_AT_KODEN_LESER = ['AAD_CLIENT_ID', 'AAD_CLIENT_SECRET'];
-
 const HEMMELIGE_ENV = [
     'STORAGE_CONNECTION_STRING', 'TODO_STORAGE_CONNECTION_STRING',
-    'AAD_CLIENT_ID', 'AAD_CLIENT_SECRET',
     'HASH_SALT', 'OTP_HMAC_KEY', 'FLOW_CALLBACK_KEY', 'SCHEDULER_KEY',
     'FS_API_USER', 'FS_API_PASSWORD',
     'GRAPH_TENANT_ID', 'GRAPH_CLIENT_ID', 'GRAPH_CLIENT_SECRET',
@@ -97,68 +83,10 @@ const HEMMELIGE_ENV = [
 ];
 
 /**
- * Variabler som bare hører hjemme i noen miljøer.
- *
- * Uten dette leses en tom verdi som en mangel uansett hvor man står, og den
- * som forvalter løsningen bruker tid på å lete etter noe som ikke skal finnes.
- *
- * `AAD_CLIENT_SECRET` er tilfellet i dag: pilot autentiserer med en
- * klienthemmelighet i en app-setting, mens prod bruker sertifikat via
- * `clientSecretCertificateKeyVaultReference` mot Key Vault. I prod er en tom
- * verdi altså riktig — og en satt verdi er dokumentasjonsgjeld, ikke noe som
- * brukes.
- */
-const KUN_I_MILJO = {
-    // Prod bruker sertifikat fra Key Vault. Dev har ikke hemmeligheten HER:
-    // API-et er en egen Function App, og SWA-ens auth-innstillinger ligger på
-    // SWA-en. Se AAD_CLIENT_ID rett under.
-    AAD_CLIENT_SECRET: {
-        miljoer: ['pilot', 'lokal'],
-        merknad: 'Prod bruker sertifikat fra Key Vault. I dev ligger verdien på '
-            + 'SWA-en, ikke på Function App-en — tom verdi er riktig begge steder.'
-    },
-    // EN KOPI HER VILLE VÆRT VERRE ENN INGEN.
-    //
-    // I pilot og prod kjører API-et inne i SWA-en, så denne env-varen ER den
-    // verdien innloggingen bruker, og helsesjekken bekrefter at auth er
-    // konfigurert. I dev er API-et en egen ressurs: SWA-ens auth-innstillinger
-    // er ikke synlige herfra.
-    //
-    // Settes den likevel på Function App-en, rapporterer helsesjekken en kopi
-    // ingen bruker — og en kopi som har drevet fra originalen ser nøyaktig ut
-    // som en som ikke har det. 16.10.2026 sto MI-ens clientId der, og
-    // innloggingen virket fint, fordi SWA-en hadde sin egen riktige verdi.
-    AAD_CLIENT_ID: {
-        miljoer: ['pilot', 'prod', 'lokal'],
-        merknad: 'I dev leser SWA-en denne fra SINE egne app settings. En kopi på '
-            + 'Function App-en er ikke i bruk og kan drive fra originalen — '
-            + 'tom verdi er riktig her.'
-    }
-};
-
-
-
-/**
- * Beriker en env-rapport med hvilke miljøer variabelen gjelder for.
- * `gjelderHer: false` sier at tom verdi er forventet, ikke en feil.
- */
-function medForventning(navn, info) {
-    const regel = KUN_I_MILJO[navn];
-    if (!regel) return info;
-    const her = miljonavn();
-    // Ukjent miljø — tomt ELLER et navn vi ikke kjenner: vi vet ikke nok til å
-    // påstå at en tom verdi er riktig, og lar den stå som en mangel.
-    const gjelderHer = KJENTE_MILJOER.has(her) ? regel.miljoer.includes(her) : true;
-    if (gjelderHer) return info;
-    return { ...info, gjelderHer: false, merknad: regel.merknad };
-}
-
-/**
  * Hvorfor en Key Vault-referanse står uløst — og det avhenger av miljøet.
  *
- * Et ukjent miljønavn får BEGGE årsakene, ikke den ene gjettet. Samme regel
- * som KJENTE_MILJOER over: vi vet ikke nok til å peke én vei, og et feil råd
- * koster mer enn et vagt.
+ * Et ukjent miljønavn får BEGGE årsakene, ikke den ene gjettet: vi vet ikke
+ * nok til å peke én vei, og et feil råd koster mer enn et vagt.
  */
 function uloestReferanse() {
     const her = miljonavn();
@@ -168,12 +96,13 @@ function uloestReferanse() {
             + 'Key Vault Secrets User, eller keyVaultReferenceIdentity er ikke satt på appen.';
     }
     if (KJENTE_MILJOER.has(her)) {
-        return 'Key Vault-referanse i en app-setting — SWA Managed Functions løser dem ikke. '
-            + 'Lim inn verdien som klartekst i SWA Configuration. Rolletildeling hjelper ikke.';
+        // Det eneste kjente miljøet som ikke løser dem, er lokalt.
+        return 'Key Vault-referanse i en lokal innstilling — `func start` løser dem ikke. '
+            + 'Lim inn verdien i local.settings.json.';
     }
     return 'Key Vault-referanse ble ikke løst, og miljøet er ukjent. To mulige årsaker: '
-        + 'plattformen løser dem ikke (SWA Managed Functions), eller den gjør det og '
-        + 'secreten/tilgangen mangler (Function App).';
+        + 'verten løser dem ikke (lokalt), eller den gjør det og secreten eller tilgangen '
+        + 'mangler (Function App). Sjekk også at MILJO er satt.';
 }
 
 /**
@@ -273,7 +202,7 @@ app.http('systemInfo', {
             if (DELES_MED_DATAENE.includes(k)) {
                 info.avtrykk = info.satt && !info.feil ? avtrykk(process.env[k]) : null;
             }
-            hemmelige[k] = medForventning(k, info);
+            hemmelige[k] = info;
         }
 
         return {
@@ -282,7 +211,6 @@ app.http('systemInfo', {
                 miljø: {
                     MILJO: process.env.MILJO || 'ukjent',
                     // Hvilket miljø helsesjekken under REGNER dette som.
-                    // «Production» er v2-prod, og leses som pilot; se miljonavn().
                     normalisert: miljonavn() || 'ukjent',
                     node: process.version,
                     plattform: `${os.type()} ${os.release()}`,
@@ -320,10 +248,8 @@ app.http('systemInfo', {
     }
 });
 
-// Eksporteres for test. Miljøskillet er lett å reversere ved en opprydding,
-// og feilen det gir er stille: en tom verdi leses som en mangel.
-module.exports = { _medForventning: medForventning, _KUN_I_MILJO: KUN_I_MILJO, _miljonavn: miljonavn,
-    _VIST_UTEN_AT_KODEN_LESER: VIST_UTEN_AT_KODEN_LESER,
+// Eksporteres for test.
+module.exports = { _miljonavn: miljonavn,
     _maskLengde: maskLengde, _uloestReferanse: uloestReferanse,
     _DELES_MED_DATAENE: DELES_MED_DATAENE, _avtrykk: avtrykk,
     _LØSER_KEYVAULT_REFERANSER: LØSER_KEYVAULT_REFERANSER };

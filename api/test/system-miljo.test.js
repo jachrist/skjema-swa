@@ -1,20 +1,15 @@
 /**
- * Tester for miljøavhengige env-variabler i helsesjekken.
+ * Miljønavnet, og det i helsesjekken som avhenger av det.
  *
- * `AAD_CLIENT_SECRET` hører hjemme i pilot, men ikke i prod: der autentiserer
- * SWA med sertifikat fra Key Vault. Uten dette skillet rapporterer
- * helsesjekken en mangel i prod som ikke er en mangel, og den som forvalter
- * løsningen leter etter noe som ikke skal finnes.
+ * Til 30.11.2026 handlet testen mest om unntak per miljø: `AAD_CLIENT_SECRET`
+ * hørte hjemme i pilot, men ikke i prod, og `production` (v2-prod) skulle
+ * leses som pilot. Pilot og v2-prod er lagt ned, og med dem aliaset og
+ * unntakene. Det som står igjen:
  *
- * Den motsatte feilen er verre og testes derfor også: skillet må ikke skjule
- * en ekte mangel i pilot, der hemmeligheten faktisk trengs.
- *
- * Og det var nettopp den feilen som lå her til 17.09.2026. Testen slo fast at
- * «production regnes som prod», mens kommentaren rett over sa at Production var
- * PILOT sitt navn. Det var feil begge veier: `Production` står på v2-prod
- * (pinget 27.10.2026), og v2-dev (pilot) svarer `pilot`. Men konsekvensen
- * gjelder like fullt: v2-prod er en SWA Managed Functions-vert, og skal ha
- * pilots regler, ikke v3-prods.
+ *   - `MILJO` leses som det står, uten alias
+ *   - rådet for en uløst Key Vault-referanse følger miljøet
+ *   - lista over miljønavn i lib/plattform.js og scripts/build-config.js er lik
+ *   - avtrykkene for hemmelighetene som deles med dataene
  *
  * Kjøres med:  node api/test/system-miljo.test.js
  */
@@ -53,172 +48,77 @@ function sjekk(navn, faktisk, forventet) {
     else { feil++; console.log(`FEIL  ${navn}\n      fikk      ${a}\n      forventet ${b}`); }
 }
 
-if (!modul?._medForventning || !modul?._miljonavn) {
-    console.log('FEIL  system.js eksporterer ikke _medForventning/_miljonavn');
+if (!modul?._miljonavn) {
+    console.log('FEIL  system.js eksporterer ikke _miljonavn');
     process.exit(1);
 }
-const { _medForventning: medForventning, _miljonavn: miljonavn } = modul;
+const { _miljonavn: miljonavn } = modul;
 
 const før = process.env.MILJO;
-const TOM = { satt: false };
-const SATT = { satt: true, lengde: 40 };
 
-// ---------- prod: hemmeligheten skal ikke finnes ----------
+// ---------- MILJO leses som det står ----------
+//
+// Til 30.11.2026 ble `production` (v2-prod) lest som pilot, og helsesjekken
+// hadde unntak per miljø for AAD_* (`KUN_I_MILJO`). Begge er borte med v2.
 {
-    process.env.MILJO = 'prod';
-    const r = medForventning('AAD_CLIENT_SECRET', TOM);
-    sjekk('prod: tom verdi er forventet', r.gjelderHer, false);
-    sjekk('prod: får en forklaring', typeof r.merknad === 'string' && r.merknad.length > 0, true);
-    sjekk('prod: satt-flagget røres ikke', r.satt, false);
-
-}
-
-// ---------- pilot: en manglende hemmelighet er en ekte mangel ----------
-{
-    process.env.MILJO = 'pilot';
-    const r = medForventning('AAD_CLIENT_SECRET', TOM);
-    sjekk('pilot: ingen unnskyldning for tom verdi', r.gjelderHer, undefined);
-    sjekk('pilot: ingen merknad', r.merknad, undefined);
-    sjekk('pilot: rapporten er uendret', r, TOM);
-}
-
-// ---------- «production» (v2-prod) leses som pilot, ikke prod ----------
-{
-    // v2-prod sin app setting. Den er en SWA Managed Functions-vert, som
-    // pilot — ikke en Function App, som v3-prod.
-    process.env.MILJO = 'production';
-    sjekk('production normaliseres til pilot', miljonavn(), 'pilot');
-    sjekk('production: ingen unnskyldning for tom verdi',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
-
-    process.env.MILJO = 'Production';
-    sjekk('store bokstaver teller ikke', miljonavn(), 'pilot');
-    sjekk('Production: ingen unnskyldning heller',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
-
-    process.env.MILJO = '  PRODUCTION  ';
-    sjekk('mellomrom trimmes', miljonavn(), 'pilot');
-
     process.env.MILJO = 'prod';
     sjekk('prod er prod', miljonavn(), 'prod');
-}
-
-// ---------- ukjent navn friskmelder ingenting ----------
-{
-    // Et navn vi ikke kjenner treffer ingen liste. Da står variabelen igjen
-    // som en mangel — den trygge retningen.
-    process.env.MILJO = 'staging';
-    sjekk('ukjent navn sendes uendret videre', miljonavn(), 'staging');
-    sjekk('ukjent navn gir ingen unnskyldning',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
-}
-
-// ---------- andre variabler røres ikke ----------
-{
-    process.env.MILJO = 'prod';
-    sjekk('STORAGE_CONNECTION_STRING uendret i prod',
-        medForventning('STORAGE_CONNECTION_STRING', TOM), TOM);
-    sjekk('AAD_CLIENT_ID uendret i prod',
-        medForventning('AAD_CLIENT_ID', SATT), SATT);
-}
-
-// ---------- ukjent miljø skal ikke friskmelde noe ----------
-{
-    // Er MILJO ikke satt, vet vi ikke nok til å påstå at en tom verdi er
-    // greit. Da er det tryggere å la den framstå som en mangel.
-    process.env.MILJO = '';
-    sjekk('tomt MILJO gir ingen unnskyldning',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
-    delete process.env.MILJO;
-    sjekk('MILJO mangler helt gir ingen unnskyldning',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
-}
-
-// ---------- en satt verdi i prod skjules ikke ----------
-{
-    process.env.MILJO = 'prod';
-    const r = medForventning('AAD_CLIENT_SECRET', SATT);
-    sjekk('prod: satt verdi rapporteres fortsatt', r.satt, true);
-    sjekk('prod: og markeres som utenfor miljøet', r.gjelderHer, false);
-}
-
-// ---------- dev er et ekte miljø, development er ikke et navn lenger ----------
-//
-// Lagt til 15.10.2026 sammen med dev-miljøet. Uten disse var `dev` og
-// `development` usynlige for testen: den dekket pilot, prod, production og
-// ett ukjent navn, og ville vært grønn uansett hva de to gjorde.
-{
     process.env.MILJO = 'dev';
-    sjekk('dev er sitt eget miljø', miljonavn(), 'dev');
-
-    // AUTH-INNSTILLINGENE HØRER IKKE HJEMME PÅ FUNCTION APP-EN I DEV.
-    //
-    // Denne testen sa til 16.10.2026 det motsatte: «dev bruker
-    // klienthemmelighet som pilot, ikke sertifikat som prod». Det stemmer om
-    // SWA-ens innlogging — men i dev er API-et en EGEN ressurs, og SWA-ens
-    // auth-innstillinger ligger på SWA-en. En kopi på Function App-en er ikke
-    // i bruk, og kan drive fra originalen uten at noe sier fra.
-    //
-    // Helsesjekken skal derfor friskmelde en tom verdi i dev, ikke melde den
-    // som mangel. Motsatt i pilot, der den samme env-varen ER den som brukes.
-    for (const navn of ['AAD_CLIENT_SECRET', 'AAD_CLIENT_ID']) {
-        const r = medForventning(navn, TOM);
-        sjekk(`dev: tom ${navn} er forventet`, r.gjelderHer, false);
-        sjekk(`dev: ${navn} får en forklaring`,
-            typeof r.merknad === 'string' && /SWA-en/.test(r.merknad), true);
+    sjekk('dev er dev', miljonavn(), 'dev');
+    process.env.MILJO = '  Prod \n';
+    sjekk('store bokstaver og mellomrom teller ikke', miljonavn(), 'prod');
+    // Ingen alias igjen: de gamle navnene er ukjente, ikke rutet om.
+    for (const gammel of ['production', 'pilot', 'development']) {
+        process.env.MILJO = gammel;
+        sjekk(`${gammel} sendes uendret videre`, miljonavn(), gammel);
     }
+    delete process.env.MILJO;
+    sjekk('uten MILJO: tom streng', miljonavn(), '');
+}
 
-    process.env.MILJO = 'pilot';
-    sjekk('pilot: tom AAD_CLIENT_SECRET er fortsatt en ekte mangel',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
-    sjekk('pilot: tom AAD_CLIENT_ID er fortsatt en ekte mangel',
-        medForventning('AAD_CLIENT_ID', TOM).gjelderHer, undefined);
-    process.env.MILJO = 'dev';
-
-    // `development` var alias for pilot til 15.10.2026. Det er fjernet, og da
-    // skal navnet være UKJENT — ikke stille rutet til et miljø. Et ukjent
-    // navn melder en manglende hemmelighet i stedet for å unnskylde den, og
-    // det er den trygge retningen.
-    process.env.MILJO = 'development';
-    sjekk('development er ikke pilot lenger', miljonavn(), 'development');
-    sjekk('development: ingen unnskyldning for tom verdi',
-        medForventning('AAD_CLIENT_SECRET', TOM).gjelderHer, undefined);
+// ---------- helsesjekken viser ikke AAD_* lenger ----------
+//
+// De står på SWA-ressursen og leses av plattformen. I v3 er API-et en egen
+// Function App, og en verdi der ville vært en kopi ingen bruker.
+{
+    const fs = require('fs');
+    const path = require('path');
+    const kilde = fs.readFileSync(path.join(__dirname, '..', 'src', 'functions', 'system.js'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+    sjekk('ingen AAD_* i lista helsesjekken viser', /'AAD_CLIENT_(ID|SECRET)'/.test(kilde), false);
+    sjekk('ingen unntak per miljø igjen', /KUN_I_MILJO|medForventning/.test(kilde), false);
 }
 
 // ---------- uløst Key Vault-referanse: ett symptom, to årsaker ----------
 //
-// SWA Managed Functions løser ikke referanser; en Function App gjør det.
-// Samme uløste referanse betyr derfor ulike ting i dev og i pilot, og rådet
-// må følge miljøet. Helsesjekken ga 16.10.2026 et aktivt feil råd i dev —
-// «lim inn verdien som klartekst» — mens referansene der virket og det som
-// manglet var én secret i vaulten.
+// En Function App løser referanser; lokalt (`func start`) gjør det ikke.
+// Rådet må følge miljøet. Helsesjekken ga 16.10.2026 et aktivt feil råd i
+// dev — «lim inn verdien som klartekst» — mens referansene der virket, og
+// det samme gjaldt prod v3 til 30.11.2026.
 {
     const uloest = modul._uloestReferanse;
     const maskLengde = modul._maskLengde;
     sjekk('system.js eksporterer det testen trenger',
         typeof uloest === 'function' && typeof maskLengde === 'function', true);
 
-    process.env.MILJO = 'dev';
-    const iDev = uloest();
-    sjekk('dev: sier at plattformen LØSER dem', /LØSER dem/.test(iDev), true);
-    sjekk('dev: ber IKKE om klartekst', /klartekst/.test(iDev), false);
-    sjekk('dev: navngir de tre mulige årsakene',
-        /secreten finnes ikke/.test(iDev) && /Key Vault Secrets User/.test(iDev)
-            && /keyVaultReferenceIdentity/.test(iDev), true);
-
-    for (const m of ['pilot', 'prod']) {
+    for (const m of ['dev', 'prod']) {
         process.env.MILJO = m;
         const her = uloest();
-        sjekk(`${m}: ber om klartekst`, /klartekst i SWA Configuration/.test(her), true);
-        sjekk(`${m}: sier ikke at plattformen løser dem`, /LØSER dem/.test(her), false);
+        sjekk(`${m}: sier at plattformen LØSER dem`, /LØSER dem/.test(her), true);
+        sjekk(`${m}: ber IKKE om klartekst eller SWA Configuration`, /klartekst|SWA Configuration/.test(her), false);
+        sjekk(`${m}: navngir de tre mulige årsakene`,
+            /secreten finnes ikke/.test(her) && /Key Vault Secrets User/.test(her)
+                && /keyVaultReferenceIdentity/.test(her), true);
     }
 
-    // Et ukjent miljø skal få BEGGE årsakene, ikke den ene gjettet. Samme
-    // regel som KJENTE_MILJOER: vi vet ikke nok til å peke én vei.
+    process.env.MILJO = 'lokal';
+    sjekk('lokal: peker på local.settings.json', /local\.settings\.json/.test(uloest()), true);
+
+    // Et ukjent miljø skal få BEGGE årsakene, ikke den ene gjettet.
     process.env.MILJO = 'staging';
     const ukjent = uloest();
     sjekk('ukjent miljø: nevner begge årsakene',
-        /SWA Managed Functions/.test(ukjent) && /Function App/.test(ukjent), true);
+        /lokalt/.test(ukjent) && /Function App/.test(ukjent), true);
 
     // Og den ekte inngangen: maskLengde skal kjenne igjen referansestrengen.
     process.env.MILJO = 'dev';
@@ -268,14 +168,14 @@ const SATT = { satt: true, lengde: 40 };
     sjekk('development er borte fra build-config', /'development'/.test(byggKilde), false);
     sjekk('production er borte fra build-config', /'production'/.test(byggKilde), false);
 
-    // INVENTARET BRUKER IKKE ALIASET. env.pilot.json sa `MILJO=production` til
-    // 27.10.2026, mens pilot faktisk svarte `pilot` — og hele repoet bygde
-    // på inventaret. Fila heter etter miljøet, og MILJO skal si det samme.
-    for (const m of ['dev', 'pilot', 'prod']) {
+    // Fila heter etter miljøet, og MILJO skal si det samme. env.pilot.json sa
+    // `MILJO=production` til 27.10.2026, mens pilot faktisk svarte `pilot`.
+    for (const m of ['dev', 'prod']) {
         const verdi = JSON.parse(fs.readFileSync(path.join(rot, 'config', `env.${m}.json`), 'utf8')).MILJO?.value;
         sjekk(`env.${m}.json: MILJO er ${m}`, verdi, m);
     }
     sjekk('development er borte fra system.js', /'development'/.test(sysKilde), false);
+    sjekk('pilot er borte fra begge', [/'pilot'/.test(sysKilde), /'pilot'/.test(byggKilde)], [false, false]);
 }
 
 // ---------- avtrykk for hemmelighetene som deles med dataene ----------

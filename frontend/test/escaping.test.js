@@ -202,7 +202,7 @@ const escapeJsIAttributt = hentEksport(escapeKilde, 'escapeJsIAttributt');
         'connect-src': "'self'"
     };
     const csper = {};
-    for (const miljo of ['pilot', 'prod']) {
+    for (const miljo of ['dev', 'prod']) {
         const j = JSON.parse(les(`staticwebapp.config.${miljo}.json`));
         const csp = j.globalHeaders?.['Content-Security-Policy'];
         sjekk(`${miljo}: har en CSP`, typeof csp === 'string' && csp.length > 0, true);
@@ -221,7 +221,7 @@ const escapeJsIAttributt = hentEksport(escapeKilde, 'escapeJsIAttributt');
         sjekk(`${miljo}: script-src tillater ikke et annet opphav`,
             /https?:|\*/.test(direktiver['script-src'] || ''), false);
     }
-    sjekk('pilot og prod har samme CSP', csper.pilot, csper.prod);
+    sjekk('dev og prod har samme CSP', csper.dev, csper.prod);
 }
 
 // ---------- CSP-en må matche det sidene faktisk laster ----------

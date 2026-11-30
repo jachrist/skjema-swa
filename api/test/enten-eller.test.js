@@ -47,7 +47,7 @@ sjekk('hver gruppe har minst to medlemmer',
 
 // Et navn som ikke står i inventaret, er en gruppe som beskriver noe annet
 // enn virkeligheten. Alle tre miljøfilene leses — det er de tre aktive.
-for (const miljo of ['dev', 'pilot', 'prod']) {
+for (const miljo of ['dev', 'prod']) {
     const fil = JSON.parse(fs.readFileSync(
         path.join(rot, 'config', `env.${miljo}.json`), 'utf8'));
     const navn = new Set();
