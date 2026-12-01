@@ -342,6 +342,38 @@
             border: 1px solid var(--accent);
         }
         .knapp.sekundær:hover { background: var(--accent-light); }
+        /* `mini` ble brukt («Vis alle» / «Skjul alle»), men var ikke definert
+           her — knappene fikk full størrelse (meldt 01.12.2026, punkt 114). */
+        .knapp.mini { padding: 4px 12px; font-size: 13px; font-weight: 500; }
+
+        /* Mobil (punkt 114, 01.12.2026). Ikonet, tittelen og graderingsmerket
+           sto på én rad, og tittelen ble presset til én stavelse per linje —
+           headeren tok hele skjermen. Nå: ikon og merke på første rad,
+           tittelen alene på andre, mindre skrift og luft. Målet er at
+           headeren tar høyst en tredjedel av skjermen ved innlasting.
+           `.tittelrad` får `display: contents`, så ikonet og tittelen kan
+           plasseres hver for seg i rutenettet uten å endre markupen. */
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .container { padding: 18px 16px; }
+            .topprad { margin-bottom: 6px; }
+            .topplinje {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                grid-template-areas: "ikon merke" "tittel tittel";
+                align-items: center;
+                column-gap: 12px;
+                row-gap: 8px;
+            }
+            .tittelrad { display: contents; }
+            .skjema-ikon { grid-area: ikon; height: 34px; }
+            #tittel { grid-area: tittel; font-size: 1.3em; line-height: 1.2; }
+            #systemmerke-plass { grid-area: merke; justify-self: end; }
+            #systemmerke-plass img { height: 36px !important; max-width: 104px !important; }
+            .status-melding.forklaring { padding: 10px 14px; margin: 12px 0; font-size: 14px; }
+            .seksjon-verktoy { margin-bottom: 6px; }
+            .seksjon-verktoy .knapp.mini { padding: 3px 10px; font-size: 12px; }
+        }
 
         .laster {
             text-align: center;

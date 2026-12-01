@@ -120,7 +120,7 @@ Bare visning for skjemaskaperen. Estimat og rapportering settes av admin
 | **Vises kun hvis** (`Vises`) | Vilkår mot felt **før** dette | Gjelder alle typer, også informasjonsfelt |
 | **Validering** (`Validering`) | Én eller flere regler: «Gyldig hvis» + melding | Sjekkes ved innsending. Kan sammenligne med **alle** felt, også senere (f.eks. sluttdato etter startdato). Ikke på Informasjon og Opplasting |
 | **Filtrerbar i register/datauttrekk** (`Filtrerbar`) | Av/på | Feltet kan brukes som filter |
-| **Vis i registerlista** (`Listekolonne`) | Av/på | Feltet blir egen kolonne. Uten noen: «#123 — innsender» |
+| **Vis i registerlista og behandlelista** (`Listekolonne`) | Av/på | Feltet blir egen kolonne. Uten noen: «#123 — innsender». Verdien står også på raden i behandlelista på forsiden («#10 · verdien · dato»), fra 01.12.2026. |
 | **SP-kolonne** (`SPListefelt`) | Se 4 | |
 | Kopier, flytt, slett, sett inn | | Dra-og-slipp også mellom seksjoner |
 

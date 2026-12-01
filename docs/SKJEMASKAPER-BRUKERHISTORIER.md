@@ -34,7 +34,7 @@ Navn, roller og enheter er eksempler.
 4. *Seksjon 1 «Om deg»* (§6–7):
    - Informasjon: praktisk informasjon om sted og tid
    - Flervalg-dropdown «Avdeling», med alternativer skrevet inn for hånd,
-     **Obligatorisk**, **Vis i registerlista**, **Filtrerbar**
+     **Obligatorisk**, **Vis i registerlista og behandlelista**, **Filtrerbar**
 5. *Seksjon 2 «Sesjoner»*:
    - Flervalg-knapper «Velg sesjoner», fire alternativer, **Maks antall
      valg** 2, Obligatorisk, Vis i registerlista
@@ -299,7 +299,7 @@ beskyttet når saken er ferdig.
    «Honorar», Dato «Sensurdato».
 2. *Grunnleggende* (§1): **Krypteres** `Svar`. Nøkkel i Admin → Nøkler.
 3. *Tilgang*: Eiere er bare rollen `Økonomi(Honorar)`.
-4. Ingen av feltene **Filtrerbar** eller **Vis i registerlista**.
+4. Ingen av feltene **Filtrerbar** eller **Vis i registerlista og behandlelista**.
 5. *Steg 1 «Utbetaling»*: rollen `Økonomi(Honorar)`.
 
 **Slik virker det.** Feil i fødselsnummer eller kontonummer stoppes ved

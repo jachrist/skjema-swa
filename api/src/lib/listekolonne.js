@@ -41,4 +41,61 @@ function listekolonner(skjematype) {
     return ut;
 }
 
-module.exports = { listekolonner };
+/**
+ * Svarene på bestemte felt i ett skjema, som `{ '1-02': ['…'], … }`.
+ *
+ * Leser både fullt format (`Seksjoner[].Felter[].Svar`) og kompakt
+ * (`Svar[]` med `sek`/`spm`/`sva`). Et felt uten svar får `[]`, aldri
+ * `undefined` — en nøkkel som kan forsvinne kan ikke skilles fra en som
+ * aldri ble spurt etter.
+ *
+ * Lå inne i registerlista (`/api/skjema-liste`) til 01.12.2026. Behandlelista
+ * på forsiden (`/api/mine-behandlinger`) trenger det samme, og to uttrekk av
+ * «hva svarte de på felt 1-02» er to som kan svare ulikt.
+ *
+ * @param {object} sk     skjemaet, dekryptert
+ * @param {{sekNr: string, feltNrPadded: string}[]} felter
+ */
+function svarForFelter(sk, felter) {
+    const ut = {};
+    for (const { sekNr, feltNrPadded } of felter) {
+        const nokkel = `${sekNr}-${feltNrPadded}`;
+        if (Array.isArray(sk?.Seksjoner)) {
+            for (const s of sk.Seksjoner) {
+                if (String(s.Seksjon_nummer || s.Nummer || '') !== sekNr) continue;
+                for (const f of (s.Felter || [])) {
+                    if (String(f.Nummer).padStart(2, '0') !== feltNrPadded) continue;
+                    ut[nokkel] = Array.isArray(f.Svar) ? f.Svar : [];
+                }
+            }
+        }
+        if (ut[nokkel] === undefined && Array.isArray(sk?.Svar)) {
+            for (const s of sk.Svar) {
+                if (String(s.sek) !== sekNr) continue;
+                if (String(s.spm).padStart(2, '0') !== feltNrPadded) continue;
+                ut[nokkel] = Array.isArray(s.sva) ? s.sva : [];
+            }
+        }
+        if (ut[nokkel] === undefined) ut[nokkel] = [];
+    }
+    return ut;
+}
+
+/**
+ * Teksten fra «Vis i registerlista»-feltene for ett skjema: én streng per
+ * felt som har svar, flere svar i samme felt skilt med komma. Tom liste når
+ * ingen av feltene er fylt ut — da viser kalleren saksnummeret alene.
+ *
+ * Samme sammensetning som `listeTittel` i register.html, som leser de samme
+ * svarene fra `FilterSvar`.
+ */
+function listeVisning(sk, skjematype) {
+    const kolonner = listekolonner(skjematype);
+    if (kolonner.length === 0) return [];
+    const svar = svarForFelter(sk, kolonner);
+    return kolonner
+        .map(k => (svar[k.nokkel] || []).filter(v => String(v ?? '').trim()).join(', '))
+        .filter(Boolean);
+}
+
+module.exports = { listekolonner, svarForFelter, listeVisning };
