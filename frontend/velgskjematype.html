@@ -456,6 +456,7 @@
         import { api } from './js/api-client.js';
         import { hentInnloggetBruker, logUt as authLogUt } from './js/auth.js';
         import { escapeHtml, escapeJsIAttributt } from './js/escape.js';
+        import { behandleRader, visningstekst } from './js/behandleliste.js';
 
         let alle = [];
         // Rapporter er låst til admin/Skjemaskaper — settes fra /api/whoami før lista rendres.
@@ -895,12 +896,18 @@
                 behandlingHtml = `
                     <div style="margin-top: 10px; padding: 10px 12px; background: rgba(10, 132, 255, 0.08); border-left: 3px solid var(--accent); border-radius: 6px; font-size: 13px;">
                         <div style="font-weight: 600; margin-bottom: 6px;">Til behandling (${mineBeh.length}):</div>
-                        ${mineBeh.map(b => {
-                            const dato = formaterDato(b.Sist_endret);
-                            const stegTekst = (b.Aktive_steg || []).map(s => `steg ${s.Steg}: ${s.Stegnavn}`).join(', ');
-                            return `<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0;">
-                                <span style="color: var(--text-secondary);">#${escapeHtml(b.Skjema_id)} · ${escapeHtml(stegTekst)} · ${escapeHtml(dato)}</span>
-                                <a class="knapp primær" style="padding: 4px 10px; font-size: 12px;" href="/evaluering.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}&skjema_id=${encodeURIComponent(b.Skjema_id)}">Behandle</a>
+                        ${behandleRader(mineBeh).map(({ sak: b, steg, stegnavn, nyttSteg }, i) => {
+                            // Gruppert på steg, eldste sak først — se js/behandleliste.js.
+                            // Knappen heter som steget; raden viser visningsfeltene.
+                            const dato = formaterDato(b.Opprettet || b.Sist_endret);
+                            const visning = visningstekst(b);
+                            const deler = [`#${escapeHtml(b.Skjema_id)}`];
+                            if (visning) deler.push(escapeHtml(visning));
+                            if (dato) deler.push(escapeHtml(dato));
+                            const skille = nyttSteg && i > 0 ? 'border-top: 1px solid var(--border-color); margin-top: 6px; padding-top: 8px;' : '';
+                            return `<div class="behandle-rad" style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; ${skille}">
+                                <span style="color: var(--text-secondary); min-width: 0; overflow-wrap: anywhere;">${deler.join(' · ')}</span>
+                                <a class="knapp primær" style="padding: 4px 10px; font-size: 12px; flex-shrink: 0; max-width: 45%; white-space: normal; text-align: center;" title="Steg ${escapeHtml(String(steg))}: ${escapeHtml(stegnavn)}" href="/evaluering.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}&skjema_id=${encodeURIComponent(b.Skjema_id)}">${escapeHtml(stegnavn)}</a>
                             </div>`;
                         }).join('')}
                     </div>

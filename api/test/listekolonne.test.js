@@ -124,6 +124,36 @@ const TYPE = {
     sjekk('editoren har avkrysningen', /'Listekolonne', this\.checked/.test(ed), true);
 }
 
+// ---------- svarene: ett uttrekk for registeret og behandlelista ----------
+//
+// Til 01.12.2026 lå uttrekket inne i registerlista. Behandlelista på
+// forsiden (punkt 113) viser de samme feltene, og bruker nå det samme.
+{
+    const { svarForFelter, listeVisning } = require('../src/lib/listekolonne');
+    const def = { Seksjoner: [{ Seksjon_nummer: 1, Felter: [
+        { Nummer: 1, Type: 'Tekst', Listekolonne: true },
+        { Nummer: 2, Type: 'Flervalg-knapper', Listekolonne: true },
+        { Nummer: 3, Type: 'Tekst' }
+    ] }] };
+    const fullt = { Seksjoner: [{ Seksjon_nummer: 1, Felter: [
+        { Nummer: 1, Svar: ['Data/elektrolab'] }, { Nummer: 2, Svar: ['fornying', 'utvidelse'] }, { Nummer: 3, Svar: ['skjult'] }
+    ] }] };
+    const kompakt = { Svar: [{ sek: 1, spm: 1, sva: ['Data/elektrolab'] }, { sek: 1, spm: 2, sva: ['fornying', 'utvidelse'] }] };
+    sjekk('fullt format', listeVisning(fullt, def), ['Data/elektrolab', 'fornying, utvidelse']);
+    sjekk('kompakt format gir det samme', listeVisning(kompakt, def), listeVisning(fullt, def));
+    sjekk('bare felt merket for lista', listeVisning(fullt, def).includes('skjult'), false);
+    sjekk('tomt felt hoppes over', listeVisning({ Svar: [{ sek: 1, spm: 2, sva: ['x'] }] }, def), ['x']);
+    sjekk('uten merkede felt: tom', listeVisning(fullt, { Seksjoner: [] }), []);
+    sjekk('felt uten svar får [], ikke undefined',
+        svarForFelter({}, [{ sekNr: '1', feltNrPadded: '09' }]), { '1-09': [] });
+
+    const sk = utenKommentarer(fs.readFileSync(path.join(__dirname, '..', 'src', 'functions', 'skjemaer.js'), 'utf8'));
+    sjekk('registerlista bruker uttrekket', /const hentFilterSvar = \(sk\) => svarForFelter\(sk, filterFelt\);/.test(sk), true);
+    const beh = sk.slice(sk.indexOf("route: 'mine-behandlinger'"));
+    sjekk('behandlelista sender Visning fra det samme', /Visning = listeVisning\(lesbar, def\)/.test(beh.slice(0, 6000)), true);
+    sjekk('og Opprettet', /Opprettet: skjema\.Opprettet \|\| entity\.Opprettet/.test(beh.slice(0, 6000)), true);
+}
+
 // ---------- de to kopiene svarer likt ----------
 (async () => {
     const { pathToFileURL } = require('url');

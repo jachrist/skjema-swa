@@ -24,7 +24,7 @@ const { erKompaktFormat, komprimerSkjema } = require('../lib/skjema-kompakt');
 const { typeFor } = require('../lib/behandling-utfall');
 const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE, loggAvvistTilgang } = require('../lib/behandling');
 const { startBakgrunnsjobb } = require('../lib/bakgrunn');
-const { listekolonner } = require('../lib/listekolonne');
+const { listekolonner, svarForFelter, listeVisning } = require('../lib/listekolonne');
 const vilkar = require('../lib/vilkar');
 const { sisteBeslutning } = require('../lib/datauttrekk');
 const dynamiskRolle = require('../lib/dynamisk-rolle');
@@ -489,7 +489,14 @@ app.http('lagreBeslutning', {
 
 /**
  * GET /api/mine-behandlinger — skjemaer der bruker er behandler på minst ett aktivt steg.
- * Returnerer { [skjematypeId]: [{ Skjema_id, Innsender_Epost, Sist_endret, Aktive_steg: [...] }] }
+ * Returnerer { [skjematypeId]: [{ Skjema_id, Innsender_Epost, Opprettet,
+ *   Sist_endret, Visning: ['…'], Aktive_steg: [...] }] }
+ *
+ * `Visning` er svarene på feltene merket «Vis i registerlista» (punkt 113,
+ * 01.12.2026): med mange saker er saksnummeret ikke nok til å finne den man
+ * leter etter. Samme felt og samme uttrekk som registeret
+ * (lib/listekolonne.js). Krypterte saker dekrypteres for det — den som står
+ * her, er behandler på saken og ser den uansett.
  *
  * Foreløpig full scan av Skjemaer med Skjemastatus=2. Optimeres senere.
  */
@@ -642,6 +649,16 @@ app.http('mineBehandlinger', {
             // ble hver rolle og hver definisjon hentet på nytt per skjema.
             const cache = lagTilgangsCache();
             const defCache = new Map();
+            const typeCache = new Map();   // skjematype-id → definisjon (for Visning)
+            const nokkelCache = new Map(); // skjematype-id → krypteringsnøkkel
+            const hentType = async (id) => {
+                if (!typeCache.has(id)) typeCache.set(id, skjemaStorage.hentSkjematype(id).then(t => t?.JSON || null).catch(() => null));
+                return typeCache.get(id);
+            };
+            const hentNokkel = async (id) => {
+                if (!nokkelCache.has(id)) nokkelCache.set(id, nokkelStorage.hentNokkel(id).catch(() => null));
+                return nokkelCache.get(id);
+            };
             const gruppert = {};
             for await (const entity of iter) {
                 if (!entity.JSON) continue;
@@ -659,11 +676,31 @@ app.http('mineBehandlinger', {
 
                 const key = String(skjema.Skjematype_id || entity.partitionKey);
                 if (!gruppert[key]) gruppert[key] = [];
+
+                // Visningsfeltene. Feiler dekrypteringen, vises saken uten
+                // dem — lista skal ikke miste en sak for det.
+                let Visning = [];
+                const def = await hentType(key);
+                if (listekolonner(def).length > 0) {
+                    let lesbar = skjema;
+                    if (skjema.Kryptert) {
+                        const nokkel = await hentNokkel(key);
+                        try { lesbar = nokkel ? kryptering.dekrypterSkjema(skjema, nokkel) : null; }
+                        catch (_) { lesbar = null; }
+                    }
+                    if (lesbar) Visning = listeVisning(lesbar, def);
+                }
+
                 gruppert[key].push({
                     Skjema_id: skjema.Skjema_id,
                     Skjematype_id: skjema.Skjematype_id,
                     Innsender_Epost: skjema.Innsender_Epost,
+                    // Når saken ble opprettet — lista sorteres på den innenfor
+                    // hvert steg. Faller tilbake på sist endret for saker som
+                    // ble lagret før feltet fantes.
+                    Opprettet: skjema.Opprettet || entity.Opprettet || '',
                     Sist_endret: skjema.Sist_endret || entity.Oppdatert || '',
+                    Visning,
                     Aktive_steg: mine.map(s => ({ Steg: s.Steg, Stegnavn: s.Stegnavn || `Steg ${s.Steg}` }))
                 });
             }
@@ -1365,32 +1402,8 @@ app.http('listSkjemaer', {
             // Full sti: filterFelt finnes → last JSON og ekspander + evt. dekrypter
             const alle = await forekomstStorage.hentAlleSkjemaerForType(skjematypeId);
 
-            function hentFilterSvar(sk) {
-                const ut = {};
-                for (const { sekNr, feltNrPadded } of filterFelt) {
-                    const nokkel = `${sekNr}-${feltNrPadded}`;
-                    // Fullt format
-                    if (Array.isArray(sk?.Seksjoner)) {
-                        for (const s of sk.Seksjoner) {
-                            if (String(s.Seksjon_nummer || s.Nummer || '') !== sekNr) continue;
-                            for (const f of (s.Felter || [])) {
-                                if (String(f.Nummer).padStart(2, '0') !== feltNrPadded) continue;
-                                ut[nokkel] = Array.isArray(f.Svar) ? f.Svar : [];
-                            }
-                        }
-                    }
-                    // Kompakt format
-                    if (ut[nokkel] === undefined && Array.isArray(sk?.Svar)) {
-                        for (const s of sk.Svar) {
-                            if (String(s.sek) !== sekNr) continue;
-                            if (String(s.spm).padStart(2, '0') !== feltNrPadded) continue;
-                            ut[nokkel] = Array.isArray(s.sva) ? s.sva : [];
-                        }
-                    }
-                    if (ut[nokkel] === undefined) ut[nokkel] = [];
-                }
-                return ut;
-            }
+            // Uttrekket bor i lib/listekolonne.js — behandlelista bruker det samme.
+            const hentFilterSvar = (sk) => svarForFelter(sk, filterFelt);
 
             // Dekrypter kun hvis lista trenger FilterSvar (unngår kostnad når ingen filter-felt)
             // og bare for skjemaer som faktisk er krypterte.
