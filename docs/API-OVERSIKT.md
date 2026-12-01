@@ -12,7 +12,7 @@ Tilgangen avgjøres i to lag, og tabellene under viser begge:
 * **Handleren** avgjør resten. Hvert endepunkt har minst én vakt her; se
   `docs/SIKKERHET-OG-ARKITEKTUR.md` for hva hver vakt innebærer.
 
-147 endepunkter, hvorav 32 er anonyme i gatewayen.
+148 endepunkter, hvorav 32 er anonyme i gatewayen.
 
 ## Anonyme i gatewayen
 
@@ -58,6 +58,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | Rute | Metoder | SWA | Vakt i handleren |
 |---|---|---|---|
 | `/api/ai/analyser-skjema` | POST | authenticated | admin, innlogget |
+| `/api/ai/analyser-skjema/{jobbId}` | GET | authenticated | admin, innlogget |
 | `/api/ai/diag` | POST, GET | authenticated | admin, innlogget |
 | `/api/arkiv` | GET | authenticated | admin, innlogget |
 | `/api/arkiv/{skjematypeId}` | POST | authenticated | admin, innlogget |

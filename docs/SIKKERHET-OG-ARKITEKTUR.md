@@ -310,7 +310,7 @@ fem som ikke har det, er erklært med begrunnelse i koden, og
 <!-- GENERERT:api-nøkkeltall -->
 | | |
 |---|---|
-| Endepunkter i alt | 147 |
+| Endepunkter i alt | 148 |
 | Anonyme i SWA-gatewayen | 32 |
 | — av dem med vakt i handleren | 27 |
 | — av dem åpne med vilje, erklært og begrunnet | 5 |

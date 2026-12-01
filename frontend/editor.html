@@ -666,6 +666,7 @@
         import { escapeHtml, escapeJsIAttributt } from './js/escape.js';
         import { offentligAdresse, lastOffentligAdresse } from './js/offentlig-adresse.js';
         import { formatStorrelse } from './js/storrelse.js';
+        import { analyserMedVenting, nyJobbId } from './js/ai-analyse.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -3517,30 +3518,20 @@
                     const body = {
                         filnavn: valgtFil.name,
                         contentType: valgtFil.type || 'application/octet-stream',
-                        base64: b64
+                        base64: b64,
+                        jobbId: nyJobbId()
                     };
-                    statusEl.innerHTML = '<div style="font-size: 13px; color: var(--text-secondary);">⏳ Analyserer med AI — kan ta 15-30 sekunder…</div>';
-                    // Auto-retry ved 500-timeout (typisk cold-start). Andre forsøk
-                    // med varm Function svarer normalt innen få sek.
-                    async function forsokAnalyse() {
-                        return fetch('/api/ai/analyser-skjema', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(body)
-                        });
-                    }
-                    let res = await forsokAnalyse();
-                    if (res.status === 500 || res.status === 504) {
-                        statusEl.innerHTML = '<div style="font-size: 13px; color: var(--text-secondary);">⏳ Første forsøk tok for lang tid — prøver på nytt…</div>';
-                        res = await forsokAnalyse();
-                    }
-                    // Response kan være SWA sin "Backend call failure" (ikke JSON) — parse trygt
-                    const rawTekst = await res.text();
-                    let svar;
-                    try { svar = JSON.parse(rawTekst); }
-                    catch { throw new Error(`Uventet respons (HTTP ${res.status}): ${rawTekst.slice(0, 200)}`); }
-                    if (!res.ok || svar.status !== 'ok') {
-                        throw new Error(svar.melding || `HTTP ${res.status}`);
+                    const visStatus = (t) => {
+                        statusEl.innerHTML = `<div style="font-size: 13px; color: var(--text-secondary);">${escapeHtml(t)}</div>`;
+                    };
+                    visStatus('⏳ Analyserer med AI — vanligvis under ett minutt, store dokumenter lenger…');
+                    // Sendes ÉN gang. Gir gatewayen opp («Backend call
+                    // failure»), hentes svaret med jobbId-en — se
+                    // js/ai-analyse.js. Til 01.12.2026 ble analysen startet
+                    // på nytt ved 500, og begge svarene gikk tapt.
+                    const { httpStatus, svar } = await analyserMedVenting(body, { visStatus });
+                    if (httpStatus >= 400 || svar.status !== 'ok') {
+                        throw new Error(svar.melding || `HTTP ${httpStatus}`);
                     }
                     const ny = svar.skjema || {};
                     const antSek = ny.Seksjoner?.length || 0;
