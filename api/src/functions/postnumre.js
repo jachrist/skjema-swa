@@ -77,7 +77,7 @@ app.http('postnumreRefreshBring', {
         // 30.11.2026 slapp også `x-scheduler-key` inn — for cron-workflowene
         // i GitHub Actions, som er slettet.
         const upn = hentInnloggetUpn(request);
-        if (!(upn && erAdmin(upn))) {
+        if (!(upn && erAdmin(request))) {
             return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
@@ -159,7 +159,7 @@ app.http('postnumreStatus', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
         try {
             const antall = await postnumreStorage.hentAntall();
             // Statusraden leses av DEN SAMME leseren som GET /api/jobber
@@ -183,7 +183,7 @@ app.http('postnumreSeed', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
         try {
             await postnumreStorage.upsertBatch(EKSEMPEL_POSTNUMRE);
             context.log(`postnumre/seed: ${upn} seedet ${EKSEMPEL_POSTNUMRE.length} postnumre`);

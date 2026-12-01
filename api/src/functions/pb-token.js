@@ -14,8 +14,8 @@ const { filtrerTyperPåTilgang } = require('../lib/tilgang');
 const { opprettPbToken } = require('../lib/pb-token-storage');
 const { baseUrl } = require('../lib/flyt-kaller');
 
-async function harEierTilgang(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierTilgang(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -33,7 +33,7 @@ app.http('opprettPbToken', {
             const body = await request.json();
             const skjematypeId = String(body.skjematypeId || '');
             if (!skjematypeId) return { status: 400, jsonBody: { status: 'feil', melding: 'skjematypeId mangler' } };
-            if (!(await harEierTilgang(skjematypeId, upn))) {
+            if (!(await harEierTilgang(skjematypeId, upn, request))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier- eller admin-tilgang' } };
             }
             const { guid, utloper } = await opprettPbToken({ upn, skjematypeId });

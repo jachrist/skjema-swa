@@ -69,18 +69,23 @@ process.env.ADMIN_UPNS = 'sjef@fhs.no, nestsjef@fhs.no';
 
 // ---------- klienten bestemmer ikke ----------
 {
-    // Payloaden kommer fra SWA-plattformen, men skulle den bli manipulert,
-    // er det bare userDetails som teller — ikke noe felt som sier «roles».
+    // Payloaden kommer fra SWA-plattformen; ruta svarer 404 utenfra (målt i
+    // prod 01.12.2026). Likevel: bare userDetails og den ENE app-rollen
+    // `Skjema.Admin` teller — ikke felt som sier «roles», og ikke en
+    // rolle som bare heter «admin».
     sjekk('oppgitte roller ignoreres',
         rollerFor({ userDetails: 'kari@fhs.no', roles: ['admin'], userRoles: ['admin'] }), []);
-    sjekk('claims ignoreres',
+    sjekk('en rolle-claim som heter «admin» gir ingenting',
         rollerFor({ userDetails: 'kari@fhs.no', claims: [{ typ: 'roles', val: 'admin' }] }), []);
+    sjekk('skjema.admin med feil kasus gir ingenting',
+        rollerFor({ userDetails: 'kari@fhs.no', claims: [{ typ: 'roles', val: 'skjema.admin' }] }), []);
 }
 
-// ---------- Entra-rollen logges, men gir ingenting (01.12.2026) ----------
+// ---------- Entra-rollen gir admin (01.12.2026) ----------
 //
-// Forarbeidet til å flytte admin-kilden til Entra: loggen skal vise rollen
-// og et avvik mot ADMIN_UPNS. Tilgangen skal IKKE endres av den ennå.
+// Kilden flyttes fra ADMIN_UPNS til app-rollen `Skjema.Admin`. I overgangen
+// gir begge admin; loggen sier AVVIK for den som BARE står i lista — det er
+// den som mister tilgangen når lista tømmes.
 {
     const { entraRoller, ENTRA_ADMIN_ROLLE } = require('../src/lib/auth');
     sjekk('rollenavnet', ENTRA_ADMIN_ROLLE, 'Skjema.Admin');
@@ -90,23 +95,95 @@ process.env.ADMIN_UPNS = 'sjef@fhs.no, nestsjef@fhs.no';
         entraRoller([{ typ: 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role', val: 'Skjema.Admin' }]), ['Skjema.Admin']);
     sjekk('ingen claims: tom liste', entraRoller(undefined), []);
 
-    // Rollen alene gir IKKE admin før byttet.
-    sjekk('Entra-rollen gir ikke admin ennå',
-        rollerFor({ userDetails: 'ukjent@fhs.no', claims: medRolle }), []);
+    sjekk('Entra-rollen gir admin', rollerFor({ userDetails: 'ukjent@fhs.no', claims: medRolle }), ['admin']);
+    sjekk('også med tom ADMIN_UPNS', (() => {
+        const gammel = process.env.ADMIN_UPNS;
+        process.env.ADMIN_UPNS = '';
+        try { return rollerFor({ userDetails: 'ukjent@fhs.no', claims: medRolle }); }
+        finally { process.env.ADMIN_UPNS = gammel; }
+    })(), ['admin']);
+    sjekk('men ikke uten userDetails', rollerFor({ claims: medRolle }), []);
 
     const L = modul._logglinje;
-    sjekk('enige: ingen avvik',
+    sjekk('begge kilder: ingen avvik',
         /AVVIK/.test(L({ userDetails: 'sjef@fhs.no', claims: medRolle }, ['admin'])), false);
-    sjekk('enige: rollen står i linja',
+    sjekk('rollen står i linja',
         /Entra-roller: Annet, Skjema\.Admin/.test(L({ userDetails: 'sjef@fhs.no', claims: medRolle }, ['admin'])), true);
-    sjekk('i lista uten rolle: avvik',
-        /AVVIK: i ADMIN_UPNS, men mangler Skjema\.Admin/.test(L({ userDetails: 'sjef@fhs.no', claims: [] }, ['admin'])), true);
-    sjekk('rolle uten å stå i lista: avvik',
-        /AVVIK: har Skjema\.Admin i Entra, men står ikke i ADMIN_UPNS/.test(L({ userDetails: 'x@fhs.no', claims: medRolle }, [])), true);
+    sjekk('bare i lista: avvik',
+        /AVVIK: admin bare via ADMIN_UPNS, mangler Skjema\.Admin/.test(L({ userDetails: 'sjef@fhs.no', claims: [] }, ['admin'])), true);
+    sjekk('bare Entra: ingen avvik — det er målet',
+        /AVVIK/.test(L({ userDetails: 'x@fhs.no', claims: medRolle }, ['admin'])), false);
     sjekk('vanlig bruker uten rolle: ingen avvik',
         /AVVIK/.test(L({ userDetails: 'x@fhs.no', claims: [{ typ: 'name', val: 'X' }] }, [])), false);
     sjekk('andre claims logges ikke',
         /Ola/.test(L({ userDetails: 'sjef@fhs.no', claims: medRolle }, ['admin'])), false);
+}
+
+// ---------- erAdmin(request): rollen fra innloggingen, per forespørsel ----------
+{
+    const { erAdmin } = require('../src/lib/auth');
+    const req = (upn, roller) => ({ headers: { get: (h) =>
+        h.toLowerCase() === 'x-ms-client-principal'
+            ? Buffer.from(JSON.stringify({ userDetails: upn, userRoles: roller })).toString('base64') : null } });
+    sjekk('SWA-rollen admin gir admin', erAdmin(req('kari@fhs.no', ['authenticated', 'admin'])), true);
+    sjekk('ADMIN_UPNS gir admin i overgangen', erAdmin(req('sjef@fhs.no', ['authenticated'])), true);
+    sjekk('ingen av dem: nei', erAdmin(req('kari@fhs.no', ['authenticated'])), false);
+    sjekk('uten principal: nei', erAdmin({ headers: { get: () => null } }), false);
+    // Et glemt kall med UPN skal bli en tydelig feil, ikke et stille nei.
+    const kast = (f) => { try { f(); return 'nei'; } catch (e) { return e instanceof TypeError ? 'TypeError' : 'annet'; } };
+    sjekk('UPN i stedet for request kaster', kast(() => erAdmin('sjef@fhs.no')), 'TypeError');
+    sjekk('undefined kaster', kast(() => erAdmin(undefined)), 'TypeError');
+}
+
+// ---------- ingen kaller erAdmin med noe annet enn forespørselen ----------
+{
+    const fs = require('fs');
+    const path = require('path');
+    const { utenKommentarer } = require('../../scripts/test-kilde.js');
+    const rot = path.join(__dirname, '..', 'src');
+    const filer = [];
+    (function gå(d) {
+        for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+            const p = path.join(d, e.name);
+            if (e.isDirectory()) gå(p); else if (e.name.endsWith('.js')) filer.push(p);
+        }
+    })(rot);
+    const feilKall = [];
+    for (const f of filer) {
+        const kode = utenKommentarer(fs.readFileSync(f, 'utf8'));
+        for (const m of kode.matchAll(/(?<![\w.'"`])erAdmin\(([^)]*)\)/g)) {
+            if (/function\s+erAdmin\s*$/.test(kode.slice(Math.max(0, m.index - 20), m.index))) continue;
+            if (!['request', 'tilgangsKilde'].includes(m[1].trim())) feilKall.push(`${path.relative(rot, f)}: erAdmin(${m[1]})`);
+        }
+    }
+    sjekk('alle kall til erAdmin tar request', feilKall, []);
+
+    // Der identiteten byttes til mottakeren av en sak-lenke, skal
+    // tilgangssjekkene se forespørselen UTEN SWA-roller. Ellers får en
+    // innlogget administrator som åpner lenken, se saken som admin.
+    const bytter = [];
+    for (const f of filer) {
+        const kode = utenKommentarer(fs.readFileSync(f, 'utf8'));
+        for (const m of kode.matchAll(/upn = sak\.mottaker;([^\n]*\n[^\n]*)/g)) {
+            bytter.push([path.relative(rot, f), /tilgangsKilde = utenSwaRoller\(request\);/.test(m[1])]);
+        }
+    }
+    sjekk('fant stedene identiteten byttes', bytter.length >= 2, true);
+    sjekk('alle bytter også tilgangskilden', bytter.filter(([, ok]) => !ok).map(([f]) => f), []);
+}
+
+// ---------- utenSwaRoller: lenke-identiteten er ikke admin ----------
+{
+    const { erAdmin, utenSwaRoller } = require('../src/lib/auth');
+    const adminReq = { headers: { get: (h) => {
+        const k = h.toLowerCase();
+        if (k === 'x-ms-client-principal') return Buffer.from(JSON.stringify({ userDetails: 'sjef@fhs.no', userRoles: ['authenticated', 'admin'] })).toString('base64');
+        if (k === 'x-sak-token') return 'tok';
+        return null;
+    } } };
+    sjekk('innlogget admin er admin', erAdmin(adminReq), true);
+    sjekk('men ikke via en sak-lenke', erAdmin(utenSwaRoller(adminReq)), false);
+    sjekk('andre headere følger med', utenSwaRoller(adminReq).headers.get('x-sak-token'), 'tok');
 }
 
 if (før === undefined) delete process.env.ADMIN_UPNS; else process.env.ADMIN_UPNS = før;

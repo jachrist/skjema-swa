@@ -179,7 +179,9 @@ async function deltakere() {
     // Innlogget innsender: `tilgangsRolle` svarer før noe tabelloppslag, så
     // dette kan testes uten lagringskonto.
     const innlogget = await t.finnDeltaker({
-        skjema: { Innsender_Epost: 'per@fhs.no' }, skjematypeId: 't1', upn: 'per@fhs.no', navn: 'Per Hansen'
+        skjema: { Innsender_Epost: 'per@fhs.no' }, skjematypeId: 't1', upn: 'per@fhs.no', navn: 'Per Hansen',
+        request: { headers: { get: (h) => h.toLowerCase() === 'x-ms-client-principal'
+            ? Buffer.from(JSON.stringify({ userDetails: 'per@fhs.no', userRoles: ['authenticated'] })).toString('base64') : null } }
     });
     sjekk('innlogget innsender', innlogget.rolle, 'innsender');
     sjekk('navnet er med', innlogget.navn, 'Per Hansen');

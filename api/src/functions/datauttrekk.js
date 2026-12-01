@@ -20,8 +20,8 @@ const datauttrekk = require('../lib/datauttrekk');
 const kryptering = require('../lib/kryptering');
 const nokkelStorage = require('../lib/nokkel-storage');
 
-async function harEierTilgang(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierTilgang(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -92,7 +92,7 @@ app.http('datauttrekkFiltre', {
         try {
             const skjematypeId = request.query.get('skjematypeId');
             if (!skjematypeId) return { status: 400, jsonBody: { status: 'feil', melding: 'skjematypeId mangler' } };
-            if (!(await harEierTilgang(skjematypeId, upn))) {
+            if (!(await harEierTilgang(skjematypeId, upn, request))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier- eller admin-tilgang' } };
             }
             const st = await skjemaStorage.hentSkjematype(skjematypeId);
@@ -124,7 +124,7 @@ app.http('datauttrekkBygg', {
             const filtere = Array.isArray(body.filtere) ? body.filtere : [];
 
             if (!skjematypeId) return { status: 400, jsonBody: { status: 'feil', melding: 'skjematypeId mangler' } };
-            if (!(await harEierTilgang(skjematypeId, upn))) {
+            if (!(await harEierTilgang(skjematypeId, upn, request))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier- eller admin-tilgang' } };
             }
 

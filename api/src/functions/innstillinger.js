@@ -16,7 +16,7 @@ const hendelser = require('../lib/hendelser-storage');
 function admin(request) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { ok: false, status: 401, melding: 'Ikke innlogget' };
-    if (!erAdmin(upn)) return { ok: false, status: 403, melding: 'Krever admin' };
+    if (!erAdmin(request)) return { ok: false, status: 403, melding: 'Krever admin' };
     return { ok: true, upn };
 }
 
@@ -41,7 +41,7 @@ const LESBARE_FOR_INNLOGGEDE = new Set([
 function kanLese(request, nokkel) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { ok: false, status: 401, melding: 'Ikke innlogget' };
-    if (erAdmin(upn) || LESBARE_FOR_INNLOGGEDE.has(String(nokkel))) return { ok: true, upn };
+    if (erAdmin(request) || LESBARE_FOR_INNLOGGEDE.has(String(nokkel))) return { ok: true, upn };
     return { ok: false, status: 403, melding: 'Krever admin' };
 }
 

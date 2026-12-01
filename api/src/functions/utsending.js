@@ -89,7 +89,7 @@ app.http('utsendingOpprett', {
         // utsendinger slutter å bli opprettet, uten at noe sier fra.
         const upn = hentInnloggetUpn(request);
         const flyt = harFlytNokkel(request);
-        if (!flyt.ok && !(upn && erAdmin(upn))) {
+        if (!flyt.ok && !(upn && erAdmin(request))) {
             // Manglende nøkkel på serveren er en driftsfeil, ikke et avvist
             // kall — den må være synlig i loggen. Resten av årsakene gjelder
             // kalleren og går bare i svaret.
@@ -428,7 +428,7 @@ app.http('utsendingPurre', {
     handler: async (request, context) => {
         // Bare admin («Kjør nå») — timeren kaller jobben direkte.
         const upn = hentInnloggetUpn(request);
-        if (!(upn && erAdmin(upn))) {
+        if (!(upn && erAdmin(request))) {
             return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
@@ -465,7 +465,7 @@ app.http('utsendingBatchStatus', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
 
         try {
             const batchId = request.params.batchId;
@@ -514,7 +514,7 @@ app.http('utsendingSendForfalte', {
     handler: async (request, context) => {
         // Bare admin («Kjør nå») — timeren kaller jobben direkte.
         const upn = hentInnloggetUpn(request);
-        if (!(upn && erAdmin(upn))) {
+        if (!(upn && erAdmin(request))) {
             return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 

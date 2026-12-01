@@ -11,7 +11,7 @@
  * Skjema_id genereres serverside for nye skjemaer.
  */
 const { app } = require('@azure/functions');
-const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
+const { hentInnloggetUpn, erAdmin, utenSwaRoller } = require('../lib/auth');
 const skjemaStorage = require('../lib/skjema-storage');
 const forekomstStorage = require('../lib/skjema-forekomst-storage');
 const vedleggStorage = require('../lib/vedlegg-storage');
@@ -22,7 +22,7 @@ const { erKompaktFormat, komprimerSkjema } = require('../lib/skjema-kompakt');
 // fargen på utfallet — et avslag i «alle må avgjøre» skal være det samme
 // avslaget som vises i rødt.
 const { typeFor } = require('../lib/behandling-utfall');
-const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE } = require('../lib/behandling');
+const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE, loggAvvistTilgang } = require('../lib/behandling');
 const { startBakgrunnsjobb } = require('../lib/bakgrunn');
 const { listekolonner } = require('../lib/listekolonne');
 const vilkar = require('../lib/vilkar');
@@ -70,16 +70,16 @@ async function dekrypterHvisKryptert(skjema, skjematypeId, context) {
     }
 }
 
-async function harPublikumTilgang(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harPublikumTilgang(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Publikum');
     return treff.length > 0;
 }
 
-async function harEierTilgang(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierTilgang(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -105,8 +105,8 @@ app.http('komprimerSkjema', {
             if (!skjema) return { status: 404, jsonBody: { status: 'feil', melding: 'Skjema ikke funnet' } };
 
             // Kun eier eller admin — innsender skal ikke kunne komprimere andres arkiv
-            if (!erAdmin(upn)) {
-                const erEier = await harEierTilgang(skjematypeId, upn);
+            if (!erAdmin(request)) {
+                const erEier = await harEierTilgang(skjematypeId, upn, request);
                 if (!erEier) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier-tilgang' } };
             }
 
@@ -524,7 +524,7 @@ app.http('leggTilDialog', {
             const skjema = await forekomstStorage.hentSkjema(skjemaId, skjematypeId);
             if (!skjema) return { status: 404, jsonBody: { status: 'feil', melding: 'Skjema ikke funnet' } };
 
-            const rolle = await dialogTilgang.tilgangsRolle(skjema, skjematypeId, upn);
+            const rolle = await dialogTilgang.tilgangsRolle(skjema, skjematypeId, upn, request);
             if (!rolle) return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang' } };
             if (type === 'intern' && rolle === 'innsender') {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Innsender kan ikke skrive interne innlegg' } };
@@ -721,11 +721,11 @@ app.http('nyttSkjemaId', {
                 const eksternAuth = await autentiserEkstern(request, skjematypeId);
                 if (!eksternAuth.ok) {
                     if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: eksternAuth.melding || 'Ikke innlogget' } };
-                    const tillatt = await harPublikumTilgang(skjematypeId, upn);
+                    const tillatt = await harPublikumTilgang(skjematypeId, upn, request);
                     if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang' } };
                 }
             } else {
-                const tillatt = await harPublikumTilgang(skjematypeId, upn);
+                const tillatt = await harPublikumTilgang(skjematypeId, upn, request);
                 if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang' } };
             }
             const skjemaId = await genererSkjemaId(skjematypeId);
@@ -802,14 +802,14 @@ app.http('lagreSkjema', {
                     return { status: 401, jsonBody: { status: 'feil', melding: forsøk.melding || 'Ikke innlogget' } };
                 } else {
                     // Ugyldig token, men innlogget: behandle som vanlig bruker.
-                    const tillatt = await harPublikumTilgang(skjematypeId, upn);
+                    const tillatt = await harPublikumTilgang(skjematypeId, upn, request);
                     if (!tillatt) {
                         return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang til denne skjematypen' } };
                     }
                 }
             } else {
                 // Innlogget: standard publikum/eier-sjekk
-                const tillatt = await harPublikumTilgang(skjematypeId, upn);
+                const tillatt = await harPublikumTilgang(skjematypeId, upn, request);
                 if (!tillatt) {
                     return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang til denne skjematypen' } };
                 }
@@ -1312,7 +1312,7 @@ app.http('listSkjemaer', {
             const skjematypeId = request.params.skjematypeId;
 
             // Kun eiere (eller admin) kan liste alle skjemaer for en type
-            const erEier = await harEierTilgang(skjematypeId, upn);
+            const erEier = await harEierTilgang(skjematypeId, upn, request);
             if (!erEier) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier-tilgang' } };
 
             // Hvilke felter trenger svar-verdi i lista?
@@ -1459,8 +1459,8 @@ app.http('slettSkjema', {
             // Kun eier, admin eller innsender selv kan slette
             const upnLower = upn.toLowerCase();
             const erInnsender = (skjema.Innsender_Epost || '').toLowerCase() === upnLower;
-            if (!erInnsender && !erAdmin(upn)) {
-                const erEier = await harEierTilgang(skjematypeId, upn);
+            if (!erInnsender && !erAdmin(request)) {
+                const erEier = await harEierTilgang(skjematypeId, upn, request);
                 if (!erEier) return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang' } };
             }
 
@@ -1500,6 +1500,9 @@ app.http('hentSkjema', {
             if (!skjema) return { status: 404, jsonBody: { status: 'feil', melding: 'Skjema ikke funnet' } };
 
             let upn = hentInnloggetUpn(request);
+            // Den tilgangssjekkene ser. Byttes når identiteten kommer fra en
+            // sak-lenke — se utenSwaRoller i lib/auth.js.
+            let tilgangsKilde = request;
 
             // Ekstern innsender med lenke fra e-posten (sak-token). Tokenet er
             // bundet til denne saken og denne innsenderen, og sjekkes mot
@@ -1510,6 +1513,7 @@ app.http('hentSkjema', {
                 const sak = autentiserSak(request, skjematypeId, skjemaId, skjema);
                 if (!sak.ok) return { status: sak.status, jsonBody: { status: 'feil', melding: sak.melding } };
                 upn = sak.mottaker;
+                tilgangsKilde = utenSwaRoller(request);
             }
 
             // Ekstern-tilgang via OTP-token. Tokenet går foran en eventuell
@@ -1565,14 +1569,17 @@ app.http('hentSkjema', {
             // saken. Hva hen kan gjøre med den, avgjøres fortsatt av
             // mineStegNumre og av beslutningsendepunktet.
             const erBehandlerPaNoeSteg = mineStegNumre.length > 0
-                || (!erInnsender && !erAdmin(upn) && await erBehandlerPaaNoeSteg(skjema, upn));
+                || (!erInnsender && !erAdmin(tilgangsKilde) && await erBehandlerPaaNoeSteg(skjema, upn));
 
             let erEier = false;
-            if (!erInnsender && !erAdmin(upn) && !erBehandlerPaNoeSteg) {
-                erEier = await harEierTilgang(skjematypeId, upn);
+            if (!erInnsender && !erAdmin(tilgangsKilde) && !erBehandlerPaNoeSteg) {
+                erEier = await harEierTilgang(skjematypeId, upn, tilgangsKilde);
                 if (!erEier) {
                     const melding = `Ingen tilgang til sak ${skjemaId}: du er verken innsender, eier eller behandler`;
-                    await behandling.loggAvvistTilgang({
+                    // `behandling.loggAvvistTilgang` sto her uten at `behandling` var
+                    // importert: en avvist sak ga ReferenceError (500), og avvisningen
+                    // ble aldri logget. Funnet med no-undef 01.12.2026.
+                    await loggAvvistTilgang({
                         kall: 'sak', skjematypeId, skjemaId, upn, skjema, melding, log: (m) => context.log(m)
                     });
                     return { status: 403, jsonBody: { status: 'avvist', melding } };
@@ -1586,7 +1593,7 @@ app.http('hentSkjema', {
             // Samme funksjon som PDF-endepunktet bruker — regelen skal finnes
             // ett sted, ellers får de to stiene ulik oppfatning av hva
             // innsender får se. Det var nettopp det som hadde skjedd.
-            const minRolle = await dialogTilgang.tilgangsRolle(skjema, skjematypeId, upn);
+            const minRolle = await dialogTilgang.tilgangsRolle(skjema, skjematypeId, upn, tilgangsKilde);
             dialogTilgang.skjulInterneInnlegg(skjema, minRolle);
             // Rollen sendes med så grensesnittet slipper å gjette. Uten den
             // tilbød evaluering.html «Intern (til andre behandlere)» også til

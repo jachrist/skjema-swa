@@ -125,7 +125,7 @@ const TOKEN = `${b64({ alg: 'RS256' })}.${b64(NYTTELAST)}.signaturdelen-her`;
 
 // ---------- admin, og årsaken alltid med ----------
 {
-    sjekk('krever admin', /if \(!erAdmin\(upn\)\)/.test(kode), true);
+    sjekk('krever admin', /if \(!erAdmin\(request\)\)/.test(kode), true);
     sjekk('403 uten admin', /status: 403/.test(kode), true);
     // Feilgrenen må sette en årsak. Uten den er svaret ubrukelig.
     sjekk('feilgrenen setter årsak', /svar\.feil = e\?\.message/.test(kode), true);
@@ -201,7 +201,7 @@ const TOKEN = `${b64({ alg: 'RS256' })}.${b64(NYTTELAST)}.signaturdelen-her`;
     // Hver app.http-registrering i fila skal ha sin egen admin-vakt. «Minst
     // tre» sa ja uten å måle noe idet den fjerde kom til.
     sjekk('hver registrering har en admin-vakt',
-        (kode.match(/if \(!erAdmin\(upn\)\)/g) || []).length,
+        (kode.match(/if \(!erAdmin\(request\)\)/g) || []).length,
         (kode.match(/app\.http\(/g) || []).length);
     // Skriving er opt-in. En diagnose som skriver i en ekte tabell uten at
     // noen ba om det, er ikke en diagnose.

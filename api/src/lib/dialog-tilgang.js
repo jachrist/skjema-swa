@@ -20,9 +20,9 @@ const { filtrerTyperPåTilgang } = require('./tilgang');
 const { erBehandlerPaaNoeSteg } = require('./behandling');
 
 /** 'admin' | 'innsender' | 'eier' | 'behandler' | null */
-async function tilgangsRolle(skjema, skjematypeId, upn) {
+async function tilgangsRolle(skjema, skjematypeId, upn, request) {
     if (!upn) return null;
-    if (erAdmin(upn)) return 'admin';
+    if (erAdmin(request)) return 'admin';
     const upnLower = String(upn).toLowerCase();
     if ((skjema?.Innsender_Epost || '').toLowerCase() === upnLower) return 'innsender';
 

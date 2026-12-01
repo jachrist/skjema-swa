@@ -22,7 +22,7 @@ const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 /** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
     const upn = hentInnloggetUpn(request);
-    if (upn && erAdmin(upn)) return { ok: true, aktor: upn };
+    if (upn && erAdmin(request)) return { ok: true, aktor: upn };
     return { ok: false };
 }
 
@@ -46,7 +46,7 @@ app.http('ubruktVarselInnstilling', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun for administratorer' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun for administratorer' } };
         const body = await request.json().catch(() => ({}));
         const ider = Array.isArray(body?.skjematypeIder) ? body.skjematypeIder.map(String).filter(Boolean) : [];
         if (ider.length === 0) return { status: 400, jsonBody: { status: 'feil', melding: 'skjematypeIder mangler' } };

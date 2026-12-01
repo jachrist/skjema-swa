@@ -84,13 +84,13 @@ function kanDempe(rolle) {
  * identiteten faktisk er innsender på — et gyldig token for én sak skal ikke
  * gi innpass i en annen.
  */
-async function finnDeltaker({ skjema, skjematypeId, upn = null, eksternId = null, navn = '', kilde = 'swa' }) {
+async function finnDeltaker({ skjema, skjematypeId, upn = null, request = null, eksternId = null, navn = '', kilde = 'swa' }) {
     if (eksternId) {
         if (!eksternErInnsender(skjema, eksternId)) return null;
         return { id: String(eksternId).toLowerCase(), navn: navn || '', rolle: 'innsender', kilde };
     }
     if (!upn) return null;
-    const rolle = await tilgangsRolle(skjema, skjematypeId, upn);
+    const rolle = await tilgangsRolle(skjema, skjematypeId, upn, request);
     if (!rolle) return null;
     return { id: String(upn).toLowerCase(), navn: navn || '', rolle, kilde: 'swa' };
 }

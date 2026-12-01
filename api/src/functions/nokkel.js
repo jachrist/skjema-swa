@@ -17,8 +17,8 @@ const nokkelStorage = require('../lib/nokkel-storage');
 const kryptering = require('../lib/kryptering');
 const hendelser = require('../lib/hendelser-storage');
 
-async function harEierTilgang(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierTilgang(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -34,7 +34,7 @@ app.http('nokkelHent', {
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
         try {
             const { skjematypeId } = request.params;
-            if (!(await harEierTilgang(skjematypeId, upn))) {
+            if (!(await harEierTilgang(skjematypeId, upn, request))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier/admin' } };
             }
             const n = await nokkelStorage.hentNokkel(skjematypeId);
@@ -55,7 +55,7 @@ app.http('nokkelGenerer', {
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
         try {
             const { skjematypeId } = request.params;
-            if (!(await harEierTilgang(skjematypeId, upn))) {
+            if (!(await harEierTilgang(skjematypeId, upn, request))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier/admin' } };
             }
             const eksisterende = await nokkelStorage.hentNokkel(skjematypeId);
@@ -87,7 +87,7 @@ app.http('nokkelRekrypter', {
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
         try {
             const { skjematypeId } = request.params;
-            if (!(await harEierTilgang(skjematypeId, upn))) {
+            if (!(await harEierTilgang(skjematypeId, upn, request))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier/admin' } };
             }
             const body = await request.json();

@@ -21,7 +21,7 @@ const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 /** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
     const upn = hentInnloggetUpn(request);
-    if (upn && erAdmin(upn)) return { ok: true, aktor: upn };
+    if (upn && erAdmin(request)) return { ok: true, aktor: upn };
 
     return { ok: false };
 }
@@ -29,7 +29,7 @@ function autorisert(request) {
 function kreverAdmin(request) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { svar: { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } } };
-    if (!erAdmin(upn)) return { svar: { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } } };
+    if (!erAdmin(request)) return { svar: { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } } };
     return { upn };
 }
 

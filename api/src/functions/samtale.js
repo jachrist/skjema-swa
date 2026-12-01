@@ -95,7 +95,7 @@ async function finnSakOgDeltaker(request, context) {
     }
 
     const deltaker = await samtaleTilgang.finnDeltaker({
-        skjema, skjematypeId, upn, eksternId, navn, kilde
+        skjema, skjematypeId, upn, request, eksternId, navn, kilde
     });
     if (!deltaker) {
         context.log(`samtale: avvist for ${eksternId || upn || '(anonym)'} på ${skjematypeId}/${skjemaId}`);

@@ -140,7 +140,7 @@ app.http('aiDiag', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
 
         const apiKey = String(process.env.ANTHROPIC_API_KEY || '').trim();
         const modell = String(process.env.ANTHROPIC_MODELL || DEFAULT_MODELL).trim();
@@ -220,7 +220,7 @@ app.http('aiAnalyserSkjema', {
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
 
         // Kun admin — begrenser tilgang siden funksjonen bruker eksterne AI-tokens
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
 
         const apiKey = String(process.env.ANTHROPIC_API_KEY || '').trim();
         if (!apiKey) return { status: 503, jsonBody: { status: 'feil', melding: 'ANTHROPIC_API_KEY er ikke satt i backend' } };
@@ -263,7 +263,7 @@ app.http('aiAnalyserSkjemaResultat', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         const jobbId = String(request.params?.jobbId || '');
         if (!aiResultat.gyldigJobbId(jobbId)) {
             return { status: 400, jsonBody: { status: 'feil', melding: 'Ugyldig jobbId' } };

@@ -20,7 +20,7 @@ app.http('varslingDiag', {
     route: 'varsling/diag',
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
-        if (!upn || !erAdmin(upn)) {
+        if (!upn || !erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
         }
         const base = baseUrl(request);
@@ -66,7 +66,7 @@ app.http('varslingDiagSkjema', {
     route: 'varsling/diag/{skjematypeId}/{skjemaId}',
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
-        if (!upn || !erAdmin(upn)) {
+        if (!upn || !erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
         }
         try {
@@ -230,7 +230,7 @@ app.http('varslingGraphTest', {
     route: 'varsling/graph-test',
     handler: async (request) => {
         const upn = hentInnloggetUpn(request);
-        if (!upn || !erAdmin(upn)) {
+        if (!upn || !erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
         }
         const vei = graphEpost.epostVei({ ...process.env, EPOST_VEI: 'graph' });

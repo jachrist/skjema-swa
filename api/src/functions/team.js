@@ -27,7 +27,7 @@ function autorisert(request) {
     }
 
     const upn = hentInnloggetUpn(request);
-    if (upn && erAdmin(upn)) return { ok: true, kilde: upn };
+    if (upn && erAdmin(request)) return { ok: true, kilde: upn };
     return { ok: false, grunn: upn ? 'Krever admin' : 'Mangler x-flow-key, og ingen innlogget bruker' };
 }
 
@@ -113,7 +113,7 @@ app.http('teamSlett', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         try {
             const slettet = await teamStorage.slettTeam(request.params.team);
             hendelser.logg({

@@ -37,8 +37,8 @@ const imp = require('../lib/skjema-import');
 
 const MAKS_IMPORTFIL = 5 * 1024 * 1024;
 
-async function harEierTilgang(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierTilgang(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -67,7 +67,7 @@ app.http('importerSkjemaer', {
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
 
         const skjematypeId = String(request.params.skjematypeId || '');
-        if (!(await harEierTilgang(skjematypeId, upn))) {
+        if (!(await harEierTilgang(skjematypeId, upn, request))) {
             return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever eier-tilgang på skjematypen' } };
         }
 

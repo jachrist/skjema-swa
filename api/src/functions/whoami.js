@@ -27,7 +27,7 @@ app.http('whoami', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        const admin = erAdmin(upn);
+        const admin = erAdmin(request);
         let navnFunn = { navn: '', kilde: null };
         try { navnFunn = await brukernavn.losNavn(request, upn); }
         catch (_) { /* best-effort */ }

@@ -168,9 +168,8 @@ async function kjorNokkelsjekk({ kilde, torrkjor = false, request = null, log = 
                 { miljo: m, antallVarslet: 0, melding: 'Ingenting å varsle om', vurdert: rader.length });
         }
 
-        const mottakere = String(process.env.ADMIN_UPNS || '')
-            .split(',').map(s => s.trim()).filter(Boolean)
-            .map(epost => ({ epost }));
+        const { kilde: mottakerKilde, adresser } = varselMottakere();
+        const mottakere = adresser.map(epost => ({ epost }));
 
         const detaljer = forfalte.map(f => ({
             Navn: f.rad.Navn, Trinn: f.trinn,
@@ -179,13 +178,13 @@ async function kjorNokkelsjekk({ kilde, torrkjor = false, request = null, log = 
 
         if (torrkjor) {
             return { utfall: 'tørrkjørt', miljo: m, antallVarslet: 0,
-                villeVarslet: detaljer, mottakere: mottakere.map(x => x.epost) };
+                villeVarslet: detaljer, mottakere: mottakere.map(x => x.epost), mottakerKilde };
         }
 
         if (mottakere.length === 0) {
             return ferdig('mangler-mottakere',
-                { AntallVarslet: 0, SistFeil: 'ADMIN_UPNS er ikke satt' },
-                { miljo: m, melding: 'ADMIN_UPNS er ikke satt — ingen å varsle', villeVarslet: detaljer });
+                { AntallVarslet: 0, SistFeil: 'ADMIN_VARSEL_EPOST (og ADMIN_UPNS) er ikke satt' },
+                { miljo: m, melding: 'ADMIN_VARSEL_EPOST er ikke satt — ingen å varsle', villeVarslet: detaljer });
         }
 
         const basisUrl = String(process.env.SWA_URL || '').replace(/\/+$/, '');
@@ -235,4 +234,22 @@ async function kjorNokkelsjekk({ kilde, torrkjor = false, request = null, log = 
     }
 }
 
-module.exports = { kjorNokkelsjekk, byggEpost, PK, RK };
+/**
+ * Hvem varslene går til.
+ *
+ * ADMIN_VARSEL_EPOST, eller ADMIN_UPNS i overgangen. Til 01.12.2026 var det
+ * bare ADMIN_UPNS — samme liste som ga admin-tilgang. Når admin flyttes til
+ * Entra-rollen og lista tømmes, må varslene fortsatt ha noen å gå til, og
+ * «hvem får e-post» er ikke det samme spørsmålet som «hvem er admin».
+ *
+ * `kilde` sier hvilken av dem som ble brukt, så tørrkjøringen kan vise det.
+ */
+function varselMottakere(env = process.env) {
+    const les = (v) => String(v || '').split(',').map(s => s.trim()).filter(Boolean);
+    const egne = les(env.ADMIN_VARSEL_EPOST);
+    if (egne.length) return { kilde: 'ADMIN_VARSEL_EPOST', adresser: egne };
+    const fraLista = les(env.ADMIN_UPNS);
+    return { kilde: fraLista.length ? 'ADMIN_UPNS' : null, adresser: fraLista };
+}
+
+module.exports = { kjorNokkelsjekk, byggEpost, varselMottakere, PK, RK };

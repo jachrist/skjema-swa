@@ -139,7 +139,7 @@ app.http('miTokenDiagnose', {
     route: 'diagnose/mi-token',
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
-        if (!erAdmin(upn)) {
+        if (!erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
@@ -242,7 +242,7 @@ app.http('miTabellDiagnose', {
     route: 'diagnose/mi-tabell',
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
-        if (!erAdmin(upn)) {
+        if (!erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
@@ -333,7 +333,7 @@ app.http('miFlytDiagnose', {
     route: 'diagnose/mi-flyt',
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
-        if (!erAdmin(upn)) {
+        if (!erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
@@ -446,7 +446,7 @@ app.http('miBlobDiagnose', {
     route: 'diagnose/mi-blob',
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
-        if (!erAdmin(upn)) {
+        if (!erAdmin(request)) {
             return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 

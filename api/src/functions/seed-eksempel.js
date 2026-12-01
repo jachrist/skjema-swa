@@ -77,7 +77,7 @@ app.http('seedEksempel', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
 
         try {
             const skjema = eksempler(upn);

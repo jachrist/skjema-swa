@@ -28,7 +28,7 @@ function avvis(status, melding) {
 function admin(request) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { svar: avvis(401, 'Ikke innlogget') };
-    if (!erAdmin(upn)) return { svar: avvis(403, 'Krever admin') };
+    if (!erAdmin(request)) return { svar: avvis(403, 'Krever admin') };
     return { upn };
 }
 
