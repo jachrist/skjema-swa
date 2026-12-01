@@ -25,7 +25,7 @@ const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 /** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
     const upn = hentInnloggetUpn(request);
-    if (upn && erAdmin(upn)) return { ok: true, aktor: upn };
+    if (upn && erAdmin(request)) return { ok: true, aktor: upn };
     return { ok: false };
 }
 

@@ -24,7 +24,7 @@ const OFFENTLIGE_ENV = [
     // nøyaktig verdien hvis forveksling koster mest tid (se 8g). Endepunktet
     // krever admin.
     'AZURE_CLIENT_ID',
-    'FS_API_URL', 'FS_EIER_ORG_KODE', 'ADMIN_UPNS',
+    'FS_API_URL', 'FS_EIER_ORG_KODE', 'ADMIN_UPNS', 'ADMIN_VARSEL_EPOST',
     // Hvor backupen lastes opp. Ikke hemmelig, og det som oftest er feil
     // konfigurert når kopien ikke dukker opp der noen leter etter den.
     'BACKUP_SHAREPOINT_SITE', 'BACKUP_SHAREPOINT_BIBLIOTEK', 'BACKUP_SHAREPOINT_MAPPE',
@@ -185,7 +185,7 @@ app.http('systemInfo', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
 
         const offentlige = {};
         for (const k of OFFENTLIGE_ENV) offentlige[k] = process.env[k] || null;

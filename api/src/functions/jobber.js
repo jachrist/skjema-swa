@@ -29,7 +29,7 @@ app.http('jobberListe', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
 
         const jobber = [];
         for (const jobb of jobbOversikt()) {

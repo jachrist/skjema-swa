@@ -12,7 +12,7 @@
  * denne gjorde ikke. Begge kaller nå `skjulInterneInnlegg`.
  */
 const { app } = require('@azure/functions');
-const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
+const { hentInnloggetUpn, erAdmin, utenSwaRoller } = require('../lib/auth');
 const skjemaStorage = require('../lib/skjema-storage');
 const forekomstStorage = require('../lib/skjema-forekomst-storage');
 const vedleggStorage = require('../lib/vedlegg-storage');
@@ -25,8 +25,8 @@ const samtaleStorage = require('../lib/samtale-storage');
 const { velgAuthvei, autentiserSak } = require('../lib/ekstern-auth');
 const nokkelStorage = require('../lib/nokkel-storage');
 
-async function harTilgang(skjema, skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harTilgang(skjema, skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const upnLower = String(upn).toLowerCase();
     if ((skjema?.Innsender_Epost || '').toLowerCase() === upnLower) return true;
 
@@ -88,13 +88,16 @@ app.http('genererPdf', {
 
             // Ekstern innsender med lenke fra e-posten: PDF-en lages som for
             // innsenderen innlogget — samme rolle, samme skjulte innlegg.
+            // Den tilgangssjekkene ser — se utenSwaRoller i lib/auth.js.
+            let tilgangsKilde = request;
             if (velgAuthvei(request, upn) === 'sak') {
                 const sak = autentiserSak(request, skjematypeId, skjemaId, skjema);
                 if (!sak.ok) return { status: sak.status, jsonBody: { status: 'feil', melding: sak.melding } };
                 upn = sak.mottaker;
+                tilgangsKilde = utenSwaRoller(request);
             }
 
-            if (!(await harTilgang(skjema, skjematypeId, upn))) {
+            if (!(await harTilgang(skjema, skjematypeId, upn, tilgangsKilde))) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang' } };
             }
 
@@ -126,7 +129,7 @@ app.http('genererPdf', {
             // Etter dekrypteringen, før generatoren: interne innlegg skal ikke
             // ut til innsender. Rollen avgjøres av den samme funksjonen som
             // lesestien bruker — én regel, to kallsteder.
-            const rolle = await dialogTilgang.tilgangsRolle(skjema, skjematypeId, upn);
+            const rolle = await dialogTilgang.tilgangsRolle(skjema, skjematypeId, upn, tilgangsKilde);
             dialogTilgang.skjulInterneInnlegg(skjema, rolle);
 
             // Samtalen ligger i egen tabell, ikke i skjemaet. Uten dette

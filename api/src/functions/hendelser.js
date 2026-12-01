@@ -31,7 +31,7 @@ app.http('hentHendelser', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin-rolle' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin-rolle' } };
 
         try {
             const url = new URL(request.url);
@@ -59,7 +59,7 @@ app.http('skrivHendelse', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         const flyt = harFlytNokkel(request);
-        if (!flyt.ok && !(upn && erAdmin(upn))) {
+        if (!flyt.ok && !(upn && erAdmin(request))) {
             return {
                 status: 401,
                 jsonBody: {
@@ -80,7 +80,7 @@ app.http('skrivHendelse', {
                 Type: hendelserStorage.flytType(body?.type),
                 // En innlogget admin står som seg selv; en flyt som «flyt».
                 // Nøkkelen er delt, så den identifiserer ingen enkelt flyt.
-                Aktor: (upn && erAdmin(upn)) ? upn : 'flyt',
+                Aktor: (upn && erAdmin(request)) ? upn : 'flyt',
                 ObjektType: 'flyt',
                 ObjektId: String(body?.objektId || '').trim().slice(0, 200),
                 Melding: melding,

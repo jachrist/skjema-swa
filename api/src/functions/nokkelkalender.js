@@ -38,7 +38,7 @@ const STATUS_FOR_UTFALL = {
 function admin(request) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { ok: false, status: 401, melding: 'Ikke innlogget' };
-    if (!erAdmin(upn)) return { ok: false, status: 403, melding: 'Krever admin' };
+    if (!erAdmin(request)) return { ok: false, status: 403, melding: 'Krever admin' };
     return { ok: true, upn };
 }
 

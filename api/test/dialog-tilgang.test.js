@@ -83,10 +83,17 @@ const skjemaMed = (dialog) => ({ Innsender_Epost: 'per@fhs.no', Dialog: JSON.par
     try {
         // Begge disse svarer før tabelloppslagene, så de kan testes uten pakker.
         (async () => {
-            sjekk('admin', await tilgangsRolle({ Innsender_Epost: 'per@fhs.no' }, 't1', 'sjef@fhs.no'), 'admin');
-            sjekk('innsender', await tilgangsRolle({ Innsender_Epost: 'per@fhs.no' }, 't1', 'per@fhs.no'), 'innsender');
+            // Admin avgjøres av forespørselen (lib/auth.js `erAdmin`), ikke
+            // av UPN-en: SWA-rollen fra innloggingen, eller ADMIN_UPNS.
+            const req = (upn, roller = ['authenticated']) => ({ headers: { get: (h) =>
+                h.toLowerCase() === 'x-ms-client-principal'
+                    ? Buffer.from(JSON.stringify({ userDetails: upn, userRoles: roller })).toString('base64') : null } });
+            sjekk('admin', await tilgangsRolle({ Innsender_Epost: 'per@fhs.no' }, 't1', 'sjef@fhs.no', req('sjef@fhs.no')), 'admin');
+            sjekk('admin fra Entra (rollen i principal)',
+                await tilgangsRolle({ Innsender_Epost: 'per@fhs.no' }, 't1', 'kari@fhs.no', req('kari@fhs.no', ['authenticated', 'admin'])), 'admin');
+            sjekk('innsender', await tilgangsRolle({ Innsender_Epost: 'per@fhs.no' }, 't1', 'per@fhs.no', req('per@fhs.no')), 'innsender');
             sjekk('innsender uansett skrivemåte',
-                await tilgangsRolle({ Innsender_Epost: 'Per@FHS.no' }, 't1', 'per@fhs.no'), 'innsender');
+                await tilgangsRolle({ Innsender_Epost: 'Per@FHS.no' }, 't1', 'per@fhs.no', req('per@fhs.no')), 'innsender');
             sjekk('ingen upn', await tilgangsRolle({}, 't1', null), null);
 
             // Innsender sjekkes FØR eier og behandler. Er man begge deler,

@@ -41,8 +41,8 @@ function krevInnlogget(request) {
  * eier også vært skjemaskaper for å rette en skrivefeil i sin egen rapport.
  * Samme regel gjelder for skjematyper.
  */
-async function krevSkjemaskaper(upn) {
-    if (await erSkjemaskaper(upn)) return null;
+async function krevSkjemaskaper(upn, request) {
+    if (await erSkjemaskaper(upn, request)) return null;
     return {
         status: 403,
         jsonBody: { status: 'avvist', melding: 'Krever admin eller rollen "Skjemaskaper" for å opprette ny rapporttype' }
@@ -59,8 +59,8 @@ async function nesteRapporttypeId() {
     return String(max + 1);
 }
 
-async function harEierPåType(rapporttypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierPåType(rapporttypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await rapportStorage.hentRapporttype(rapporttypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -93,7 +93,7 @@ app.http('mineRapporttyper', {
             const alle = await rapportStorage.hentAlleRapporttyper();
 
             let eierIder, publikumsIder, aktuelle;
-            if (erAdmin(upn)) {
+            if (erAdmin(request)) {
                 aktuelle = alle;
                 eierIder = new Set(alle.map(t => String(t.id)));
                 publikumsIder = new Set(alle.map(t => String(t.id)));
@@ -113,7 +113,7 @@ app.http('mineRapporttyper', {
             const filtrertPåFase = aktuelle.filter(t => {
                 const fase = t.JSON?.Fase || 'Produksjon';
                 if (fase === 'Produksjon') return true;
-                if (erAdmin(upn)) return true;
+                if (erAdmin(request)) return true;
                 return eierIder.has(String(t.id));
             });
 
@@ -142,7 +142,7 @@ app.http('hentRapporttype', {
             const st = await rapportStorage.hentRapporttype(id);
             if (!st) return { status: 404, jsonBody: { status: 'feil', melding: 'Rapporttype ikke funnet' } };
 
-            if (!erAdmin(upn)) {
+            if (!erAdmin(request)) {
                 const [eier, publikum] = await Promise.all([
                     filtrerTyperPåTilgang([st], upn, 'Eiere'),
                     filtrerTyperPåTilgang([st], upn, 'Publikum')
@@ -173,7 +173,7 @@ app.http('lagreRapporttype', {
             if (!body.Rapporttype_id) {
                 // Ny rapporttype: krever admin eller Skjemaskaper. Oppretteren
                 // legges som eier, og kan deretter videreutvikle den uten rollen.
-                const avvist = await krevSkjemaskaper(upn);
+                const avvist = await krevSkjemaskaper(upn, request);
                 if (avvist) return avvist;
                 body.Rapporttype_id = await nesteRapporttypeId();
                 erNy = true;
@@ -184,7 +184,7 @@ app.http('lagreRapporttype', {
                     body.Eiere.Personer.push(upn);
                 }
             } else {
-                const tillatt = await harEierPåType(body.Rapporttype_id, upn);
+                const tillatt = await harEierPåType(body.Rapporttype_id, upn, request);
                 if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun eier eller admin kan endre denne rapporttypen' } };
             }
 
@@ -223,7 +223,7 @@ app.http('slettRapporttype', {
 
         try {
             const id = request.params.id;
-            const tillatt = await harEierPåType(id, upn);
+            const tillatt = await harEierPåType(id, upn, request);
             if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun eier eller admin kan slette denne rapporttypen' } };
 
             const slettet = await rapportStorage.slettRapporttype(id);

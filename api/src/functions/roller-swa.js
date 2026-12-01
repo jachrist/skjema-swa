@@ -12,7 +12,8 @@
  * alle. Det var nettopp det som skjedde da konfigurasjonen endelig trådte i
  * kraft 02.09.2026: /admin.html ble utilgjengelig også for administratorer.
  *
- * Kilden til sannhet er fortsatt ADMIN_UPNS, den samme env-varen `erAdmin()`
+ * Hvem som er admin, avgjøres av `adminVedInnlogging()` i lib/auth.js:
+ * Entra-rollen `Skjema.Admin`, eller ADMIN_UPNS i overgangen. `erAdmin()`
  * bruker i handlerne. Da kan de to lagene ikke komme i utakt.
  *
  * Kalles server-til-server av SWA-plattformen, ikke fra nettleseren, og må
@@ -25,7 +26,7 @@
  * (verifisert på dev 16.09.2026). Se `lib/brukernavn-storage.js`.
  */
 const { app } = require('@azure/functions');
-const { erAdmin, navnFraClaims, entraRoller, ENTRA_ADMIN_ROLLE } = require('../lib/auth');
+const { navnFraClaims, entraRoller, ENTRA_ADMIN_ROLLE, iAdminListen, adminVedInnlogging } = require('../lib/auth');
 const brukernavn = require('../lib/brukernavn-storage');
 
 /**
@@ -46,28 +47,24 @@ function navnFor(bruker) {
  * kunne endres uten at noe sier fra.
  */
 function rollerFor(bruker) {
-    const upn = String(bruker?.userDetails || '').trim();
-    if (!upn) return [];
-    return erAdmin(upn) ? ['admin'] : [];
+    return adminVedInnlogging(bruker) ? ['admin'] : [];
 }
 
 /**
  * Logglinja for ett rollekall.
  *
- * Fra 01.12.2026 sier den også hvilke app-roller Entra sendte, og om de er
- * enige med ADMIN_UPNS. Det er forarbeidet til å flytte admin-kilden til
- * Entra: før byttet skal loggen vise at `Skjema.Admin` faktisk kommer fram
- * for hver administrator — og ingen «AVVIK». Bare rollenavnene logges, ikke
- * claims ellers.
+ * Sier hvilke app-roller Entra sendte, og «AVVIK» for den som er admin BARE
+ * fordi hen står i ADMIN_UPNS. Det er den som mister tilgangen når lista
+ * tømmes — så et miljø er klart for byttet når ingen innlogging der gir
+ * AVVIK. Bare rollenavnene logges, ikke claims ellers.
  */
 function logglinje(bruker, roller) {
     const fraEntra = entraRoller(bruker?.claims);
-    const iLista = roller.includes('admin');
+    const iLista = iAdminListen(String(bruker?.userDetails || '').trim());
     const harRollen = fraEntra.includes(ENTRA_ADMIN_ROLLE);
-    const avvik = iLista === harRollen ? ''
-        : (iLista
-            ? ` — AVVIK: i ADMIN_UPNS, men mangler ${ENTRA_ADMIN_ROLLE} i Entra`
-            : ` — AVVIK: har ${ENTRA_ADMIN_ROLLE} i Entra, men står ikke i ADMIN_UPNS`);
+    const avvik = iLista && !harRollen
+        ? ` — AVVIK: admin bare via ADMIN_UPNS, mangler ${ENTRA_ADMIN_ROLLE} i Entra`
+        : '';
     return `roller-swa: ${bruker?.userDetails || '(ingen userDetails)'}`
         + ` → ${roller.length > 0 ? roller.join(', ') : 'ingen roller'}`
         + `; Entra-roller: ${fraEntra.length ? fraEntra.join(', ') : 'ingen'}`

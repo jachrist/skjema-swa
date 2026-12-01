@@ -71,7 +71,7 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   `x-flow-key` (det er oss) og, når `FLYT_AUTH=entra`, `Authorization: Bearer`
   (vi har lov). Tokenveien bor i `lib/plattform-token.js`, og ressursen må ha
   skråstrek bakerst. Uten `FLYT_AUTH` sendes bare `x-flow-key`.
-- Autorisasjon på ruter håndteres primært deklarativt i `staticwebapp.config.json`. Fininnstilt admin-sjekk gjøres i handler via `erAdmin(upn)`.
+- Autorisasjon på ruter håndteres primært deklarativt i `staticwebapp.config.json`. Fininnstilt admin-sjekk gjøres i handler via `erAdmin(request)` — den tar forespørselen, ikke UPN-en, og kaster på en streng. **Hvem som er admin** avgjøres ved innlogging av `adminVedInnlogging()` i `lib/auth.js` (Entra-rollen `Skjema.Admin`, og `ADMIN_UPNS` i overgangen fra 01.12.2026), og står deretter som SWA-rollen `admin` i principal-headeren.
 - HTML-filene har inline CSS/JS — samme mønster som referanse-appen. Ikke trekk ut felles CSS uten eksplisitt avtale.
 - Felles JS som flere sider trenger, bor som ES-modul i `frontend/js/` og
   importeres — `escape.js` og `storrelse.js` er der fordi de samme reglene

@@ -36,7 +36,7 @@ const hendelser = require('../lib/hendelser-storage');
 function admin(request) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { ok: false, svar: { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } } };
-    if (!erAdmin(upn)) return { ok: false, svar: { status: 403, jsonBody: { status: 'avvist', melding: 'Kun for administratorer' } } };
+    if (!erAdmin(request)) return { ok: false, svar: { status: 403, jsonBody: { status: 'avvist', melding: 'Kun for administratorer' } } };
     return { ok: true, upn };
 }
 

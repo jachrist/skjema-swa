@@ -312,10 +312,10 @@ fem som ikke har det, er erklært med begrunnelse i koden, og
 |---|---|
 | Endepunkter i alt | 148 |
 | Anonyme i SWA-gatewayen | 32 |
-| — av dem med vakt i handleren | 27 |
-| — av dem åpne med vilje, erklært og begrunnet | 5 |
+| — av dem med vakt i handleren | 26 |
+| — av dem åpne med vilje, erklært og begrunnet | 6 |
 | — av dem åpne UTEN forklaring | 0 |
-| Endepunkter uten noen vakt i handleren | 5 — alle erklærte |
+| Endepunkter uten noen vakt i handleren | 6 — alle erklærte |
 <!-- /GENERERT:api-nøkkeltall -->
 
 Den fullstendige tabellen — hvert endepunkt, metode, gatewayregel og vakt —
@@ -337,8 +337,7 @@ OTP-token, en signert lenke. De fem uten vakt er:
 
 | Nivå | Hvordan avgjort | Hvor |
 |---|---|---|
-| **Admin** | UPN står i `ADMIN_UPNS` | `erAdmin(upn)` |
-| **SWA-rollen `admin`** | Tildelt per bruker, hentes via `rolesSource: /api/roller-swa` | Gatewayen, for `/admin.html` |
+| **Admin** | App-rollen `Skjema.Admin` i Entra, tildelt på innloggingsappen — og `ADMIN_UPNS` i overgangen (fra 01.12.2026). Avgjøres **ved innlogging** av `adminVedInnlogging()` i `lib/auth.js`, kalt fra `rolesSource: /api/roller-swa`, og blir SWA-rollen `admin` | Gatewayen (`/admin.html`), og `erAdmin(request)` i handlerne, som leser rollen fra principal-headeren |
 | **Skjemaskaper** | Medlem av rollen «Skjemaskaper» | `erSkjemaskaper(upn)` |
 | **Eier av en skjematype** | Oppført i Eiere — direkte UPN, rolle eller team | `harEierTilgang(...)` |
 | **Publikum for en skjematype** | Oppført i Publikum — direkte UPN, rolle eller team | `filtrerTyperPåTilgang(...)` |
@@ -610,7 +609,7 @@ Hemmeligheter som utløper er den vanligste kilden til plutselig driftsstans.
 Admin-panelet har fanen **🗓 Nøkkelkalender**, med utløpsdato, hvor
 hemmeligheten ligger, konsekvens ved utløp, og rotasjonsprosedyre skrevet for
 en som ikke bygde løsningen. `POST /api/nokkelkalender/sjekk` kjøres daglig kl.
-07:00 UTC og varsler `ADMIN_UPNS` på trinn 14, 7, 3 og 1 dag før, og daglig
+07:00 UTC og varsler `ADMIN_VARSEL_EPOST` (eller `ADMIN_UPNS` i overgangen) på trinn 14, 7, 3 og 1 dag før, og daglig
 etter utløp.
 
 Utløpsdatoer fylles inn **manuelt** — appen kan ikke spørre Key Vault (7.1).

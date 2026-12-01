@@ -125,7 +125,12 @@ Hvem som har tilgang til hva, og hvordan det endres. Fire mekanismer som
 virker sammen:
 
 1. **Entra-innlogging** på SWA-en — porten.
-2. **`ADMIN_UPNS`** — administratorer, som app setting, ikke som rolle i Entra.
+2. **Admin** — app-rollen `Skjema.Admin` i Entra, tildelt på innloggingsappen
+   (Enterprise applications → Users and groups). `ADMIN_UPNS` gir admin i
+   tillegg i overgangen fra 01.12.2026, og tømmes per miljø når
+   `roller-swa` ikke logger «AVVIK» for noen. **En fjernet rolle gjelder fra
+   brukerens neste innlogging** — admin-rollen står i SWA-sesjonen. Haster
+   det, trekk tilbake brukerens innlogginger i Entra (revoke sessions).
 3. **Roller og omfang** (`Rolle(Omfang)`) — behandlere og aktører per
    skjematype og per behandlingssteg.
 4. **Team** — dynamiske Entra-grupper, synkronisert nattlig, brukt som

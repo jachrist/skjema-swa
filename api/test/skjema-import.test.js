@@ -529,7 +529,7 @@ const felt = (etikett) => KATALOG.find(f => f.etikett === etikett);
 
     // Eier, ikke bare admin: den som forvalter et register er eier av
     // skjematypen og skal kunne fylle det uten å gå via noen andre.
-    sjekk('eier eller admin', /harEierTilgang\(skjematypeId, upn\)/.test(ep), true);
+    sjekk('eier eller admin', /harEierTilgang\(skjematypeId, upn, request\)/.test(ep), true);
     sjekk('admin alene er ikke nok', /if \(!erAdmin\(upn\)\) return \{ status: 403/.test(ep), false);
 
     // Importen går forbi lagreSkjema-endepunktet nettopp for å unngå 270

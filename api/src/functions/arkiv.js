@@ -33,7 +33,7 @@ function avvis(status, melding) {
 async function kreverAdmin(request) {
     const upn = hentInnloggetUpn(request);
     if (!upn) return { svar: avvis(401, 'Ikke innlogget') };
-    if (!erAdmin(upn)) return { svar: avvis(403, 'Kun for administratorer') };
+    if (!erAdmin(request)) return { svar: avvis(403, 'Kun for administratorer') };
     return { upn };
 }
 

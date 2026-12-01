@@ -30,8 +30,8 @@ function avvist({ status, melding }) {
     return { status, jsonBody: { status: status === 403 ? 'avvist' : 'feil', melding } };
 }
 
-async function harTilgangTilSkjema(skjematypeId, skjemaId, upn) {
-    if (erAdmin(upn)) return true;
+async function harTilgangTilSkjema(skjematypeId, skjemaId, upn, request) {
+    if (erAdmin(request)) return true;
     const skjema = await forekomstStorage.hentSkjema(skjemaId, skjematypeId);
     // For nytt skjema (ikke enda lagret): tillat hvis bruker er Publikum på skjematypen
     if (!skjema) {
@@ -118,7 +118,7 @@ async function avgjorTilgang(request, skjematypeId, skjemaId, handling) {
         // Ugyldig eller fremmed OTP-token, men innlogget: vanlige regler.
     }
     if (!upn) return nei(401, UTEN_TOKEN);
-    if (await harTilgangTilSkjema(skjematypeId, skjemaId, upn)) return { ok: true, aktor: upn };
+    if (await harTilgangTilSkjema(skjematypeId, skjemaId, upn, request)) return { ok: true, aktor: upn };
     if (!skriv && skjema && await erBehandlerPaaNoeSteg(skjema, upn)) return { ok: true, aktor: upn };
     return nei(403, 'Ingen tilgang');
 }

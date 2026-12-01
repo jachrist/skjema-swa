@@ -104,10 +104,10 @@ function hentInnloggetNavn(request) {
 }
 
 /**
- * App-rollen i Entra som skal gi admin, når kilden flyttes dit fra
- * ADMIN_UPNS. Opprettet på innloggingsappen 01.12.2026; tildelingen venter på
- * eierskap til enterprise-appen. Til byttet leses den bare for logging i
- * `roller-swa.js` — den gir ingen tilgang.
+ * App-rollen i Entra som gir admin. Opprettet på innloggingsappen
+ * 01.12.2026, prøvd i dev samme dag. Leses ved innlogging i `roller-swa.js`
+ * (`adminVedInnlogging`), aldri per forespørsel: claims når ikke fram til
+ * API-et (verifisert 16.09.2026).
  */
 const ENTRA_ADMIN_ROLLE = 'Skjema.Admin';
 
@@ -134,9 +134,12 @@ function entraRoller(claims) {
 }
 
 /**
- * Sjekk om en upn er i ADMIN_UPNS (kommaseparert i env-var).
+ * Står UPN-en i ADMIN_UPNS (kommaseparert app setting)?
+ *
+ * Overgangskilden. Når ADMIN_UPNS er tom i alle miljøene, fjernes den — og
+ * da kan ingen gjøre seg selv til admin ved å endre en app setting.
  */
-function erAdmin(upn) {
+function iAdminListen(upn) {
     if (!upn) return false;
     const liste = String(process.env.ADMIN_UPNS || '')
         .toLowerCase()
@@ -144,6 +147,70 @@ function erAdmin(upn) {
         .map(s => s.trim())
         .filter(Boolean);
     return liste.includes(String(upn).toLowerCase());
+}
+
+/**
+ * Skal denne brukeren få SWA-rollen «admin» ved innlogging?
+ *
+ * DEN ENE REGELEN for hvem som er admin. Kalles av `roller-swa.js`, som
+ * SWA spør ved innlogging; svaret legges i brukerens principal og leses av
+ * `erAdmin(request)` på hver forespørsel.
+ *
+ *   Entra-rollen `Skjema.Admin`  — kilden fra 01.12.2026
+ *   ADMIN_UPNS                   — overgangen; tømmes per miljø
+ */
+function adminVedInnlogging(bruker) {
+    const upn = String(bruker?.userDetails || '').trim();
+    if (!upn) return false;
+    return entraRoller(bruker?.claims).includes(ENTRA_ADMIN_ROLLE) || iAdminListen(upn);
+}
+
+/**
+ * Er den innloggede bak DENNE forespørselen admin?
+ *
+ * Tar forespørselen, ikke UPN-en. Admin avgjøres ved innlogging
+ * (`adminVedInnlogging`) og står som rollen «admin» i
+ * `x-ms-client-principal`, som bare SWA kan sette: Function App-en svarer
+ * 401 på kall som ikke kommer gjennom SWA (målt i prod 01.12.2026).
+ *
+ * ADMIN_UPNS leses også her i overgangen, så den som LEGGES TIL i lista blir
+ * admin uten å logge inn på nytt. Det motsatte gjelder ikke: rollen fra
+ * innloggingen står i SWA-sesjonen, og den som FJERNES — fra lista eller fra
+ * Entra-rollen — er admin til neste innlogging. Haster det, må brukerens
+ * innlogging trekkes tilbake i Entra (revoke sessions). Forsvinner med
+ * lista.
+ *
+ * Til 01.12.2026 tok den UPN-en. En UPN alene kan ikke bære Entra-rollen,
+ * og et kall med en streng kaster derfor — et glemt sted skal bli en tydelig
+ * 500, ikke en stille «nei» for alle Entra-administratorer.
+ */
+/**
+ * Forespørselen slik tilgangssjekkene skal se den når identiteten kommer fra
+ * en lenke (sak-token), ikke fra innloggingen.
+ *
+ * `velgAuthvei` lar tokenet gå foran en eventuell innlogging: saken skal
+ * vises slik MOTTAKEREN ser den. Da `erAdmin` tok UPN-en, ble mottakerens
+ * UPN sjekket. Nå leser den SWA-rollene i forespørselen — og uten denne ville
+ * en innlogget administrator som åpner en sak-lenke, fått se den som admin,
+ * med interne innlegg, i en visning som skal være innsenderens.
+ *
+ * Bare `headers.get` finnes på objektet: det er alt tilgangssjekkene leser.
+ */
+function utenSwaRoller(request) {
+    return {
+        headers: {
+            get: (h) => (String(h).toLowerCase() === 'x-ms-client-principal'
+                ? null : (request?.headers?.get?.(h) ?? null))
+        }
+    };
+}
+
+function erAdmin(request) {
+    if (!request || typeof request !== 'object' || !request.headers) {
+        throw new TypeError('erAdmin() tar forespørselen (request), ikke UPN-en');
+    }
+    if (hentBrukerRoller(request).includes('admin')) return true;
+    return iAdminListen(hentInnloggetUpn(request));
 }
 
 /**
@@ -176,5 +243,5 @@ function harFlytNokkel(request) {
 
 module.exports = {
     hentInnloggetUpn, hentInnloggetNavn, navnFraClaims, hentBrukerRoller, erAdmin, harFlytNokkel,
-    entraRoller, ENTRA_ADMIN_ROLLE
+    entraRoller, ENTRA_ADMIN_ROLLE, iAdminListen, adminVedInnlogging, utenSwaRoller
 };

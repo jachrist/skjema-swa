@@ -619,7 +619,7 @@ async function kjor() {
         sjekk('fant handleren, og den er ikke tom', handler.length > 200, true);
         sjekk('den kaller regelsettet', /diagnose\.diagnoser\(/.test(handler), true);
         // Eier eller admin — en diagnose forteller hvilke roller som er tomme.
-        sjekk('den krever eier eller admin', /harEierPåType\(skjematypeId, upn\)/.test(handler), true);
+        sjekk('den krever eier eller admin', /harEierPåType\(skjematypeId, upn, request\)/.test(handler), true);
         sjekk('og slipper ikke gjennom uten sjekk', /const tillatt = true/.test(handler), false);
 
         // Fase 2 må være koblet på — og i riktig rekkefølge.

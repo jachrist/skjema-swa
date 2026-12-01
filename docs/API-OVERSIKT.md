@@ -32,7 +32,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/ping` | GET | _åpent med vilje:_ Helsesjekk. Svarer med commit-SHA, miljø, og om innloggingen nådde fram til funksjonen — ikke hvem som er innlogget: hverken UPN eller rollenavn er med. SHA-en er nødvendig for å kunne avgjøre om en rettelse er deployet. |
 | `/api/power-bi` | GET | pb-token |
 | `/api/publikum-skjematype/{id}` | GET | _åpent med vilje:_ Returnerer BARE skjematyper med EksternTilgang=true, og bare definisjonen — ingen svar. Er grunnlaget for at en ekstern kan åpne et skjema i det hele tatt. |
-| `/api/roller-swa` | POST | admin |
+| `/api/roller-swa` | POST | _åpent med vilje:_ Rollekilden SWA kaller ved innlogging (rolesSource), server-til-server. Plattformen slipper ikke kall utenfra inn: ruta svarer SWA sin egen 404 (målt i prod 01.12.2026), og Function App-en svarer 401 på kall som ikke går gjennom SWA. Svaret — rollen admin eller ingenting — avgjøres av adminVedInnlogging() i lib/auth.js. |
 | `/api/skjemaer` | POST | admin, innlogget, otp, utsendingstoken, sak-lenke |
 | `/api/skjemaer/{skjematypeId}/{skjemaId}` | DELETE | admin, innlogget, eier |
 | `/api/skjemaer/{skjematypeId}/{skjemaId}` | GET | admin, innlogget, eier, otp, sak-lenke |

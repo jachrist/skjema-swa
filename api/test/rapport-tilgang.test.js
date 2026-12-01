@@ -27,10 +27,14 @@ function sjekk(navn, faktisk, forventet) {
 
 const rapport = (fase) => ({ id: '7', JSON: { Rapport_navn: 'Test', Fase: fase } });
 
+// Forespørselen. Admin avgjøres av den (lib/auth.js `erAdmin`), ikke av
+// UPN-en — stubben under svarer bare ja når den får NETTOPP denne.
+const REQ = { headers: { get: () => null } };
+
 /** Stub som svarer på hvilken tilgangsrolle brukeren har. */
 function deps({ admin = false, eier = false, publikum = false } = {}) {
     return {
-        erAdmin: () => admin,
+        erAdmin: (req) => req === REQ && admin,
         filtrerTyperPåTilgang: async (typer, _upn, rolle) => {
             if (rolle === 'Eiere') return eier ? typer : [];
             if (rolle === 'Publikum') return publikum ? typer : [];
@@ -49,29 +53,29 @@ async function kjor() {
     // ---------- produksjon ----------
     {
         const r = rapport('Produksjon');
-        sjekk('admin slipper til', (await _harTilgang(r, 'a@x', deps({ admin: true }))).ok, true);
-        sjekk('eier slipper til', (await _harTilgang(r, 'a@x', deps({ eier: true }))).ok, true);
-        sjekk('publikum slipper til', (await _harTilgang(r, 'a@x', deps({ publikum: true }))).ok, true);
-        sjekk('uten tilgang avvises', (await _harTilgang(r, 'a@x', deps())).ok, false);
+        sjekk('admin slipper til', (await _harTilgang(r, 'a@x', REQ, deps({ admin: true }))).ok, true);
+        sjekk('eier slipper til', (await _harTilgang(r, 'a@x', REQ, deps({ eier: true }))).ok, true);
+        sjekk('publikum slipper til', (await _harTilgang(r, 'a@x', REQ, deps({ publikum: true }))).ok, true);
+        sjekk('uten tilgang avvises', (await _harTilgang(r, 'a@x', REQ, deps())).ok, false);
     }
 
     // ---------- utvikling ----------
     {
         const r = rapport('Utvikling');
         sjekk('eier kan kjøre sin egen under utvikling',
-            (await _harTilgang(r, 'a@x', deps({ eier: true }))).ok, true);
+            (await _harTilgang(r, 'a@x', REQ, deps({ eier: true }))).ok, true);
         sjekk('admin kan kjøre under utvikling',
-            (await _harTilgang(r, 'a@x', deps({ admin: true }))).ok, true);
+            (await _harTilgang(r, 'a@x', REQ, deps({ admin: true }))).ok, true);
         // Kjernen: usynlig i lista SKAL bety utilgjengelig, ikke bare uoppdaget.
         sjekk('publikum avvises under utvikling',
-            (await _harTilgang(r, 'a@x', deps({ publikum: true }))).ok, false);
-        sjekk('uten tilgang avvises også', (await _harTilgang(r, 'a@x', deps())).ok, false);
+            (await _harTilgang(r, 'a@x', REQ, deps({ publikum: true }))).ok, false);
+        sjekk('uten tilgang avvises også', (await _harTilgang(r, 'a@x', REQ, deps())).ok, false);
     }
 
     // ---------- eier slår publikum ----------
     {
         const r = rapport('Utvikling');
-        const res = await _harTilgang(r, 'a@x', deps({ eier: true, publikum: true }));
+        const res = await _harTilgang(r, 'a@x', REQ, deps({ eier: true, publikum: true }));
         sjekk('eier under utvikling er fortsatt eier', res, { ok: true, erEier: true });
     }
 
@@ -81,9 +85,9 @@ async function kjor() {
         // ikke som utilgjengelige.
         const utenFase = { id: '7', JSON: { Rapport_navn: 'Gammel' } };
         sjekk('rapport uten fase regnes som produksjon',
-            (await _harTilgang(utenFase, 'a@x', deps({ publikum: true }))).ok, true);
+            (await _harTilgang(utenFase, 'a@x', REQ, deps({ publikum: true }))).ok, true);
         sjekk('helt tomt objekt velter ingenting',
-            (await _harTilgang({}, 'a@x', deps({ publikum: true }))).ok, true);
+            (await _harTilgang({}, 'a@x', REQ, deps({ publikum: true }))).ok, true);
     }
 
     // ---------- erEier-flagget ----------
@@ -91,9 +95,9 @@ async function kjor() {
         // Flagget styrer om rollebaserte filtre skal slå inn ved kjøring.
         const r = rapport('Produksjon');
         sjekk('publikum er ikke eier',
-            (await _harTilgang(r, 'a@x', deps({ publikum: true }))).erEier, false);
+            (await _harTilgang(r, 'a@x', REQ, deps({ publikum: true }))).erEier, false);
         sjekk('eier er eier',
-            (await _harTilgang(r, 'a@x', deps({ eier: true }))).erEier, true);
+            (await _harTilgang(r, 'a@x', REQ, deps({ eier: true }))).erEier, true);
     }
 
     console.log(`\n${ok} OK, ${feil} feil`);

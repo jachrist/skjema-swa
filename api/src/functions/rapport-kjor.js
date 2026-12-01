@@ -30,10 +30,10 @@ const hendelser = require('../lib/hendelser-storage');
  * utvikling vært skjult i oversikten, men fullt kjørbar for den som kjente
  * ID-en.
  */
-async function harTilgang(rapporttype, upn, deps = {}) {
+async function harTilgang(rapporttype, upn, request, deps = {}) {
     const admin = deps.erAdmin || erAdmin;
     const filtrer = deps.filtrerTyperPåTilgang || filtrerTyperPåTilgang;
-    if (admin(upn)) return { ok: true, erEier: true };
+    if (admin(request)) return { ok: true, erEier: true };
     const [eier, publikum] = await Promise.all([
         filtrer([rapporttype], upn, 'Eiere'),
         filtrer([rapporttype], upn, 'Publikum')
@@ -64,7 +64,7 @@ app.http('kjorRapport', {
             const rt = await rapportStorage.hentRapporttype(rapporttypeId);
             if (!rt) return { status: 404, jsonBody: { status: 'feil', melding: 'Rapporttype ikke funnet' } };
 
-            const tilgang = await harTilgang(rt, upn);
+            const tilgang = await harTilgang(rt, upn, request);
             if (!tilgang.ok) return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang' } };
 
             const spec = rt.JSON;
@@ -85,7 +85,7 @@ app.http('kjorRapport', {
 
             // Rollebaserte innebygde filtre løses opp mot den innloggede
             // brukeren rett før kjøring. Admin slipper dem og ser alt.
-            const brukerAdmin = erAdmin(upn);
+            const brukerAdmin = erAdmin(request);
             const kjørespec = {
                 ...spec,
                 Innebygde_filtre: await løsRollefiltre(

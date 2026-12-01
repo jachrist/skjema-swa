@@ -61,7 +61,7 @@ app.http('rollerLeggTil', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
         try {
             const body = await request.json();
             await rollerStorage.leggTilInnehaver(body);
@@ -87,7 +87,7 @@ app.http('rollerSeed', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
         try {
             // Legger inn eksempler med admin sin UPN som innehaver — enkelt for demo
             const eksempler = [
@@ -114,7 +114,7 @@ app.http('rollerFjern', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
         try {
             const body = await request.json();
             const slettet = await rollerStorage.fjernInnehaver(body);
@@ -156,7 +156,7 @@ app.http('rollerSlett', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
         try {
             const body = await request.json();
             const rolle = String(body?.Rolle || '').trim();
@@ -203,7 +203,7 @@ app.http('rollerOmdop', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
         try {
             const body = await request.json().catch(() => ({}));
             const utfor = body?.bekreft === true;
@@ -257,7 +257,7 @@ app.http('rollerImport', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin-tilgang' } };
 
         try {
             const formData = await request.formData();

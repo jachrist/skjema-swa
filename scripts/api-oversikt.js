@@ -57,6 +57,7 @@ const ÅPNE_MED_VILJE = {
     '/api/ping': 'Helsesjekk. Svarer med commit-SHA, miljø, og om innloggingen nådde fram til funksjonen — ikke hvem som er innlogget: hverken UPN eller rollenavn er med. SHA-en er nødvendig for å kunne avgjøre om en rettelse er deployet.',
     '/api/logo/{filnavn}': 'Serverer bilde-bytes. Vises i skjema-headere, også for eksterne innsendere som ikke er pålogget.',
     '/api/systemlogo': 'Systemets logo og tittel. Vises før innlogging.',
+    '/api/roller-swa': 'Rollekilden SWA kaller ved innlogging (rolesSource), server-til-server. Plattformen slipper ikke kall utenfra inn: ruta svarer SWA sin egen 404 (målt i prod 01.12.2026), og Function App-en svarer 401 på kall som ikke går gjennom SWA. Svaret — rollen admin eller ingenting — avgjøres av adminVedInnlogging() i lib/auth.js.',
     '/api/publikum-skjematype/{id}': 'Returnerer BARE skjematyper med EksternTilgang=true, og bare definisjonen — ingen svar. Er grunnlaget for at en ekstern kan åpne et skjema i det hele tatt.',
     '/api/otp/be-om-kode': 'Må være anonymt — det er her en ekstern ber om tilgang. Koden sendes bare til adressen som oppgis, og kallet er rate-limitet.',
     '/api/otp/verifiser-kode': 'Må være anonymt av samme grunn. Feil kode gir ingen opplysning om adressen finnes.'

@@ -67,8 +67,8 @@ async function erBehandlerPaaSkjema(skjematypeId, skjemaId, upn) {
     }
 }
 
-async function harEierPåType(skjematypeId, upn) {
-    if (erAdmin(upn)) return true;
+async function harEierPåType(skjematypeId, upn, request) {
+    if (erAdmin(request)) return true;
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
     if (!st) return false;
     const treff = await filtrerTyperPåTilgang([st], upn, 'Eiere');
@@ -128,7 +128,7 @@ app.http('mineSkjematyper', {
             // Samme cache i alle passeringene — rollene går igjen på tvers av
             // skjematypene, og hver av dem koster en Table-spørring.
             const cache = lagTilgangsCache();
-            if (erAdmin(upn)) {
+            if (erAdmin(request)) {
                 aktuelle = alle;
                 eierIder = new Set(alle.map(t => String(t.id)));
                 publikumsIder = new Set(alle.map(t => String(t.id)));
@@ -158,7 +158,7 @@ app.http('mineSkjematyper', {
             const filtrertPåFase = aktuelle.filter(t => {
                 const fase = t.JSON?.Fase || 'Produksjon';
                 if (fase === 'Produksjon') return true;
-                if (erAdmin(upn)) return true;
+                if (erAdmin(request)) return true;
                 if (eierIder.has(String(t.id))) return true;
                 return false;
             });
@@ -235,7 +235,7 @@ app.http('skjematypeDiagnose', {
             const st = await skjemaStorage.hentSkjematype(skjematypeId);
             if (!st) return { status: 404, jsonBody: { status: 'feil', melding: 'Skjematype ikke funnet' } };
 
-            const tillatt = await harEierPåType(skjematypeId, upn);
+            const tillatt = await harEierPåType(skjematypeId, upn, request);
             if (!tillatt) {
                 return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun eier eller admin' } };
             }
@@ -435,7 +435,7 @@ app.http('analyserFlytting', {
 
         try {
             const id = request.params.id;
-            const tillatt = await harEierPåType(id, upn);
+            const tillatt = await harEierPåType(id, upn, request);
             if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun eier eller admin' } };
 
             const forrige = await skjemaStorage.hentSkjematype(id);
@@ -492,7 +492,7 @@ app.http('hentSkjematype', {
             // må oppgi hvilket, og serveren sjekker at hun faktisk er behandler
             // på et aktivt steg der. Definisjonen er uansett det hun trenger for
             // å kunne lese skjemaet hun skal behandle.
-            if (!erAdmin(upn)) {
+            if (!erAdmin(request)) {
                 const cache = lagTilgangsCache();
                 const [eier, publikum] = await Promise.all([
                     filtrerTyperPåTilgang([st], upn, 'Eiere', cache),
@@ -549,7 +549,7 @@ app.http('lagreSkjematype', {
             // Oppretter legges automatisk som eier. Eksisterende: krev admin eller eier.
             let erNy = false;
             if (!body.Skjematype_id) {
-                const admin = erAdmin(upn);
+                const admin = erAdmin(request);
                 const skjemaskaper = admin || await rollerStorage.erMedlem('Skjemaskaper', upn);
                 if (!skjemaskaper) {
                     return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin eller rollen "Skjemaskaper" for å opprette ny skjematype' } };
@@ -563,7 +563,7 @@ app.http('lagreSkjematype', {
                 const finnes = body.Eiere.Personer.some(p => String(p).toLowerCase() === upnLower);
                 if (!finnes) body.Eiere.Personer.push(upn);
             } else {
-                const tillatt = await harEierPåType(body.Skjematype_id, upn);
+                const tillatt = await harEierPåType(body.Skjematype_id, upn, request);
                 if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun eier eller admin kan endre denne skjematypen' } };
             }
 
@@ -654,7 +654,7 @@ app.http('slettSkjematype', {
 
         try {
             const id = request.params.id;
-            const tillatt = await harEierPåType(id, upn);
+            const tillatt = await harEierPåType(id, upn, request);
             if (!tillatt) return { status: 403, jsonBody: { status: 'avvist', melding: 'Kun eier eller admin kan slette denne skjematypen' } };
 
             const slettet = await skjemaStorage.slettSkjematype(id);
@@ -705,7 +705,7 @@ app.http('skjematyperEksport', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
 
         try {
             const url = new URL(request.url);
@@ -745,7 +745,7 @@ app.http('skjematyperImport', {
     handler: async (request, context) => {
         const upn = hentInnloggetUpn(request);
         if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(upn)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
+        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
 
         try {
             const url = new URL(request.url);

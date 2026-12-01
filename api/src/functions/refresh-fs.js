@@ -19,7 +19,7 @@ const { startBakgrunnsjobb, jobbSvar } = require('../lib/bakgrunn');
 /** Bare admin («Kjør nå») — timeren kaller jobben direkte. */
 function autorisert(request) {
     const upn = hentInnloggetUpn(request);
-    if (upn && erAdmin(upn)) return { ok: true, kilde: `admin:${upn}` };
+    if (upn && erAdmin(request)) return { ok: true, kilde: `admin:${upn}` };
 
     return { ok: false };
 }
