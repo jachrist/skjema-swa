@@ -25,7 +25,7 @@
  * (verifisert på dev 16.09.2026). Se `lib/brukernavn-storage.js`.
  */
 const { app } = require('@azure/functions');
-const { erAdmin, navnFraClaims } = require('../lib/auth');
+const { erAdmin, navnFraClaims, entraRoller, ENTRA_ADMIN_ROLLE } = require('../lib/auth');
 const brukernavn = require('../lib/brukernavn-storage');
 
 /**
@@ -49,6 +49,29 @@ function rollerFor(bruker) {
     const upn = String(bruker?.userDetails || '').trim();
     if (!upn) return [];
     return erAdmin(upn) ? ['admin'] : [];
+}
+
+/**
+ * Logglinja for ett rollekall.
+ *
+ * Fra 01.12.2026 sier den også hvilke app-roller Entra sendte, og om de er
+ * enige med ADMIN_UPNS. Det er forarbeidet til å flytte admin-kilden til
+ * Entra: før byttet skal loggen vise at `Skjema.Admin` faktisk kommer fram
+ * for hver administrator — og ingen «AVVIK». Bare rollenavnene logges, ikke
+ * claims ellers.
+ */
+function logglinje(bruker, roller) {
+    const fraEntra = entraRoller(bruker?.claims);
+    const iLista = roller.includes('admin');
+    const harRollen = fraEntra.includes(ENTRA_ADMIN_ROLLE);
+    const avvik = iLista === harRollen ? ''
+        : (iLista
+            ? ` — AVVIK: i ADMIN_UPNS, men mangler ${ENTRA_ADMIN_ROLLE} i Entra`
+            : ` — AVVIK: har ${ENTRA_ADMIN_ROLLE} i Entra, men står ikke i ADMIN_UPNS`);
+    return `roller-swa: ${bruker?.userDetails || '(ingen userDetails)'}`
+        + ` → ${roller.length > 0 ? roller.join(', ') : 'ingen roller'}`
+        + `; Entra-roller: ${fraEntra.length ? fraEntra.join(', ') : 'ingen'}`
+        + avvik;
 }
 
 app.http('rollerSwa', {
@@ -84,10 +107,7 @@ app.http('rollerSwa', {
                 context.log(`roller-swa: ingen navn-claim for ${bruker?.userDetails || '(ukjent)'}`);
             }
 
-            context.log(
-                `roller-swa: ${bruker?.userDetails || '(ingen userDetails)'}`
-                + ` → ${roller.length > 0 ? roller.join(', ') : 'ingen roller'}`
-            );
+            context.log(logglinje(bruker, roller));
             return { jsonBody: { roles: roller } };
         } catch (e) {
             // Feiler dette, logger SWA brukeren inn uten ekstra roller. Det er
@@ -98,4 +118,4 @@ app.http('rollerSwa', {
     }
 });
 
-module.exports = { _rollerFor: rollerFor, _navnFor: navnFor };
+module.exports = { _rollerFor: rollerFor, _navnFor: navnFor, _logglinje: logglinje };

@@ -12,8 +12,17 @@
  *
  * Kjøres med:  node api/test/roller-swa.test.js
  */
+// `@azure/functions` stubbes, som i de andre rutetestene. Til 01.12.2026
+// hoppet testen over seg selv uten pakken — altså i deploy-steget, som kjører
+// uten node_modules — og en sikkerhetstest som ikke kjører, beviser ingenting.
+const Module = require('module');
+const ekteLast = Module._load;
+Module._load = function (forespurt, ...rest) {
+    if (forespurt === '@azure/functions') return { app: { http() {} } };
+    return ekteLast.call(this, forespurt, ...rest);
+};
 let modul = null;
-try { modul = require('../src/functions/roller-swa'); } catch (_) { /* uten @azure/functions */ }
+try { modul = require('../src/functions/roller-swa'); } finally { Module._load = ekteLast; }
 
 let ok = 0, feil = 0;
 function sjekk(navn, faktisk, forventet) {
@@ -22,11 +31,6 @@ function sjekk(navn, faktisk, forventet) {
     else { feil++; console.log(`FEIL  ${navn}\n      fikk      ${a}\n      forventet ${b}`); }
 }
 
-if (!modul?._rollerFor) {
-    console.log('(hopper over — @azure/functions ikke installert)');
-    console.log('\n0 OK, 0 feil, 1 hoppet over');
-    process.exit(0);
-}
 const rollerFor = modul._rollerFor;
 
 const før = process.env.ADMIN_UPNS;
@@ -71,6 +75,38 @@ process.env.ADMIN_UPNS = 'sjef@fhs.no, nestsjef@fhs.no';
         rollerFor({ userDetails: 'kari@fhs.no', roles: ['admin'], userRoles: ['admin'] }), []);
     sjekk('claims ignoreres',
         rollerFor({ userDetails: 'kari@fhs.no', claims: [{ typ: 'roles', val: 'admin' }] }), []);
+}
+
+// ---------- Entra-rollen logges, men gir ingenting (01.12.2026) ----------
+//
+// Forarbeidet til å flytte admin-kilden til Entra: loggen skal vise rollen
+// og et avvik mot ADMIN_UPNS. Tilgangen skal IKKE endres av den ennå.
+{
+    const { entraRoller, ENTRA_ADMIN_ROLLE } = require('../src/lib/auth');
+    sjekk('rollenavnet', ENTRA_ADMIN_ROLLE, 'Skjema.Admin');
+    const medRolle = [{ typ: 'name', val: 'Ola' }, { typ: 'roles', val: 'Skjema.Admin' }, { typ: 'roles', val: 'Annet' }];
+    sjekk('rollene leses ut av claims', entraRoller(medRolle), ['Annet', 'Skjema.Admin']);
+    sjekk('også URI-formen',
+        entraRoller([{ typ: 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role', val: 'Skjema.Admin' }]), ['Skjema.Admin']);
+    sjekk('ingen claims: tom liste', entraRoller(undefined), []);
+
+    // Rollen alene gir IKKE admin før byttet.
+    sjekk('Entra-rollen gir ikke admin ennå',
+        rollerFor({ userDetails: 'ukjent@fhs.no', claims: medRolle }), []);
+
+    const L = modul._logglinje;
+    sjekk('enige: ingen avvik',
+        /AVVIK/.test(L({ userDetails: 'sjef@fhs.no', claims: medRolle }, ['admin'])), false);
+    sjekk('enige: rollen står i linja',
+        /Entra-roller: Annet, Skjema\.Admin/.test(L({ userDetails: 'sjef@fhs.no', claims: medRolle }, ['admin'])), true);
+    sjekk('i lista uten rolle: avvik',
+        /AVVIK: i ADMIN_UPNS, men mangler Skjema\.Admin/.test(L({ userDetails: 'sjef@fhs.no', claims: [] }, ['admin'])), true);
+    sjekk('rolle uten å stå i lista: avvik',
+        /AVVIK: har Skjema\.Admin i Entra, men står ikke i ADMIN_UPNS/.test(L({ userDetails: 'x@fhs.no', claims: medRolle }, [])), true);
+    sjekk('vanlig bruker uten rolle: ingen avvik',
+        /AVVIK/.test(L({ userDetails: 'x@fhs.no', claims: [{ typ: 'name', val: 'X' }] }, [])), false);
+    sjekk('andre claims logges ikke',
+        /Ola/.test(L({ userDetails: 'sjef@fhs.no', claims: medRolle }, ['admin'])), false);
 }
 
 if (før === undefined) delete process.env.ADMIN_UPNS; else process.env.ADMIN_UPNS = før;

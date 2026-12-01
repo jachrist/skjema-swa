@@ -104,6 +104,36 @@ function hentInnloggetNavn(request) {
 }
 
 /**
+ * App-rollen i Entra som skal gi admin, når kilden flyttes dit fra
+ * ADMIN_UPNS. Opprettet på innloggingsappen 01.12.2026; tildelingen venter på
+ * eierskap til enterprise-appen. Til byttet leses den bare for logging i
+ * `roller-swa.js` — den gir ingen tilgang.
+ */
+const ENTRA_ADMIN_ROLLE = 'Skjema.Admin';
+
+/**
+ * Claim-typene app-rollene kan komme i. En egendefinert AAD-registrering
+ * sender id-tokenets `roles`; plattformens mapping bruker URI-formen.
+ */
+const ROLLE_CLAIMS = ['roles', 'http://schemas.microsoft.com/ws/2008/06/identity/claims/role'];
+
+/**
+ * App-rollene i en claims-liste fra SWA, sortert og uten duplikater.
+ * Tom liste når ingen rolle-claim finnes.
+ */
+function entraRoller(claims) {
+    if (!Array.isArray(claims)) return [];
+    const ut = new Set();
+    for (const c of claims) {
+        const typ = String(c?.typ || c?.type || '').toLowerCase();
+        if (!ROLLE_CLAIMS.includes(typ)) continue;
+        const val = String(c?.val || c?.value || '').trim();
+        if (val) ut.add(val);
+    }
+    return [...ut].sort();
+}
+
+/**
  * Sjekk om en upn er i ADMIN_UPNS (kommaseparert i env-var).
  */
 function erAdmin(upn) {
@@ -144,4 +174,7 @@ function harFlytNokkel(request) {
         : { ok: false, grunn: 'x-flow-key matcher ikke' };
 }
 
-module.exports = { hentInnloggetUpn, hentInnloggetNavn, navnFraClaims, hentBrukerRoller, erAdmin, harFlytNokkel };
+module.exports = {
+    hentInnloggetUpn, hentInnloggetNavn, navnFraClaims, hentBrukerRoller, erAdmin, harFlytNokkel,
+    entraRoller, ENTRA_ADMIN_ROLLE
+};
