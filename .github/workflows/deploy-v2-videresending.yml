@@ -81,7 +81,7 @@ jobs:
       # Som alle deploy-arbeidsflytene (api/test/arbeidsflyter.test.js).
       # Testene leser også videresending-v2/ — se frontend/test/videresending-v2.test.js.
       - name: Sett opp Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
       - name: Kjør tester
