@@ -4,7 +4,8 @@ Skrevet 30.11.2026, etter at pilot ble lagt ned. **Besluttet samme dag:
 alternativ A.** Koden og deploy-flyten er bygget (se «Kodeendringene»), og
 **preview ble satt opp og rullet ut 30.11.2026**: `swa-skjema-3-preview`
 (`gentle-pebble-06a79b403.4.azurestaticapps.net`) med `fa-skjema-3-preview-we`
-i West Europe. Kommandoene står nederst, rettet etter det kjøringen viste.
+i West Europe. **Fra 02.12.2026 har den eget domene: `pre.fskjema.no`**
+(trinn 12). Kommandoene står nederst, rettet etter det kjøringen viste.
 
 | Spørsmål | Beslutning |
 |---|---|
@@ -388,6 +389,8 @@ az ad app show --id $APPID --query 'web.redirectUris' -o tsv
 
 Den siste skal liste prods URI-er OG den nye.
 
+Trinn 12 legger til en URI til på samme måte, for det egne domenet.
+
 ### 11. Andre utrulling — med API-et
 
 Kjør **«Deploy v3»** med `miljo = preview` og API-et **på**. Den verifiserer
@@ -399,11 +402,56 @@ basic auth var på. Slik gikk det 30.11.2026, som i prod 27.10.2026. Prøven i
 «Får du 401 likevel» (kokeboka 8.1) svarte `HTTP 200` på en fersk profil; den
 ble hentet på nytt og satt med blokka i trinn 6, og deployen gikk gjennom.
 
+### 12. Eget domene: `pre.fskjema.no`
+
+Lagt til 02.12.2026. Selve domenet ble koblet til `swa-skjema-3-preview` i
+portalen (Custom domains); her er de to tingene som må følge med det. Uten
+dem virker adressen, men innloggingen ender i `AADSTS50011` (redirect URI
+mismatch), og lenker i e-post fra preview peker fortsatt på `gentle-pebble-…`.
+
+**Redirect-URI-en.** Samme blokk og samme vakt som i trinn 10: de gamle
+URI-ene leses og sendes inn igjen, og blokka stopper hvis prods ikke er med.
+Krever eierskap på app-registreringen, ikke Entra-tilgang i portalen.
+
+```powershell
+$RG  = 'fhs-prod-rg-01'
+$SWA = 'swa-skjema-3-preview'
+$FA  = 'fa-skjema-3-preview-we'
+$APPID = az staticwebapp appsettings list --name $SWA --resource-group $RG --query "properties.AAD_CLIENT_ID" -o tsv
+$APPID
+if (-not $APPID) { throw 'Fant ikke AAD_CLIENT_ID på preview-SWA-en. Stopper uten å endre noe.' }
+
+$NY = 'https://pre.fskjema.no/.auth/login/aad/callback'
+$gamle = @(az ad app show --id $APPID --query 'web.redirectUris' -o tsv)
+$gamle
+if (-not ($gamle -match 'fskjema\.no')) { throw 'Fant ikke prods redirect-URI-er. Stopper, ellers ville de blitt overskrevet.' }
+$alle = @($gamle) + $NY | Where-Object { $_ } | Select-Object -Unique
+$arg = @('ad', 'app', 'update', '--id', $APPID, '--web-redirect-uris') + $alle
+az @arg
+az ad app show --id $APPID --query 'web.redirectUris' -o tsv
+```
+
+Lista skal ha prods URI-er, `gentle-pebble-…` og den nye. Står den nye der
+fra før, endrer blokka ingenting.
+
+**`SWA_URL`.** Lenker i e-post og flyt-callbacks bygges fra den:
+
+```powershell
+az functionapp config appsettings set --name $FA --resource-group $RG --settings "SWA_URL=https://pre.fskjema.no" --output none
+```
+
+**Prøv:** `https://pre.fskjema.no` i et privat vindu, logg inn, og
+`/api/ping` skal melde `offentligAdresse` `https://pre.fskjema.no`.
+
+Standardadressen (`gentle-pebble-…`) virker fortsatt og er den «Deploy v3»
+verifiserer mot — opplastingen melder alltid standardadressen. Redirect-URI-en
+for den står derfor igjen.
+
 ### Kontroll
 
 | Hva | Forventet |
 |---|---|
-| `https://<preview>/api/ping` | `miljø` er `preview` |
+| `https://pre.fskjema.no/api/ping` | `miljø` er `preview`, `offentligAdresse` er `https://pre.fskjema.no` |
 | Administrasjon → Jobber | «Ingen timer i dette miljøet — bruk «Kjør nå»» på alle jobbene. **Står det «Timer i appen», er `MILJO` feil: stopp appen** (`az functionapp stop --name $FA --resource-group $RG`) før natta, ellers går utsending og backup dobbelt |
 | Logg inn som en som ikke er admin | Siden for avvist tilgang |
 | Administrasjon → System | Lagringen peker på prod-kontoen, og `MILJO` er `preview` |
