@@ -63,10 +63,15 @@ function statusTekst(status) {
  * riktig internt, men ubrukelig i et uttrekk, så aktørene hentes fra
  * `Beslutninger[]` i stedet. Kommentarene deres er også per aktør, og alle tas
  * med — en uenighet er ofte hele poenget med å lese kolonnen.
+ *
+ * `Beslutning = 5` er «hoppet over» (`skipStegSomIkkeSkalKjore`) — ikke en
+ * beslutning. Til 02.12.2026 ble den regnet med, og et skjema der siste steg
+ * ble hoppet over på vilkår fikk utfallet «5» i registeret, i uttrekket og i
+ * ferdigvarslingen. Samme regel som `noenStegErBehandlet` i lib/behandling.js.
  */
 function sisteBeslutning(skjema) {
     const steg = (Array.isArray(skjema?.Behandling) ? skjema.Behandling : [])
-        .filter(s => Number(s?.Beslutning || 0) > 0)
+        .filter(s => { const b = Number(s?.Beslutning || 0); return b > 0 && b !== 5; })
         .sort((a, b) => Number(a.Steg || 0) - Number(b.Steg || 0));
     const siste = steg[steg.length - 1];
     if (!siste) return null;
