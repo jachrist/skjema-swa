@@ -70,6 +70,17 @@ const VALG = [{ Nummer: 1, Tekst: 'Godkjent' }, { Nummer: 2, Tekst: 'Avslått' }
     ] });
     sjekk('sorterer på stegnummer', ustelt.tekst, 'Avslått');
 
+    // «Hoppet over» (5) er ikke en beslutning. Et steg som bare skal kjøre
+    // ved avslag, hoppes over når søknaden innvilges — og utfallet er
+    // «Godkjent», ikke «5» (02.12.2026).
+    const hoppet = sisteBeslutning({ Behandling: [
+        { Steg: 1, Stegnavn: 'Leder', Beslutning: 1, Beslutningsvalg: VALG, BehandletAv: 'kari@fhs.no' },
+        { Steg: 2, Stegnavn: 'Bare ved avslag', Beslutning: 5, BehandletAv: 'system' }
+    ] });
+    sjekk('overhoppet siste steg: utfallet er steget før', [hoppet.tekst, hoppet.steg], ['Godkjent', 'Leder']);
+    sjekk('bare overhoppede steg: ingen beslutning',
+        sisteBeslutning({ Behandling: [{ Steg: 1, Beslutning: 5, BehandletAv: 'system' }] }), null);
+
     // Ukjent valg skal ikke bli tomt — nummeret er bedre enn ingenting.
     sjekk('valg som ikke finnes',
         sisteBeslutning({ Behandling: [{ Steg: 1, Beslutning: 7, Beslutningsvalg: VALG }] }).tekst, '7');

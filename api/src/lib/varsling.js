@@ -14,6 +14,7 @@
 const crypto = require('crypto');
 const { sendEpostViaFlyt, sendVarslerViaFlyt, baseUrl } = require('./flyt-kaller');
 const { erstattPlassholdere, byggKontekst } = require('./placeholder');
+const { sisteBeslutning } = require('./datauttrekk');
 const rollerStorage = require('./roller-storage');
 const teamStorage = require('./team-storage');
 const dynamiskRolle = require('./dynamisk-rolle');
@@ -990,6 +991,28 @@ async function sendBeslutningVarsling(skjema, skjematype, steg, beslutningNr, be
 }
 
 /**
+ * Plassholderne i ferdigvarslingen.
+ *
+ * `$beslutning`, `$kommentar` og `$stegnavn` er utfallet — den siste
+ * beslutningen som ble tatt, samme regel som registeret og datauttrekket
+ * (`sisteBeslutning` i lib/datauttrekk.js). Til 02.12.2026 ble konteksten
+ * bygget uten dem, og «Resultatet av søknaden er $beslutning» kom fram som
+ * «Resultatet av søknaden er .». Editoren tilbød plassholderen, og ingenting
+ * sa fra.
+ *
+ * En skjematype uten behandlingssteg har ingen beslutning; da står de tomme.
+ */
+function ferdigKontekst(skjema, skjematype, lenke) {
+    const utfall = sisteBeslutning(skjema);
+    return byggKontekst({
+        skjema, skjematype, lenke,
+        steg: utfall ? { Stegnavn: utfall.steg } : null,
+        beslutningTekst: utfall?.tekst || null,
+        kommentar: utfall?.kommentar || null
+    });
+}
+
+/**
  * Varsling når hele skjemaet er ferdig behandlet — altså når siste
  * behandlingssteg er avgjort og skjemaet går til status 5.
  *
@@ -1021,7 +1044,7 @@ async function sendFerdigVarsling(skjema, skjematype, opts = {}) {
     }
 
     const lenke = skjemaLenke(skjema.Skjematype_id, skjema.Skjema_id, opts.request);
-    const kontekst = byggKontekst({ skjema, skjematype, lenke });
+    const kontekst = ferdigKontekst(skjema, skjematype, lenke);
     const emne = erstattPlassholdere(fv.Emne || standardFerdigVarsling().Emne, kontekst);
     const html = erstattPlassholdere(fv.Tekst || standardFerdigVarsling().Tekst, kontekst);
     log(`varsling: ferdigvarsling for ${skjema.Skjema_id} til ${mottakere.length} mottaker(e)`);
@@ -1164,6 +1187,7 @@ module.exports = {
     loggVarslingsutfall,
     sendBeslutningVarsling,
     sendFerdigVarsling,
+    _ferdigKontekst: ferdigKontekst,
     løsMottakere,
     forklarMottakere,
     _samleBehandlerMottakere: samleBehandlerMottakere,
