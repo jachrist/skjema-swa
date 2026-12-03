@@ -16,6 +16,7 @@
  *       modus: 'vilkår',                          // eller 'faste-data'
  *       feltOptions: [{ ref, tekst }, ...],       // for modus 'vilkår'
  *       datakilder: [{ navn, filtre: [...] }],    // for modus 'faste-data'
+ *       feltOptions i 'faste-data': feltene FØR dette, som verdien kan hentes fra
  *       tittel: 'Vises hvis',                     // valgfri
  *       onEndring: (nyDNF) => { felt.Vises = nyDNF; }
  *   });
@@ -25,6 +26,7 @@
 // opp på nytt — editoren og motoren skal ikke kunne bli uenige om hva
 // «dagens dato» heter.
 import { IDAG_REF } from './vilkar.js';
+import { erFeltreferanse, avkleFeltref, somFeltref } from './faste-data-ref.js';
 
 const OPERATORER_VILKAR = ['=', '!=', '<', '<=', '>', '>=', 'tom', 'ikke_tom', 'inneholder'];
 const OPERATORER_FASTE_DATA = ['=', '!=', 'inneholder']; // enklere sett for filter
@@ -506,6 +508,8 @@ export function byggDNFEditor(container, initial, options) {
         if (betingelse.Operator !== 'tom' && betingelse.Operator !== 'ikke_tom'
             && modus !== 'faste-data' && høyresideFelt) {
             rad.appendChild(byggHoyreside(betingelse));
+        } else if (modus === 'faste-data' && feltOptions.length > 0) {
+            rad.appendChild(byggFasteDataVerdi(betingelse, nåværendeRef));
         } else if (betingelse.Operator !== 'tom' && betingelse.Operator !== 'ikke_tom') {
             const inp = document.createElement('input');
             inp.type = 'text';
@@ -546,6 +550,101 @@ export function byggDNFEditor(container, initial, options) {
         rad.appendChild(fjern);
 
         return rad;
+    }
+
+    /**
+     * Verdien i et datakildefilter: fast tekst ELLER et felt tidligere i
+     * skjemaet — «studentene på emnet som er valgt i 2-01» (03.12.2026).
+     *
+     * Et felt lagres som tekst med krøllparenteser (`{<ref>}`), formen
+     * `api/src/lib/faste-data.js` løser når lista hentes. Ikke som objekt,
+     * slik vilkårene gjør: det leser ikke API-et, og en referanse som ser satt
+     * ut uten å bli løst er verre enn ingen. Om en verdi ER en referanse,
+     * avgjøres av js/faste-data-ref.js, tvillingen til API-ets regel.
+     */
+    // Rader der «et annet felt» er valgt, men feltet ikke ennå. Holdes her,
+    // ikke på betingelsen: et merke der ville fulgt med inn i skjemadefinisjonen.
+    const velgerFelt = new WeakSet();
+
+    function byggFasteDataVerdi(betingelse, filterNavn) {
+        const boks = document.createElement('span');
+        boks.style.cssText = 'display: flex; gap: 6px; align-items: center; flex: 1 1 200px; flex-wrap: wrap;';
+        const erFelt = erFeltreferanse(betingelse.Verdi);
+
+        const typeSel = document.createElement('select');
+        typeSel.style.cssText = 'padding: 3px 6px; font-size: 12px; width: 124px;';
+        for (const [v, t] of [['verdi', 'fast verdi'], ['felt', 'et annet felt']]) {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = t;
+            if ((v === 'felt') === erFelt) o.selected = true;
+            typeSel.appendChild(o);
+        }
+        typeSel.addEventListener('change', () => {
+            // Verdien kastes ved bytte, som i vilkårene: en tekst og en
+            // referanse er ikke det samme.
+            betingelse.Verdi = '';
+            if (typeSel.value === 'felt') velgerFelt.add(betingelse);
+            else velgerFelt.delete(betingelse);
+            ferdig();
+            render();
+        });
+        boks.appendChild(typeSel);
+
+        if (erFelt || velgerFelt.has(betingelse)) {
+            if (!erFelt) typeSel.value = 'felt';
+            const feltSel = document.createElement('select');
+            feltSel.style.cssText = 'flex: 1 1 160px; min-width: 120px; padding: 3px 6px; font-size: 12px;';
+            const tom = document.createElement('option');
+            tom.value = '';
+            tom.textContent = '— felt —';
+            feltSel.appendChild(tom);
+            const valgt = erFelt ? avkleFeltref(betingelse.Verdi) : '';
+            let fant = !valgt;
+            for (const f of feltOptions) {
+                const o = document.createElement('option');
+                o.value = f.ref;
+                o.textContent = f.tekst;
+                if (f.ref === valgt) { o.selected = true; fant = true; }
+                feltSel.appendChild(o);
+            }
+            // En referanse til et felt som ikke finnes (lenger), skal synes —
+            // ikke stille bli til «— felt —».
+            if (!fant) {
+                const o = document.createElement('option');
+                o.value = valgt;
+                o.textContent = `(finnes ikke: ${valgt})`;
+                o.selected = true;
+                feltSel.appendChild(o);
+            }
+            feltSel.addEventListener('change', () => {
+                betingelse.Verdi = feltSel.value ? somFeltref(feltSel.value) : '';
+                ferdig();
+            });
+            boks.appendChild(feltSel);
+            return boks;
+        }
+
+        const inp = document.createElement('input');
+        inp.type = 'text';
+        inp.style.cssText = 'flex: 1 1 100px; min-width: 80px; padding: 3px 6px; font-size: 12px;';
+        let ph = 'verdi';
+        if (filterNavn) {
+            const dk = datakilder.find(d => d.navn === state.Datakilde);
+            const filt = (dk?.filtre || []).find(f => (f.navn || f) === filterNavn);
+            if (filt && typeof filt === 'object' && filt.beskrivelse) {
+                ph = filt.beskrivelse;
+                inp.title = filt.beskrivelse;
+            }
+        }
+        inp.placeholder = ph;
+        inp.value = betingelse.Verdi == null ? '' : String(betingelse.Verdi);
+        inp.addEventListener('input', () => {
+            betingelse.Verdi = inp.value;
+            ferdig();
+        });
+        boks.appendChild(inp);
+        return boks;
     }
 
     normaliser();

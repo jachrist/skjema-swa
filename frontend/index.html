@@ -416,6 +416,7 @@
         import { hentInnloggetBruker, styrOversiktslenker } from './js/auth.js';
         import { byggEditWidget, hentSvarFraDom, svarTekstFor, valider, escapeHtml, preSubmitOpplasting, samleSeksjonerFraDom, renderTekst, renderTekstInline, byggSvarOppslag } from './js/felt-render.js';
         import { evaluerVilkar } from './js/vilkar.js';
+        import { svarNokler } from './js/faste-data-ref.js';
         import { apneOtpModal } from './js/otp-widget.js';
         import { brukSakToken, medSakToken } from './js/sak-lenke.js';
         import { offentligAdresse, lastOffentligAdresse } from './js/offentlig-adresse.js';
@@ -922,16 +923,11 @@
 
         function fangeFeltref(fasteData) {
             const referert = new Set();
+            // Regelen bor i js/faste-data-ref.js, tvillingen til API-ets. Til
+            // 03.12.2026 sto den her og kjente bare `{2-01}`: en referanse med
+            // felt-Id ble godtatt av API-et, men lista ble aldri hentet på nytt.
             const skann = (v) => {
-                if (typeof v !== 'string') return;
-                // Feltref kan skrives med krøllparenteser ({1-01}) — kompakt legacy-notasjon
-                const t = v.trim();
-                const b = t.startsWith('{') && t.endsWith('}') ? t.slice(1, -1).trim() : t;
-                if (/^\d+-\d+$/.test(b)) {
-                    const m = b.match(/^(\d+)-(\d+)$/);
-                    referert.add(`${Number(m[1])}-${Number(m[2])}`);
-                    referert.add(`${Number(m[1])}-${String(m[2]).padStart(2, '0')}`);
-                }
+                for (const n of svarNokler(v)) referert.add(n);
             };
             if (typeof fasteData === 'string') {
                 // pipe-format "Datakilde|Kolonne|Op|Verdi"

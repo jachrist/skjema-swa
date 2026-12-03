@@ -715,7 +715,7 @@
                     { navn: 'Rolle', beskrivelse: 'Innehavere av en rolle. Verdi: "Rolle(Omfang)" eller "Rolle". Omfanget matches mot klassenavn og klassekode, så en sammensatt klassenøkkel treffer også.' },
                     { navn: 'EmneLarere', beskrivelse: 'Lærere for et emne (fra FS). Verdi: emnekode (f.eks. "CBU2501" eller "CBU2501-1").' },
                     { navn: 'EmneHovedlarere', beskrivelse: 'Hovedlærere for et emne (fra FS). Verdi: emnekode.' },
-                    { navn: 'EmneStudenter', beskrivelse: 'Studenter på et emne (fra FS). Verdi: emnekode.' }
+                    { navn: 'EmneStudenter', beskrivelse: 'Studenter på et emne (fra FS). Verdi: emnekode — eller velg «et annet felt» og et Emner-felt over.' }
                 ]
             },
             {
@@ -730,7 +730,7 @@
                 navn: 'Studenter',
                 beskrivelse: 'Studenter (fra FS)',
                 filtre: [
-                    { navn: 'Emne', beskrivelse: 'Studenter på et emne. Verdi: "{Termin}|{EK}-{VK}" eller "{EK}-{VK}" (f.eks. "26V|MILM2301-1").' },
+                    { navn: 'Emne', beskrivelse: 'Studenter på et emne. Verdi: "{Termin}|{EK}-{VK}" eller "{EK}-{VK}" (f.eks. "26V|MILM2301-1") — eller velg «et annet felt» og et Emner-felt over.' },
                     { navn: 'Klasse', beskrivelse: 'Studenter i en klasse. Verdi: bruk feltreferanse til et Klasser-felt (f.eks. "EA|26H|EA 26").' },
                     { navn: 'Kull', beskrivelse: 'Studenter i et kull. Verdi: bruk feltreferanse til et Kull-felt (f.eks. "EA|26H").' },
                     { navn: 'Studieprogram', beskrivelse: 'Studenter på et studieprogram. Verdi: studieprogramkode (f.eks. "EA").' }
@@ -2802,6 +2802,9 @@
                             byggDNFEditor(fdSlot, felt.FasteData && typeof felt.FasteData === 'object' ? felt.FasteData : null, {
                                 modus: 'faste-data',
                                 datakilder: DATAKILDER,
+                                // Filterverdien kan hentes fra et felt FØR dette —
+                                // «studentene på emnet valgt over» (03.12.2026).
+                                feltOptions: samleFelterFør(sIdx, fIdx),
                                 tittel: 'Hent Valg-liste fra datakilde',
                                 onEndring: (ny) => { if (ny) felt.FasteData = ny; else delete felt.FasteData; }
                             });
