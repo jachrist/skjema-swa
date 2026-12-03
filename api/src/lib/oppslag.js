@@ -287,10 +287,15 @@ async function _hentEmner(filterbegrep, filterverdi) {
     if (filterbegrep === 'Campus' && filterverdi) opts.campus = String(filterverdi);
     const alle = await emnerStorage.hentAlleEmner(opts);
     return alle.map(e => {
+        // Terminen er med i verdien (03.12.2026). Samme emne finnes i flere
+        // terminer, og med bare «EK-VK» fikk 26V og 27V samme verdi: valgte
+        // man 27V, sto 26V igjen, og studentfilteret hentet begge. Formen
+        // er den studentfilteret er lagret med — se delEmneverdi i
+        // emner-storage.js.
         const emneId = `${e.EK}-${e.VK}`;
         return {
             Tekst: `${e.EK} — ${e.EN} (${e.Termin})`,
-            Verdi: emneId,
+            Verdi: e.Termin ? `${e.Termin}|${emneId}` : emneId,
             EK: e.EK, VK: e.VK, EN: e.EN,
             SK: e.SK, SN: e.SN, C: e.C,
             Termin: e.Termin

@@ -27,15 +27,8 @@ function erOppslag(verdi) {
     return OPPSLAGSTYPER.some(t => typeof verdi[t] === 'string');
 }
 
-/** "26H|CBU1503-1" → { termin: "26H", emneId: "CBU1503-1" }. Termin er valgfri. */
-function delEmneref(ref) {
-    const s = String(ref || '').trim();
-    if (s.includes('|')) {
-        const [termin, emneId] = s.split('|');
-        return { termin: termin.trim(), emneId: emneId.trim() };
-    }
-    return { termin: '', emneId: s };
-}
+/** "26H|CBU1503-1" → { termin, emneId }. Regelen bor i emner-storage.js (delEmneverdi). */
+const delEmneref = (ref) => emnerStorage.delEmneverdi(ref);
 
 /**
  * Slår opp én referanse. Returnerer { tekst } ved treff, { feil } ellers.

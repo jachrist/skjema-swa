@@ -170,8 +170,40 @@ async function hentAlleEmner({ termin, campus } = {}) {
     return result;
 }
 
+/**
+ * En emneverdi delt i termin og emnenøkkel: «26V|MILM2301-1» →
+ * { termin: '26V', emneId: 'MILM2301-1' }. Uten termin: { termin: '', emneId }.
+ *
+ * DEN ENE REGELEN for formen. Nedtrekket fra datakilden Emner gir den
+ * (lib/oppslag.js), studentfilteret er lagret med den (refresh-fs.js), og
+ * hentEmne, rolleomfang (omfang.js) og utsendingsprefill leser den herfra.
+ *
+ * Terminen må se ut som en termin (26V, 27H). En klasse- eller kullnøkkel
+ * («EA|26H|EA 26», «EA|26H») har også «|», men starter med studieprogrammet
+ * — de skal ikke leses som emner.
+ */
+const TERMIN_KORT = /^\d{2}[VH]$/i;
+function delEmneverdi(verdi) {
+    const s = String(verdi ?? '').trim();
+    const i = s.indexOf('|');
+    if (i > 0) {
+        const termin = s.slice(0, i).trim();
+        const emneId = s.slice(i + 1).trim();
+        if (TERMIN_KORT.test(termin) && emneId && !emneId.includes('|')) {
+            return { termin: termin.toUpperCase(), emneId };
+        }
+    }
+    return { termin: '', emneId: s };
+}
+
 async function hentEmne(termin, emneId) {
     if (!emneId) return null;
+    if (!termin) {
+        // «26V|MILM2301-1» uten egen termin: terminen står i verdien.
+        const delt = delEmneverdi(emneId);
+        termin = delt.termin;
+        emneId = delt.emneId;
+    }
     if (termin) {
         try {
             const t = await tabell(TABELL_EMNER);
@@ -355,6 +387,7 @@ module.exports = {
     settMetadata,
     hentAlleEmner,
     hentEmne,
+    delEmneverdi,
     hentEmnerForUpn,
     hentStudenterForEmne,
     hentAlleStudenter,
