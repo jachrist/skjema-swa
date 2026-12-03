@@ -168,7 +168,7 @@ async function kallUtsendingsflyt(handling, mottakere, log, navn) {
     try {
         const res = await fetch(url, {
             method: 'POST',
-            headers: await flytHeadere(),
+            headers: await flytHeadere(url),
             body: JSON.stringify({ handling, miljø: miljo(), mottakere }),
             signal: avbryt.signal
         });

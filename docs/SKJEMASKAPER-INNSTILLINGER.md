@@ -203,6 +203,33 @@ Ingen steg = skjemaet avsluttes ved innsending.
 | **Ekstern PA-flyt** (`Flyt_url`, `Flyt_parametere`) | URL · notat | Satt: flyten kalles og avgjør steget i stedet for en behandler. Det vanlige oppsettet dempes |
 | Rekkefølge | Piler, slett | |
 
+**Ekstern PA-flyt — kallet.** Flyten kalles når steget blir **aktivt**: ved
+innsending, eller når steget det venter på er avgjort. Å lagre skjematypen
+kaller den ikke, og saker som alt står på steget blir ikke kalt på nytt.
+
+- **Trigger:** «When an HTTP request is received», metode `POST`. En flyt
+  som er åpen for alle (med `sig=` i adressen) virker som den er — adressen
+  er autentiseringen, og løsningen sender da ikke noe Bearer-token. Fram til
+  03.12.2026 gjorde den det, og Power Automate avviste kallet.
+- **Headere:** `Content-Type: application/json` og `x-flow-key`.
+- **Kroppen:**
+
+  ```json
+  {
+    "skjema": { "...": "hele saken, med svarene" },
+    "steg": 2,
+    "stegnavn": "Bestill",
+    "beslutningsvalg": [{ "Nummer": 1, "Tekst": "Godkjent" }],
+    "callbackUrl": "https://www.fskjema.no/api/skjemaer/45/31/beslutning"
+  }
+  ```
+
+- **Svar tilbake** for å avgjøre steget: `POST` til `callbackUrl` med
+  header `x-flow-key: <FLOW_CALLBACK_KEY>` og kroppen
+  `{ "steg": 2, "beslutning": 1, "kommentar": "…" }`.
+- **Ble flyten kalt?** Administrasjon → Hendelser: `flyt.steg.kalt`, eller
+  `flyt.steg.feil` med HTTP-status og svaret fra flyten.
+
 ### 8.2 Behandlere og mottakere hentet fra svaret
 
 | Form | Eksempel | Virkning |
