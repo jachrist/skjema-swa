@@ -148,7 +148,15 @@ Bare visning for skjemaskaperen. Estimat og rapportering settes av admin
 ### 7.3 Hent alternativer fra en datakilde (`FasteData`)
 
 For Skala, Flervalg-knapper og Flervalg-dropdown. En datakilde med filtre i
-OG/ELLER-grupper. Filterverdien kan være fast, eller en feltreferanse.
+OG/ELLER-grupper. Filterverdien kan være **fast verdi** eller **et annet
+felt** over dette — velg det i nedtrekket foran verdien. Lista hentes da på
+nytt hver gang det feltet endres.
+
+Eksempel: felt 1 er en nedtrekksliste fra **Emner**; felt 2 henter
+**Studenter** med filteret **Emne** = *et annet felt* → felt 1. Felt 2 viser
+da studentene på emnet som er valgt i felt 1. Det samme virker for
+**Personer** med **EmneStudenter**, **EmneLarere** og **EmneHovedlarere**.
+Har felt 1 flere valg, brukes det første.
 
 | Datakilde | Gir | Filtre |
 |---|---|---|
