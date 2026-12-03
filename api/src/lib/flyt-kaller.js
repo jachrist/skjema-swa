@@ -78,7 +78,7 @@ async function kallVarslingFlyt(payload, log = () => {}) {
     try {
         const respons = await fetch(url, {
             method: 'POST',
-            headers: await flytHeadere(),
+            headers: await flytHeadere(url),
             body: JSON.stringify(payload)
         });
         if (!respons.ok) {
@@ -153,13 +153,35 @@ async function kallVarslingFlyt(payload, log = () => {}) {
  * skal ÅRSAKEN følge med ut — ikke en 401 fra flyten som like gjerne kunne
  * betydd at oppsettet der er galt.
  */
-async function flytHeadere() {
+async function flytHeadere(url) {
     const headere = { 'Content-Type': 'application/json' };
     const nokkel = String(process.env.FLOW_CALLBACK_KEY || '').trim();
     if (nokkel) headere['x-flow-key'] = nokkel;
-    const autorisasjon = await flytAutorisasjon();
-    if (autorisasjon) headere.Authorization = autorisasjon;
+    // En adresse med signatur (`sig=`) ER autentiseringen — flyten er åpen
+    // for alle som har den. Power Automate avviser et kall som bærer både
+    // signaturen og et Bearer-token. Til 03.12.2026 fikk ALLE kall tokenet når
+    // FLYT_AUTH=entra, og en skjemaeiers egen stegflyt (åpen, med sig=) ble
+    // derfor aldri kjørt — uten annet spor enn en linje i Function App-loggen.
+    if (!harSignatur(url)) {
+        const autorisasjon = await flytAutorisasjon();
+        if (autorisasjon) headere.Authorization = autorisasjon;
+    }
     return headere;
+}
+
+/**
+ * Bærer adressen sin egen autentisering (`sig=` i spørrestrengen)?
+ *
+ * Uten adresse: nei — da gjelder FLYT_AUTH som før. Alle kallstedene sender
+ * adressen med, så regelen avgjøres per kall, ikke per miljø.
+ */
+function harSignatur(url) {
+    if (!url) return false;
+    try {
+        return new URL(String(url)).searchParams.has('sig');
+    } catch (_) {
+        return /[?&]sig=/.test(String(url));
+    }
 }
 
 function miljo() {
@@ -317,7 +339,7 @@ async function sendOtpViaFlyt({ kanal, mottaker, kode, gyldigMinutter = 15 }, lo
     try {
         const respons = await fetch(url, {
             method: 'POST',
-            headers: await flytHeadere(),
+            headers: await flytHeadere(url),
             body: JSON.stringify({ handling: 'sendOtp', miljø: miljo(), kanal, mottaker, kode, gyldig_minutter: gyldigMinutter })
         });
         if (!respons.ok) {
@@ -369,7 +391,7 @@ async function kallTeamSynkFlyt(payload, log = () => {}) {
     try {
         const respons = await fetch(url, {
             method: 'POST',
-            headers: await flytHeadere(),
+            headers: await flytHeadere(url),
             body: JSON.stringify(payload)
         });
         if (!respons.ok) {
@@ -422,7 +444,7 @@ async function kallDiagnoseFlyt(payload, log = () => {}, { timeoutMs = 10000 } =
     try {
         const respons = await fetch(url, {
             method: 'POST',
-            headers: await flytHeadere(),
+            headers: await flytHeadere(url),
             body: JSON.stringify(payload),
             signal: avbryt.signal
         });

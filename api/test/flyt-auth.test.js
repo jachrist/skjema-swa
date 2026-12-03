@@ -161,6 +161,22 @@ async function main() {
         sjekk('sas: ser ut som før', h, { 'Content-Type': 'application/json', 'x-flow-key': 'delt-nokkel' });
     });
 
+    // En adresse med signatur ER autentiseringen (03.12.2026). En skjemaeiers
+    // stegflyt er åpen for alle og har sig= — Power Automate avviser et kall
+    // som bærer både signatur og Bearer-token, og flyten ble aldri kjørt.
+    const MED_SIG = 'https://prod-1.westeurope.logic.azure.com/workflows/abc/triggers/manual/paths/invoke?api-version=2016-06-01&sp=%2Ftriggers&sv=1.0&sig=OPPDIKTET';
+    await medMiljo({ ...MI, FLOW_CALLBACK_KEY: 'delt-nokkel' }, async () => {
+        const h = await flytKaller.flytHeadere(MED_SIG);
+        sjekk('sig= i adressen: ingen Authorization', 'Authorization' in h, false);
+        sjekk('sig= i adressen: ingen tokenhenting', kall.length, 0);
+        sjekk('sig= i adressen: x-flow-key er med', h['x-flow-key'], 'delt-nokkel');
+        const uten = await flytKaller.flytHeadere('https://prod-1.westeurope.logic.azure.com/workflows/abc/triggers/manual/paths/invoke?api-version=2016-06-01');
+        sjekk('uten sig=: Bearer som før', uten.Authorization, 'Bearer ETT.OPPDIKTET.TOKEN');
+        // «sig» som del av et annet parameternavn er ikke en signatur.
+        const lur = await flytKaller.flytHeadere('https://x.example/flow?designsig=1');
+        sjekk('designsig= er ikke sig=', lur.Authorization, 'Bearer ETT.OPPDIKTET.TOKEN');
+    });
+
     // Tokenet skal ALDRI havne i noe annet enn Authorization-headeren.
     await medMiljo(MI, async () => {
         const h = await flytKaller.flytHeadere();
@@ -304,9 +320,10 @@ async function main() {
         const kode = utenKommentarer(les(rel));
         if (!/await fetch\(/.test(kode)) return false;
         if (!/_FLOW_URL/.test(kode) && !/require\('\.\/flyt-kaller'\)/.test(kode)) return false;
-        return !/flytHeadere\(\)/.test(kode);
+        // Med adressen: om den har signatur, avgjør om tokenet skal med.
+        return !/flytHeadere\(\w+\)/.test(kode) || /flytHeadere\(\)/.test(kode);
     });
-    sjekk('hver flyt-kaller bruker flytHeadere()', utenDelt.sort(), []);
+    sjekk('hver flyt-kaller bruker flytHeadere(adressen)', utenDelt.sort(), []);
 
     // Unntaket skal ikke bli et gjemmested: bygger prøven ikke lenger sin egen
     // header, er fritaket en rest, og da skal det bort.
