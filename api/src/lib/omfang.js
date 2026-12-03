@@ -89,6 +89,16 @@ async function hentOmfangsalias(verdi) {
     const start = String(verdi ?? '').trim();
     if (!start) return [];
 
+    // Emne med termin («26V|MILM2301-1», fra datakilden Emner fra
+    // 03.12.2026). Rollene står på emnet, ikke på terminen: hele verdien,
+    // nøkkelen uten termin og emnekoden, mest spesifikk først. Bare når
+    // nøkkelen faktisk er et emne — ellers videre som klasse/kull.
+    const emne = emnerStorage.delEmneverdi(start);
+    if (emne.termin) {
+        const ek = await emnekodeFor(emne.emneId);
+        if (ek) return [...new Set([start, emne.emneId, ek])];
+    }
+
     if (!erSammensatt(start)) {
         // Emner fra FS har nøkkelen "{emnekode}-{versjonskode}" (refresh-fs.js).
         // Rollelista vedlikeholdes på emnet, ikke på versjonen: «Emneansvarlig
@@ -108,6 +118,20 @@ async function hentOmfangsalias(verdi) {
     const kode = normaliserOmfang(start);
     if (kode && !alias.includes(kode)) alias.push(kode);
     return alias;
+}
+
+/**
+ * Terminkodene et emnesvar kan ha: 20V til to år fram, vår og høst. Bredt
+ * med vilje — et rollefilter i en rapport over gamle saker skal treffe
+ * svaret slik det ble lagret, og formene koster bare en sammenligning hver.
+ */
+function terminspenn(naa = new Date()) {
+    const ut = [];
+    for (let aar = 2020; aar <= naa.getFullYear() + 2; aar++) {
+        const aa = String(aar).slice(-2);
+        ut.push(`${aa}V`, `${aa}H`);
+    }
+    return ut;
 }
 
 /**
@@ -136,12 +160,24 @@ async function finnOmfangsvarianter(omfangListe) {
     // Emner: rollelista har gjerne bare emnekoden, mens svaret i skjemaet er
     // "{emnekode}-{versjonskode}". Begge formene må med, ellers treffer ikke
     // et rollefilter på emne.
+    //
+    // Fra 03.12.2026 har svaret også terminen foran («26V|MILM2301-1»).
+    // Formene med termin legges til for alle terminer i TERMINSPENN, så en
+    // rapport over eldre saker treffer også — Emner-tabellen har bare de
+    // aktive terminene. Et omfang admin har skrevet MED termin, søkes på
+    // nøkkelen uten.
+    for (const o of [...sokte]) {
+        const { termin, emneId } = emnerStorage.delEmneverdi(o);
+        if (termin) sokte.add(emneId.toLowerCase());
+    }
     try {
         const emnekart = await emnerStorage.hentEmnenokler();
+        const terminer = terminspenn();
         for (const [nokkel, ek] of Object.entries(emnekart)) {
             if (!sokte.has(nokkel.toLowerCase()) && !sokte.has(String(ek).toLowerCase())) continue;
             leggTil(nokkel);
             leggTil(ek);
+            for (const t of terminer) leggTil(`${t}|${nokkel}`);
         }
     } catch (_) {
         // Manglende FS-data skal ikke velte en rapportkjøring

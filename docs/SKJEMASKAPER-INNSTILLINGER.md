@@ -158,6 +158,11 @@ da studentene på emnet som er valgt i felt 1. Det samme virker for
 **Personer** med **EmneStudenter**, **EmneLarere** og **EmneHovedlarere**.
 Har felt 1 flere valg, brukes det første.
 
+Et emne fra **Emner** lagres med terminen foran («27V|MILM2301-1»), så det
+samme emnet i to terminer er to ulike valg, og studentfilteret henter bare
+den valgte terminen. Svar lagret før 03.12.2026 har bare «MILM2301-1»; de
+henter studentene i alle aktive terminer, som før.
+
 | Datakilde | Gir | Filtre |
 |---|---|---|
 | Skjematyper | Skjematypene | Fase |
