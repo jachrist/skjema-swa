@@ -1,10 +1,55 @@
 # Forslag: én standard for masterdata
 
-**Status: forslag.** Ingenting er besluttet, og ingen kode er endret.
-Skrevet 09.11.2026, da FHS fikk tilgang til organisasjonsdata for ansatte og
+**Status: delvis besluttet 04.12.2026** — se «Besluttet 04.12.2026» rett
+under. Resten er fortsatt forslag. Skrevet 09.11.2026, da FHS fikk tilgang til organisasjonsdata for ansatte og
 studenter fra HR-systemet. Notatet bygger videre på `VURDERING-ROLLER.md`
 (masterdata som egen klasse, og et JSON-felt med punktnotasjon) og
 `FORSLAG-ROLLER-FRA-FS.md`.
+
+## Besluttet 04.12.2026: kilden er FHSMasterdata
+
+FHSMasterdata (eget repo, `jachrist/FHSMasterdata`) henter HR-filene og FS
+og lagrer dem som flate tabeller. Skjema henter derfra i stedet for å ha sin
+egen FS-integrasjon og bygge en egen HR-import. Det fjerner dobbelt
+vedlikehold, og Skjema og Power BI viser de samme tallene.
+
+1. **Samme tenant og ressursgruppe** i prod. FHSMasterdata sitt prod-miljø
+   er ikke satt opp ennå; dev er i utviklingstenanten, som Skjema dev.
+2. **Læringsutbyttet (LU) tas inn i FHSMasterdata** (`Emner.Laeringsutbytte`,
+   FHSMasterdata PR #25). Omformingen til Markdown er flyttet dit uendret.
+   Kopien i `refresh-fs.js` her dør når Skjema har byttet kilde.
+3. **Skjema kopierer inn i sine egne tabeller**, i alle fall så lenge
+   størrelsen ikke skaper problemer. Ingen live-oppslag mot FHSMasterdata.
+   Feilet eller gammel import der → Skjema beholder det den har.
+4. **HR-feltene:** en runde på behovet, men trolig alle feltene som hentes.
+5. **Punktnotasjonen innføres** (`{2-01}.Felt`), se 3 under.
+
+**Tilgang:** Skjemas identitet (dev, prod og preview, som leser prod-dataene)
+får «Storage Table Data Reader» på hver tabell i kontrakten, ikke på kontoen.
+Kontrakten står i FHSMasterdata, `api/src/lib/skjema-kontrakt.js`, og testen
+der krever at Skjema aldri får `PersonId` eller fødselsnummer. Skjema kobler
+på e-post (UPN), som i dag.
+
+**Slik passer tabellene til det Skjema har:**
+
+| Skjema i dag | FHSMasterdata |
+|---|---|
+| `Emner`: partisjon `26H`, rad `EK-VK` | `Emner`: samme nøkkel |
+| Emneverdien `26H\|EK-VK` | `EmneId`: samme form |
+| `FilterStudent` EK | `Undervisning` |
+| `FilterStudent` KL `SP\|termin\|klasse`, KU, SP | `Studieretter` (`KullStarttermin` er terminen i nøkkelen) |
+| `Larere`, `Hovedlarere` på emnet | `Laerere` med `Rolle` |
+| — (HR ikke bygget) | `Ansatte`, `Enheter` |
+
+**Forskjeller som må velges når kilden byttes:** Skjema tar første campus og
+første studieprogram på emnet, FHSMasterdata lagrer alle med komma. Navnet på
+studieprogrammet er `nb` her og «alle språk» der. Terminvinduet der
+(`FS_TERMINER_BAKOVER` bakover, inneværende og neste) må dekke
+`aktiveTerminer()` her.
+
+Rekkefølgen etter beslutningen står i «Rekkefølge fra 04.12.2026» under.
+
+---
 
 Les «Slik er det i dag» først. Den er lest ut av koden, og den forklarer
 hvorfor HR-dataene ikke bør bli kilde nummer fire på samme måte som de tre
@@ -146,13 +191,39 @@ Når en post har felter, kan et skjema referere dem:
 
 | Hvor | Eksempel | Erstatter |
 |---|---|---|
-| Informasjonsfelt | `{2-01}.enhet` — enheten til personen valgt i 2-01 | ingenting i dag |
-| Forhåndsutfylling | `{ "Emner": "26H\|CBU1503-1", "felt": "beskrivelse" }` | den hardkodede `emnebeskrivelse` |
-| Rolleomfang | `Klassesjef({2-01}.klasse)` | aliasene i `omfang.js` |
+| Informasjonsfelt | `{2-01}.AvdelingNavn`: avdelingen til personen valgt i 2-01 | ingenting i dag |
+| Forhåndsutfylling | `{2-01}.Laeringsutbytte`: emnet valgt i 2-01 | den hardkodede `emnebeskrivelse` |
+| Rolleomfang | `Klassesjef({2-01}.KlasseKode)` | aliasene i `omfang.js` |
+| Varsling og flyt | `{2-01}.Epost` i en e-post eller et flytkall | ingenting i dag |
 
 Dette er punktnotasjonen fra `VURDERING-ROLLER.md`, men på kilden i stedet
 for på rollen. Det er samme behov, og et bedre sted for det: det er HR og FS
 som eier feltene, ikke rollemodellen.
+
+**Forslag til regler** (04.12.2026, ikke besluttet i detalj):
+
+* **Formen er `{ref}.Felt`.** `ref` er feltet slik en feltreferanse er i dag,
+  med nummer (`{2-01}`) eller Id, og leses av `faste-data-ref.js` og
+  tvillingen i `lib/faste-data.js`. Ingen ny måte å peke på et felt.
+* **Feltnavnene er kolonnenavnene i FHSMasterdata** (`EmneNavn`,
+  `AvdelingNavn`, `Laeringsutbytte`), som står i datakatalogen der. Skjemas
+  korte interne navn (`EK`, `EN`, `LU`) vises aldri for skjemaskaperen.
+  Store og små bokstaver skilles ikke.
+* **Oppslaget går på det svaret har lagret.** Feltet i `ref` har en
+  datakilde, og svaret er postens nøkkel (UPN for en ansatt, `26H|EK-VK` for
+  et emne). `.Felt` slår opp posten i Skjemas kopi. Ingen ny lagring i svaret.
+* **Ett nivå først.** `{2-01}.Avdeling.Leder` (å følge en kobling til en
+  annen kilde) venter til ett nivå er i bruk.
+* **Én parser, to tvillinger.** Utfyllingssiden og API-et må tolke formen likt,
+  så den får en tvilling i `frontend/js/` og `api/src/lib/`, med en test som
+  kjører begge (regelen i CLAUDE.md).
+* **Ukjent felt er en feil i editoren**, ikke en tom tekst i skjemaet.
+  Editoren kjenner feltene fra kontrakten (`GET /api/masterdata/kilder`).
+* **Tilgangen er kildens** (punkt 4): et felt med persondata gis ikke til en
+  anonym, uansett hvor referansen står.
+* **Verdien fryses ved innsending.** Et sendt skjema skal vise det som var
+  sant da det ble sendt, ikke det kopien sier i dag. Det som er slått opp,
+  lagres med svaret ved innsending; før innsending slås det opp på nytt.
 
 ### 4. Tilgang og persondata per kilde og per felt
 
@@ -253,6 +324,23 @@ blir stående.
 
 Steg 4 avhenger av svarene fra HR-leverandøren (autentisering, se dialogen om
 endepunktene) og av feltlista. Steg 1–3 kan gjøres før det.
+
+### Rekkefølge fra 04.12.2026
+
+Beslutningen over endrer rekkefølgen: HR bygges ikke i Skjema, og FS hentes
+fra FHSMasterdata.
+
+| Steg | Hva | Hvor | Merkes for brukerne |
+|---|---|---|---|
+| A | LU og kontrakten (PR #25) | FHSMasterdata | Ingenting |
+| B | Leserolle per tabell for Skjemas identitet, dev først | Azure | Ingenting |
+| C | `refresh-fs` leser FHSMasterdata bak en bryter (`FS_KILDE=masterdata`), skriver samme tabeller som i dag. Begge kildene kjøres i dev, og antall per partisjon sammenlignes | Skjema | Ingenting |
+| D | Bytt i prod når FHSMasterdata prod er oppe. FS-hemmelighetene og FS-koden fjernes fra Skjema | Skjema | Ingenting |
+| E | Kontrakten og `finn` (steg 1–3 over) | Skjema | Filtre som ga tomt snitt, virker |
+| F | Punktnotasjonen, med FS-feltene først (`{2-01}.Laeringsutbytte`) | Skjema | Felt fra en valgt post i tekst, forhåndsutfylling og omfang |
+| G | HR: `Ansatte` og `Enheter` kopieres fra FHSMasterdata | Begge | Ansatte og enheter i nedtrekk og punktnotasjon |
+
+C og D kan gå før E. F trenger E, fordi `.Felt` slås opp gjennom `finn`.
 
 ---
 
@@ -381,7 +469,7 @@ innlesing.
    Det henger sammen med klassifiseringen i `VURDERING-ROLLER.md`.
 4. **Studenter fra HR eller FS?** Begge leverer studenter. Én av dem bør være
    kilden. Det ligger nærmest å la FS eie studentene og HR eie ansatte og
-   enheter.
+   enheter. (04.12.2026: FHSMasterdata henter studentene fra FS.)
 5. **Steg 0 nå, eller sammen med resten?** Det er en liten endring, og jeg vil
    anbefale å ta den nå.
 6. ~~Er `epostArbeid` lik UPN-en?~~ **Ja** (17.11.2026), men domenet kan stå
