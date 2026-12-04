@@ -23,6 +23,12 @@ vedlikehold, og Skjema og Power BI viser de samme tallene.
    Feilet eller gammel import der → Skjema beholder det den har.
 4. **HR-feltene:** en runde på behovet, men trolig alle feltene som hentes.
 5. **Punktnotasjonen innføres** (`{2-01}.Felt`), se 3 under.
+6. **Dev bruker de syntetiske dataene** i FHSMasterdata dev, ikke ekte FS.
+   Ekte studenter og lærere hører ikke hjemme i dev-tenanten. For å prøve
+   Skjema som student eller lærer er 20 oppdiktede studenter og seks av de 50
+   testbrukerne gjort innloggbare (`testdata/TESTBRUKERE.md` i FHSMasterdata;
+   kontoene opprettes med `opprett-testbrukere.ps1 -BrukerFil`). Når steg C er
+   i drift i dev, fjernes FS-hemmelighetene fra Skjema dev.
 
 **Tilgang:** Skjemas identitet (dev, prod og preview, som leser prod-dataene)
 får «Storage Table Data Reader» på hver tabell i kontrakten, ikke på kontoen.
@@ -334,7 +340,7 @@ fra FHSMasterdata.
 |---|---|---|---|
 | A | LU og kontrakten (PR #25) | FHSMasterdata | Ingenting |
 | B | Leserolle per tabell for Skjemas identitet, dev først | Azure | Ingenting |
-| C | `refresh-fs` leser FHSMasterdata bak en bryter (`FS_KILDE=masterdata`), skriver samme tabeller som i dag. Begge kildene kjøres i dev, og antall per partisjon sammenlignes | Skjema | Ingenting |
+| C | `refresh-fs` leser FHSMasterdata bak en bryter (`FS_KILDE=masterdata`), skriver samme tabeller som i dag. Prøves i dev mot de syntetiske dataene, med testbrukerne som studenter og lærere; FS-hemmelighetene fjernes så fra dev | Skjema | Dev har oppdiktede studenter og emner i stedet for ekte |
 | D | Bytt i prod når FHSMasterdata prod er oppe. FS-hemmelighetene og FS-koden fjernes fra Skjema | Skjema | Ingenting |
 | E | Kontrakten og `finn` (steg 1–3 over) | Skjema | Filtre som ga tomt snitt, virker |
 | F | Punktnotasjonen, med FS-feltene først (`{2-01}.Laeringsutbytte`) | Skjema | Felt fra en valgt post i tekst, forhåndsutfylling og omfang |
