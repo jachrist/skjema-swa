@@ -25,10 +25,13 @@ vedlikehold, og Skjema og Power BI viser de samme tallene.
 5. **Punktnotasjonen innføres** (`{2-01}.Felt`), se 3 under.
 6. **Dev bruker de syntetiske dataene** i FHSMasterdata dev, ikke ekte FS.
    Ekte studenter og lærere hører ikke hjemme i dev-tenanten. For å prøve
-   Skjema som student eller lærer er 20 oppdiktede studenter og seks av de 50
-   testbrukerne gjort innloggbare (`testdata/TESTBRUKERE.md` i FHSMasterdata;
-   kontoene opprettes med `opprett-testbrukere.ps1 -BrukerFil`). Når steg C er
-   i drift i dev, fjernes FS-hemmelighetene fra Skjema dev.
+   Skjema som student eller lærer, med varslingene, har én oppdiktet student
+   per program og hovedlærerne deres UPN i dev-tenanten
+   (`@jccodevel.onmicrosoft.com`), med de genererte navnene. Rollene står i
+   dataene, som i prod. Oversikten er `testdata/TESTBRUKERE.md` i
+   FHSMasterdata, og kontoene opprettes med `opprett-testbrukere.ps1
+   -BrukerFil`. Når steg C er i drift i dev, fjernes FS-hemmelighetene fra
+   Skjema dev.
 
 **Tilgang:** Skjemas identitet (dev, prod og preview, som leser prod-dataene)
 får «Storage Table Data Reader» på hver tabell i kontrakten, ikke på kontoen.
