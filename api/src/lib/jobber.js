@@ -12,6 +12,7 @@
  */
 const postnummerJobb = require('./postnummer-jobb');
 const refreshFsJobb = require('./refresh-fs-jobb');
+const refreshHrJobb = require('./refresh-hr-jobb');
 const oppslaglisteJobb = require('./oppslagsliste-jobb');
 const nokkelsjekkJobb = require('./nokkelkalender-jobb');
 const teamSynkJobb = require('./team-synk-jobb');
@@ -56,6 +57,18 @@ const JOBBER = [
         // oppslagslistene 05:30 leser data den skriver.
         standardSchedule: '0 0 4 * * *',
         scheduleVar: 'REFRESH_FS_SCHEDULE'
+    },
+    {
+        id: 'refresh-hr',
+        navn: 'HR-data (ansatte, enheter)',
+        beskrivelse: 'Kopierer ansatte og enheter fra FHSMasterdata. Gjør ingenting uten MASTERDATA_ACCOUNT_NAME.',
+        rute: 'refresh-hr',
+        statusrad: { partisjon: refreshHrJobb.PK, rad: refreshHrJobb.RK },
+        // Hver time, 25 over: HR-importen i FHSMasterdata ser etter nye filer
+        // hvert kvarter over, og HR leverer når HR leverer. En kopi koster
+        // et par tusen rader.
+        standardSchedule: '0 25 * * * *',
+        scheduleVar: 'REFRESH_HR_SCHEDULE'
     },
     {
         id: 'oppslaglister',
@@ -223,6 +236,7 @@ function overstyring(jobb) {
     switch (jobb && jobb.scheduleVar) {
         case 'POSTNUMRE_SCHEDULE': return process.env.POSTNUMRE_SCHEDULE;
         case 'REFRESH_FS_SCHEDULE': return process.env.REFRESH_FS_SCHEDULE;
+        case 'REFRESH_HR_SCHEDULE': return process.env.REFRESH_HR_SCHEDULE;
         case 'OPPSLAGLISTER_SCHEDULE': return process.env.OPPSLAGLISTER_SCHEDULE;
         case 'TEAM_SYNK_SCHEDULE': return process.env.TEAM_SYNK_SCHEDULE;
         case 'NOKKELSJEKK_SCHEDULE': return process.env.NOKKELSJEKK_SCHEDULE;

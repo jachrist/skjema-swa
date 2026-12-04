@@ -719,6 +719,22 @@
                 ]
             },
             {
+                navn: 'Ansatte',
+                beskrivelse: 'Ansatte ved FHS (fra HR, via FHSMasterdata). Viser navn og e-post — og bare for innloggede: i et åpent skjema eller via utsendingslenke er lista tom.',
+                filtre: [
+                    { navn: 'Avdeling', beskrivelse: 'Ansatte i én avdeling. Verdi: avdelingens Objid — eller velg «et annet felt» og et Enheter-felt over.' },
+                    { navn: 'Enhet', beskrivelse: 'Ansatte i en enhet og alt under den. Verdi: enhetens Objid — eller velg «et annet felt» og et Enheter-felt over.' },
+                    { navn: 'SammeAvdeling', beskrivelse: 'Ansatte i samme avdeling som en person. Verdi: «den som fyller ut», eller en e-postadresse.', person: true }
+                ]
+            },
+            {
+                navn: 'Enheter',
+                beskrivelse: 'Organisasjonsenheter ved FHS (fra HR, via FHSMasterdata). Verdien er enhetens Objid.',
+                filtre: [
+                    { navn: 'Under', beskrivelse: 'Enheter under (og medregnet) én enhet. Verdi: enhetens Objid.' }
+                ]
+            },
+            {
                 navn: 'Emner',
                 beskrivelse: 'Alle emner ved FHS (fra FS, oppdatert daglig)',
                 filtre: [

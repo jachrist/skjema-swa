@@ -41,7 +41,7 @@ export const FELTPERSON_TYPER = ['E-post'];
  * ved innsending. `frontend/test/feltperson-ui.test.js` leser begge og krever
  * at de er like.
  */
-export const FELTPERSON_DATAKILDER = ['Personer', 'Studenter'];
+export const FELTPERSON_DATAKILDER = ['Personer', 'Studenter', 'Ansatte'];
 
 /**
  * Datakilden til et felt. Tvilling til `datakildenTil` i feltperson.js.

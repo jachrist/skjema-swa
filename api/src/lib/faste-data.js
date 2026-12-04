@@ -27,6 +27,20 @@
  */
 const INNLOGGET = '$upn';
 
+/**
+ * Datakilder som bare fylles for en INNLOGGET bruker (SWA-innlogging), aldri
+ * for en anonym eller en ekstern med utsendingslenke.
+ *
+ * Besluttet 04.12.2026 for HR: innloggede ser navn og e-post på ansatte,
+ * ingen anonyme. Regelen står her, og leses av `hentOgSettFasteData` (åpne
+ * skjemaer og utsending gir `upn = null`) og av `POST /api/oppslag`, der en
+ * utsendingslenke ellers ville gitt en mottaker utenfra lista.
+ */
+const KREVER_INNLOGGING = new Set(['Ansatte']);
+function kreverInnlogging(datakilde) {
+    return KREVER_INNLOGGING.has(String(datakilde || ''));
+}
+
 // Feltets Id: en UUID, eller `f-xxxx-xxxx` fra papirskjema-importen (se
 // api/test/felt-id.test.js — samme mønster alle steder).
 const UUID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|f-[a-z0-9]+-[a-z0-9]+)$/i;
@@ -250,7 +264,12 @@ function unionDedup(lister) {
  * inn i Valg-arrayer. Returnerer ny (immutabel) skjemadefinisjon.
  */
 async function hentOgSettFasteData(skjemadefinisjon, hentDropdownVerdier, upn, log = () => {}, feltSvar) {
-    const forespørsler = hentFasteDataForespørsler(skjemadefinisjon?.Seksjoner || [], upn, feltSvar);
+    const forespørsler = hentFasteDataForespørsler(skjemadefinisjon?.Seksjoner || [], upn, feltSvar)
+        .filter(f => {
+            if (upn || !kreverInnlogging(f.FasteData.Datakilde)) return true;
+            log(`faste-data: ${f.FasteData.Datakilde} i felt ${f.Seksjon}-${f.Felt} fylles ikke uten innlogget bruker`);
+            return false;
+        });
     if (forespørsler.length === 0) return skjemadefinisjon;
 
     const resultater = await Promise.all(forespørsler.map(async f => {
@@ -283,6 +302,7 @@ module.exports = {
     avkleFeltref,
     erFeltreferanse,
     INNLOGGET,
+    kreverInnlogging,
     // Deles med POST /api/oppslag, som gjør den samme resolvingen mot
     // feltverdier fra klienten. Egne kopier der har drevet fra hverandre før.
     resolverBetingelse,

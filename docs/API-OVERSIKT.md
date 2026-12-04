@@ -12,7 +12,7 @@ Tilgangen avgjøres i to lag, og tabellene under viser begge:
 * **Handleren** avgjør resten. Hvert endepunkt har minst én vakt her; se
   `docs/SIKKERHET-OG-ARKITEKTUR.md` for hva hver vakt innebærer.
 
-149 endepunkter, hvorav 32 er anonyme i gatewayen.
+150 endepunkter, hvorav 32 er anonyme i gatewayen.
 
 ## Anonyme i gatewayen
 
@@ -126,6 +126,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/refresh-fs/diag` | POST | authenticated | admin, innlogget |
 | `/api/refresh-fs/diag-lu` | POST | authenticated | admin, innlogget |
 | `/api/refresh-fs/status` | GET | authenticated | innlogget |
+| `/api/refresh-hr` | POST | authenticated | admin, innlogget |
 | `/api/roller/fjern` | POST | authenticated | admin, innlogget |
 | `/api/roller/grupper` | GET | authenticated | innlogget |
 | `/api/roller/import` | POST | authenticated | admin, innlogget |

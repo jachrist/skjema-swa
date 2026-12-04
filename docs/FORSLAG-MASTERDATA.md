@@ -393,6 +393,49 @@ og Skjema beholder dataene den har.
 Tilbake til FS: sett `FS_KILDE` til `fs` (eller fjern den) og kjør jobben.
 Det krever at FS-hemmelighetene fortsatt står.
 
+### Steg G: HR i Skjema
+
+Koden kom 04.12.2026. Jobben **HR-data** (`refresh-hr`, `lib/refresh-hr-jobb.js`)
+kopierer `Ansatte` og `Enheter` fra FHSMasterdata til Skjemas tabeller
+`HrAnsatte` (nøkkel: e-posten i små bokstaver) og `HrEnheter`, hver time
+(`REFRESH_HR_SCHEDULE`, standard minutt 25 — ti minutter etter HR-importen
+der). Kolonnene står i `KOLONNER` i `lib/hr-fra-masterdata.js` og i
+`SKJEMA_LESER` i FHSMasterdata. Bare navn, e-post, avdeling, treet og
+lederne kopieres: ikke PersonId, ansattnummer, stilling eller grad.
+
+- **Uten `MASTERDATA_ACCOUNT_NAME` gjør jobben ingenting** (status «ikke
+  aktivert»), så prod ikke blir rød før FHSMasterdata finnes der.
+- Ingen vellykket HR-import, eller ingen ansatte med e-post: jobben feiler
+  før noe skrives, og Skjema beholder kopien den har. Alderen stopper ikke
+  jobben (HR leverer når HR leverer), men står i statusraden (`HrAlderTimer`).
+- Datakildene **Ansatte** (filtre Avdeling, Enhet, SammeAvdeling) og
+  **Enheter** (filter Under). Ansatte gir bare navn og e-post ut, og **bare
+  til innloggede**: et åpent skjema, en utsendingslenke og `POST /api/oppslag`
+  med utsendingstoken får en tom liste (`KREVER_INNLOGGING` i
+  `lib/faste-data.js`). Et Ansatte-felt er en personreferanse, som Personer og
+  Studenter.
+
+Slik slås det på i dev, etter steg C:
+
+1. **HR-data i FHSMasterdata dev:** last opp en oppdiktet leveranse med
+   `testdata/last-opp-hr.ps1` der, og vent på importen (minutt 15) eller kjør
+   den. Lærerne i `testdata/TESTBRUKERE.md` er også ansatte.
+2. **Leserollen** på de to nye tabellene, som i steg C:
+
+   ```powershell
+   $mi = az identity show -n mi-skjema-3-dev -g rg-skjema-3-dev --query principalId -o tsv
+   $sa = az storage account show -n stfhsmddatadev -g rg-fhsmasterdata-dev --query id -o tsv
+   foreach ($t in 'Ansatte','Enheter') {
+     az role assignment create --assignee-object-id $mi --assignee-principal-type ServicePrincipal `
+       --role "Storage Table Data Reader" --scope "$sa/tableServices/default/tables/$t" --output none
+   }
+   Remove-Variable mi, sa
+   ```
+
+3. **Deploy Skjema dev** og kjør **HR-data** med «Kjør nå» under
+   Administrasjon → Jobber. Hendelsen `refresh-hr.oppdatert` sier hvor mange
+   ansatte og enheter som kom.
+
 ---
 
 ## HR-formatet

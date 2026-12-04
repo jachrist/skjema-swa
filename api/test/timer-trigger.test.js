@@ -396,6 +396,11 @@ const INNGANGER = [
         radnokkel: null
     },
     {
+        ider: ['refresh-hr'], fn: 'refresh-hr.js', jobbfil: 'refresh-hr-jobb.js',
+        kall: 'kjorRefreshHr', hendelse: 'refresh-hr.oppdatert',
+        radnokkel: "'Jobb-Refresh-HR'"
+    },
+    {
         ider: ['oppslaglister'], fn: 'oppslagsliste.js', jobbfil: 'oppslagsliste-jobb.js',
         kall: 'kjorOppslagslister', hendelse: 'oppslagsliste.oppdater',
         radnokkel: "'Jobb-Oppslaglister'"
