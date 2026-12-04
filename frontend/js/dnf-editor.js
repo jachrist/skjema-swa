@@ -26,7 +26,7 @@
 // opp på nytt — editoren og motoren skal ikke kunne bli uenige om hva
 // «dagens dato» heter.
 import { IDAG_REF } from './vilkar.js';
-import { erFeltreferanse, avkleFeltref, somFeltref } from './faste-data-ref.js';
+import { erFeltreferanse, avkleFeltref, somFeltref, INNLOGGET } from './faste-data-ref.js';
 
 const OPERATORER_VILKAR = ['=', '!=', '<', '<=', '>', '>=', 'tom', 'ikke_tom', 'inneholder'];
 const OPERATORER_FASTE_DATA = ['=', '!=', 'inneholder']; // enklere sett for filter
@@ -467,8 +467,21 @@ export function byggDNFEditor(container, initial, options) {
             }
         }
         refSel.addEventListener('change', () => {
-            if (modus === 'faste-data') betingelse.Kolonne = refSel.value;
-            else betingelse.Felt = refSel.value;
+            if (modus === 'faste-data') {
+                betingelse.Kolonne = refSel.value;
+                // Et personfilter er nesten alltid «den som fyller ut», så det
+                // er forslaget når verdien er tom. Byttes det til et annet
+                // filter, går «den som fyller ut» ut: der betyr den ingenting.
+                if (filterTarPerson(refSel.value)) {
+                    if (betingelse.Verdi === '' || betingelse.Verdi == null) betingelse.Verdi = INNLOGGET;
+                } else if (betingelse.Verdi === INNLOGGET) {
+                    betingelse.Verdi = '';
+                }
+                ferdig();
+                render();
+                return;
+            }
+            betingelse.Felt = refSel.value;
             ferdig();
         });
         rad.appendChild(refSel);
@@ -508,7 +521,8 @@ export function byggDNFEditor(container, initial, options) {
         if (betingelse.Operator !== 'tom' && betingelse.Operator !== 'ikke_tom'
             && modus !== 'faste-data' && høyresideFelt) {
             rad.appendChild(byggHoyreside(betingelse));
-        } else if (modus === 'faste-data' && feltOptions.length > 0) {
+        } else if (modus === 'faste-data'
+            && (feltOptions.length > 0 || filterTarPerson(nåværendeRef) || betingelse.Verdi === INNLOGGET)) {
             rad.appendChild(byggFasteDataVerdi(betingelse, nåværendeRef));
         } else if (betingelse.Operator !== 'tom' && betingelse.Operator !== 'ikke_tom') {
             const inp = document.createElement('input');
@@ -566,30 +580,53 @@ export function byggDNFEditor(container, initial, options) {
     // ikke på betingelsen: et merke der ville fulgt med inn i skjemadefinisjonen.
     const velgerFelt = new WeakSet();
 
+    /** Tar filteret en person som verdi (`person: true` i editorens DATAKILDER)? */
+    function filterTarPerson(filterNavn) {
+        const dk = datakilder.find(d => d.navn === state.Datakilde);
+        const f = (dk?.filtre || []).find(x => (x.navn || x) === filterNavn);
+        return !!(f && typeof f === 'object' && f.person);
+    }
+
     function byggFasteDataVerdi(betingelse, filterNavn) {
         const boks = document.createElement('span');
         boks.style.cssText = 'display: flex; gap: 6px; align-items: center; flex: 1 1 200px; flex-wrap: wrap;';
         const erFelt = erFeltreferanse(betingelse.Verdi);
+        const erInnlogget = betingelse.Verdi === INNLOGGET;
+        const valgtType = erInnlogget ? 'innlogget' : (erFelt || velgerFelt.has(betingelse)) ? 'felt' : 'verdi';
+
+        // «Den som fyller ut» tilbys for personfiltrene, og vises alltid når
+        // den står lagret. «Et annet felt» krever at det finnes felt over.
+        const typer = [['verdi', 'fast verdi']];
+        if (feltOptions.length > 0 || erFelt) typer.push(['felt', 'et annet felt']);
+        if (filterTarPerson(filterNavn) || erInnlogget) typer.push(['innlogget', 'den som fyller ut']);
 
         const typeSel = document.createElement('select');
-        typeSel.style.cssText = 'padding: 3px 6px; font-size: 12px; width: 124px;';
-        for (const [v, t] of [['verdi', 'fast verdi'], ['felt', 'et annet felt']]) {
+        typeSel.style.cssText = 'padding: 3px 6px; font-size: 12px; width: 144px;';
+        for (const [v, t] of typer) {
             const o = document.createElement('option');
             o.value = v;
             o.textContent = t;
-            if ((v === 'felt') === erFelt) o.selected = true;
+            if (v === valgtType) o.selected = true;
             typeSel.appendChild(o);
         }
         typeSel.addEventListener('change', () => {
             // Verdien kastes ved bytte, som i vilkårene: en tekst og en
             // referanse er ikke det samme.
-            betingelse.Verdi = '';
+            betingelse.Verdi = typeSel.value === 'innlogget' ? INNLOGGET : '';
             if (typeSel.value === 'felt') velgerFelt.add(betingelse);
             else velgerFelt.delete(betingelse);
             ferdig();
             render();
         });
         boks.appendChild(typeSel);
+
+        if (erInnlogget) {
+            const t = document.createElement('span');
+            t.style.cssText = 'color: var(--text-secondary, #666); font-size: 12px; font-style: italic;';
+            t.textContent = 'den innloggede, når skjemaet åpnes';
+            boks.appendChild(t);
+            return boks;
+        }
 
         if (erFelt || velgerFelt.has(betingelse)) {
             if (!erFelt) typeSel.value = 'felt';

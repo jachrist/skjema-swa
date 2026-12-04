@@ -142,7 +142,8 @@ Dropdown-verdier som hentes fra masterdata:
 
 Filterverdi kan være:
 - Fast tekst (`"CBU2501"`)
-- `$upn` (pålogget bruker)
+- `$upn` (pålogget bruker) — i editoren «den som fyller ut». Brukes av
+  `Emner{Student|Larer|Hovedlarer}`
 - UUID/S-FF-referanse til annet felt i skjemaet
 
 Se `api/src/lib/faste-data.js` + `api/src/lib/masterdata/oppslag.js`.

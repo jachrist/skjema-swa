@@ -160,6 +160,13 @@ da studentene på emnet som er valgt i felt 1. Det samme virker for
 **Personer** med **EmneStudenter**, **EmneLarere** og **EmneHovedlarere**.
 Har felt 1 flere valg, brukes det første.
 
+**Den som fyller ut.** Filtrene **Student**, **Larer** og **Hovedlarer** på
+**Emner** tar en person, og verdien er da som standard *den som fyller ut*:
+emnene den innloggede tar, er lærer eller hovedlærer på (lærer teller begge
+rollene). Kombiner med **Termin** i samme OG-gruppe for én termin. Uten
+innlogget bruker (åpne skjemaer, utsending) fylles ikke lista. En
+e-postadresse som fast verdi gir den personens emner.
+
 Et emne fra **Emner** lagres med terminen foran («27V|MILM2301-1»), så det
 samme emnet i to terminer er to ulike valg, og studentfilteret henter bare
 den valgte terminen. Svar lagret før 03.12.2026 har bare «MILM2301-1»; de
@@ -171,7 +178,7 @@ henter studentene i alle aktive terminer, som før.
 | Roller | Rolle–omfang-par (velge en rolle, ikke en person) | Rolle, Omfang |
 | Team | Teamnavn | — |
 | Personer | Personer (navn for dem med rolle, ellers e-post) | Team, Rolle, EmneLarere, EmneHovedlarere, EmneStudenter |
-| Emner | Emner fra FS | Termin, Campus |
+| Emner | Emner fra FS | Termin, Campus, Student, Larer, Hovedlarer |
 | Studenter | Studenter fra FS | Emne, Klasse, Kull, Studieprogram |
 | Klasser | Aktive klasser fra FS | — |
 | Kull | Aktive kull fra FS | — |

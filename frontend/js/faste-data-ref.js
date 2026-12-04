@@ -17,6 +17,13 @@
  * nytt når feltet endret seg.
  */
 
+/**
+ * Verdien som betyr «den som fyller ut» (04.12.2026): API-et bytter den med
+ * den innloggedes UPN når lista hentes. TVILLING av `INNLOGGET` i
+ * `api/src/lib/faste-data.js`.
+ */
+export const INNLOGGET = '$upn';
+
 // Samme mønster som Id-en i vilkar.js og api/src/lib/faste-data.js.
 const ID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|f-[a-z0-9]+-[a-z0-9]+)$/i;
 const NUMMER_RE = /^(\d+)-(\d+)$/;

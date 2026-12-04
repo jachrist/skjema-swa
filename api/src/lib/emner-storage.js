@@ -242,15 +242,45 @@ async function hentEmnenokler() {
     });
 }
 
-async function hentEmnerForUpn(upn, rolle = null) {
-    if (!upn) return [];
-    const upnLower = String(upn).toLowerCase();
-    const alle = await hentAlleEmner();
-    return alle.filter(e => {
-        const treff = (arr) => arr.some(p => (p.EP || '').toLowerCase() === upnLower);
-        if (rolle === 'Larer') return treff(e.Larere);
-        if (rolle === 'Hovedlarer') return treff(e.Hovedlarere);
-        return treff(e.Larere) || treff(e.Hovedlarere);
+/** Alle emnene, med lese-cachen. Til personfiltrene, som leser hele tabellen. */
+function hentAlleEmnerCachet() {
+    return cachetLesing('emner:alle', () => hentAlleEmner());
+}
+
+/**
+ * Emnene en person er lærer på (`Emner{Larer=…}` og `Emner{Hovedlarer=…}`).
+ *
+ * `Larere` og `Hovedlarere` er to FS-roller og to lister på emneraden
+ * (refresh-fs.js). «Lærer» betyr her begge: en hovedlærer er også lærer på
+ * emnet. Med `bareHoved` gjelder bare den siste.
+ */
+async function hentEmnerForLarer(upn, { bareHoved = false } = {}) {
+    // Ingen vakt for tom UPN: personer uten e-post skrives aldri til
+    // emneraden (delAvPersonRoller i refresh-fs.js), så tom gir ingen treff.
+    const ep = String(upn || '').trim().toLowerCase();
+    const alle = await hentAlleEmnerCachet();
+    const treff = (arr) => (arr || []).some(p => String(p.EP || '').toLowerCase() === ep);
+    return alle.filter(e => treff(e.Hovedlarere) || (!bareHoved && treff(e.Larere)));
+}
+
+/**
+ * Emneverdiene («26H|EK-VK») for emnene en student tar (`Emner{Student=…}`).
+ *
+ * `EmneStudenter` har emnet som PartitionKey og UPN-en (små bokstaver) som
+ * RowKey, så svaret er partisjonene der studenten har en rad. Spørringen går
+ * på tvers av partisjonene, men leser bare PartitionKey.
+ */
+async function hentEmneverdierForStudent(upn) {
+    const ep = String(upn || '').trim().toLowerCase();
+    // Tom UPN: ingen spørring. `RowKey eq ''` ville lest hele tabellen.
+    if (!ep) return [];
+    return cachetLesing(`emner:student:${ep}`, async () => {
+        const t = await tabell(TABELL_STUDENTER);
+        const ut = new Set();
+        for await (const row of t.listEntities({ queryOptions: { filter: odata`RowKey eq ${ep}`, select: ['PartitionKey'] } })) {
+            ut.add(String(row.partitionKey));
+        }
+        return [...ut];
     });
 }
 
@@ -388,7 +418,9 @@ module.exports = {
     hentAlleEmner,
     hentEmne,
     delEmneverdi,
-    hentEmnerForUpn,
+    hentEmnerForLarer,
+    hentAlleEmnerCachet,
+    hentEmneverdierForStudent,
     hentStudenterForEmne,
     hentAlleStudenter,
     hentStudenterForFilter,
