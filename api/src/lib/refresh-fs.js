@@ -13,6 +13,7 @@
 
 const terminer = require('./terminer');
 const fs = require('./fs-client');
+const masterdata = require('./fs-fra-masterdata');
 const store = require('./emner-storage');
 
 const ROLLE_LAERER = 'LÆRER';
@@ -154,7 +155,9 @@ function transformer(undervisningsenheter, generasjon = '') {
             C: c?.kode || '',
             Larere: JSON.stringify(larere),
             Hovedlarere: JSON.stringify(hovedlarere),
-            LU: utledLu(u.emne)
+            // Fra FHSMasterdata kommer læringsutbyttet ferdig som Markdown
+            // (`fs-fra-masterdata.js`); fra FS lages det her.
+            LU: typeof u.emne?.LU === 'string' ? u.emne.LU : utledLu(u.emne)
         });
 
         for (const sr of (u.studieretter?.nodes || [])) {
@@ -297,15 +300,9 @@ async function ryddGamleTerminer(aktiveKortKoder) {
 }
 
 /**
- * Hovedfunksjon — kalles av jobben i refresh-fs-jobb.js (timer eller «Kjør nå»).
+ * Undervisningsenhetene for de aktive terminene, fra FS.
  */
-async function refreshFS(log = (...a) => console.log(...a)) {
-    const startTid = Date.now();
-    log('refresh-fs: starter');
-
-    const aktive = terminer.aktiveTerminer();
-    log(`refresh-fs: aktive terminer = ${aktive.map(t => t.kort).join(', ')}`);
-
+async function hentFraFs(aktive, log) {
     const idMap = await fs.hentTerminer(aktive.map(t => ({ arstall: t.arstall, betegnelse: t.betegnelse })));
     const terminIder = [];
     for (const t of aktive) {
@@ -331,7 +328,35 @@ async function refreshFS(log = (...a) => console.log(...a)) {
         log(`refresh-fs: ${t.kort} — ${del.length} undervisningsenheter`);
         enheter.push(...del);
     }
-    log(`refresh-fs: hentet ${enheter.length} undervisningsenheter fra FS totalt`);
+    return enheter;
+}
+
+/**
+ * Hovedfunksjon — kalles av jobben i refresh-fs-jobb.js (timer eller «Kjør nå»).
+ */
+async function refreshFS(log = (...a) => console.log(...a)) {
+    const startTid = Date.now();
+    log('refresh-fs: starter');
+
+    const aktive = terminer.aktiveTerminer();
+    log(`refresh-fs: aktive terminer = ${aktive.map(t => t.kort).join(', ')}`);
+
+    // Kilden: FS selv, eller FHSMasterdata (FS_KILDE, steg C 04.12.2026). Fra
+    // FHSMasterdata kommer radene i FS sin form, så resten av jobben er lik.
+    const kilde = masterdata.fsKilde();
+    let enheter;
+    let hentKlasser;
+    let mangler = [];
+    if (kilde === 'masterdata') {
+        const md = await masterdata.hent({ aktive, log });
+        enheter = md.enheter;
+        mangler = md.mangler;
+        hentKlasser = async () => md.klasser;
+    } else {
+        enheter = await hentFraFs(aktive, log);
+        hentKlasser = () => fs.hentKlasser(KLASSER_PER_SIDE, STUDENTER_PER_KLASSE);
+    }
+    log(`refresh-fs: hentet ${enheter.length} undervisningsenheter fra ${kilde === 'masterdata' ? 'FHSMasterdata' : 'FS'} totalt`);
 
     // Generasjonsmarkør for FilterStudent-ryddingen (spec §5)
     const generasjon = new Date().toISOString();
@@ -344,8 +369,8 @@ async function refreshFS(log = (...a) => console.log(...a)) {
     let klasseMetaRader = [];
     let klasseDiag = { fraFs: 0, medStudenter: 0, utenStudenter: 0, avkortet: 0, feil: '' };
     try {
-        const klasser = await fs.hentKlasser(KLASSER_PER_SIDE, STUDENTER_PER_KLASSE);
-        log(`refresh-fs: hentet ${klasser.length} klasser fra FS`);
+        const klasser = await hentKlasser();
+        log(`refresh-fs: hentet ${klasser.length} klasser fra ${kilde === 'masterdata' ? 'FHSMasterdata' : 'FS'}`);
         const kr = transformerKlasser(klasser, generasjon, log);
         klasseFilterRader = kr.filterRader;
         klasseMetaRader = kr.metaRader;
@@ -431,7 +456,9 @@ async function refreshFS(log = (...a) => console.log(...a)) {
     const varighet = ((Date.now() - startTid) / 1000).toFixed(1);
     log(`refresh-fs: fullført på ${varighet} s`);
     return {
+        kilde,
         terminer: aktiveKortKoder,
+        terminerUtenData: mangler,
         antallEmner: emneSkriv.lagret,
         antallStudenter: studentSkriv.lagret,
         antallEmnerBygget: emneRader.length,
