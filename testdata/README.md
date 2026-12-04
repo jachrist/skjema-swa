@@ -138,9 +138,10 @@ genererte navnene. Oversikten står i `testdata/TESTBRUKERE.md` der, og kontoene
 opprettes med det samme skriptet:
 
 ```powershell
-.\testdata\opprett-testbrukere.ps1 -BrukerFil ..\FHSMasterdata\testdata\testbrukere-dev.json
+.\testdata\opprett-testbrukere.ps1 -BrukerFil <FHSMasterdata>\testdata\testbrukere-dev.json
 ```
 
-Skriptet gir ingen lisens; kontoene trenger en med postkasse for å få
+`<FHSMasterdata>` er stien til FHSMasterdata-klonen, for eksempel
+`C:\kode\FHSMasterdata`. Skriptet gir ingen lisens; kontoene trenger en med postkasse for å få
 varslingene. De vises i Skjema når Skjema dev henter FS fra FHSMasterdata
 (steg C i `docs/FORSLAG-MASTERDATA.md`).
