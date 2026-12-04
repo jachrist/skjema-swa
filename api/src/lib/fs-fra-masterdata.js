@@ -170,7 +170,8 @@ function klasserFra(studieretter) {
 
 /**
  * Leseren mot FHSMasterdata: `les(tabell, partisjon)` gir radene i
- * partisjonen, `status()` statusraden. Testene gir sin egen.
+ * partisjonen, `status(kilde)` statusraden. Testene gir sin egen. Brukes også
+ * av HR-kopien (`hr-fra-masterdata.js`).
  */
 function lagLeser(env = process.env) {
     const { tabellKlientIKonto } = require('./storage');
@@ -184,9 +185,11 @@ function lagLeser(env = process.env) {
             for await (const r of k.listEntities({ queryOptions: { filter } })) ut.push(r);
             return ut;
         },
-        async status() {
+        // Siste vellykkede import for en kilde i FHSMasterdata. FS er
+        // standarden; HR-kopien (hr-fra-masterdata.js) spør om «hr».
+        async status(kilde = IMPORTKILDE) {
             try {
-                return await tabellKlientIKonto(konto, 'Importstatus').getEntity(IMPORTKILDE, 'siste-ok');
+                return await tabellKlientIKonto(konto, 'Importstatus').getEntity(kilde, 'siste-ok');
             } catch (e) {
                 if (e.statusCode === 404) return null;
                 throw e;

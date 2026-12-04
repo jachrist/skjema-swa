@@ -88,8 +88,8 @@ const GYLDIGE_FELTTYPER = ['E-post'];
 /**
  * Datakildene som gir `Verdi` = e-post/UPN fra masterdata.
  *
- * Lest ut av `lib/oppslag.js`: `_hentPersoner` (alle tre grenene) og
- * `_hentStudenter` setter `Verdi: <EP>`. De øvrige kildene gir noe annet —
+ * Lest ut av `lib/oppslag.js`: `_hentPersoner` (alle tre grenene),
+ * `_hentStudenter` og `_hentAnsatte` setter `Verdi: <e-post>`. De øvrige kildene gir noe annet —
  * `Roller` gir «Rolle(Omfang)», `Klasser` gir FS-nøkkelen, `Postnumre` gir
  * postnummeret — og et felt med dem ville gitt en «adresse» som ikke er en.
  *
@@ -97,7 +97,7 @@ const GYLDIGE_FELTTYPER = ['E-post'];
  * personreferanse får peke på. Editoren speiler lista, og
  * `frontend/test/feltperson-ui.test.js` krever at de er like.
  */
-const PERSON_DATAKILDER = ['Personer', 'Studenter'];
+const PERSON_DATAKILDER = ['Personer', 'Studenter', 'Ansatte'];
 
 /**
  * Datakilden til et felt, uansett hvilken form den har overlevd i.

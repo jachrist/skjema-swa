@@ -22,7 +22,7 @@ const skjemaStorage = require('../lib/skjema-storage');
 // Resolving og filtersemantikk deles med faste-data.js. Endepunktet hadde
 // tidligere egne kopier, og OG-gruppa der brukte bare første betingelse — så
 // «Rolle=Klassesjef OG Omfang={1-01}» ga alle klassesjefene i stedet for én.
-const { parseFasteData, resolverBetingelse, hentForOgGruppe, unionDedup } = require('../lib/faste-data');
+const { parseFasteData, resolverBetingelse, hentForOgGruppe, unionDedup, kreverInnlogging } = require('../lib/faste-data');
 const { hentDropdownVerdier } = require('../lib/oppslag');
 const utsendingToken = require('../lib/utsending-token');
 
@@ -33,6 +33,8 @@ app.http('oppslagDynamisk', {
     handler: async (request, context) => {
         // Auth: SWA-innlogget eller utsending-token
         let upn = hentInnloggetUpn(request);
+        // Bare en SWA-innlogging, ikke en utsendingslenke: se KREVER_INNLOGGING.
+        const innlogget = !!upn;
         const utsHeader = request.headers.get('x-utsending-token');
         if (!upn && utsHeader) {
             const v = utsendingToken.valider(utsHeader);
@@ -67,6 +69,9 @@ app.http('oppslagDynamisk', {
 
             const dnf = parseFasteData(felt.FasteData);
             if (!dnf?.Datakilde) return { jsonBody: { Valg: [] } };
+            if (!innlogget && kreverInnlogging(dnf.Datakilde)) {
+                return { jsonBody: { Valg: [], melding: `${dnf.Datakilde} vises bare for innloggede` } };
+            }
 
             // Resolve betingelser med feltSvar
             const resolverteGrupper = [];

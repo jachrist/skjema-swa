@@ -178,6 +178,8 @@ henter studentene i alle aktive terminer, som før.
 | Roller | Rolle–omfang-par (velge en rolle, ikke en person) | Rolle, Omfang |
 | Team | Teamnavn | — |
 | Personer | Personer (navn for dem med rolle, ellers e-post) | Team, Rolle, EmneLarere, EmneHovedlarere, EmneStudenter |
+| Ansatte | Ansatte fra HR: navn og e-post. **Bare for innloggede** — i et åpent skjema eller via utsendingslenke er lista tom | Avdeling, Enhet (med alt under), SammeAvdeling |
+| Enheter | Organisasjonsenheter fra HR; verdien er enhetens Objid | Under |
 | Emner | Emner fra FS | Termin, Campus, Student, Larer, Hovedlarer |
 | Studenter | Studenter fra FS | Emne, Klasse, Kull, Studieprogram |
 | Klasser | Aktive klasser fra FS | — |
@@ -202,6 +204,7 @@ Ingen steg = skjemaet avsluttes ved innsending.
 | **Stegnavn** (`Stegnavn`) | Fritekst | `$stegnavn` i meldinger |
 | **Behandlere** (`Personer`, `Roller`, `Team`) | Personer, roller, team (se 8.2) | Hvem som kan avgjøre steget |
 | **Innsenderen som behandler** (`InnsenderBehandler`) | Av/på | Innsenderen blir behandler på steget, f.eks. for å svare på om hen vil klage. Bare innloggede innsendere |
+| **Innsenderens leder** (`InnsendersLeder`) | `(ingen)` · `LinjeLeder` · `AutoriserendeLeder` · `AvdSeksjonsLeder` · `SikkerhetsLeder` | Lederen slås opp i HR ved innsending og blir behandler. **Uten leder** (ekstern, ikke i HR, tomt felt, eller innsenderen er sin egen leder) og uten andre behandlere på steget, **avsluttes saken som «Ikke behandlet»** når steget blir aktivt. Et steg som hoppes over på vilkår, avslutter ikke saken |
 | **Reserverolle** (`Reserverolle`) | En rolle | Bare når en behandlerrolle har omfang fra et felt. Brukes hvis rollen ikke har innehavere for det svaret |
 | **Krav ved flere behandlere** (`Beslutning_alle`) | `Første behandler avgjør` · `Alle må avgjøre` | Alle: ett svar per person, per rolle og per team, og én innehaver dekker en rolle. Steget er godkjent når alle har svart positivt. **Et avslag avgjør steget med en gang.** Ompuss sender tilbake med en gang, og etter retting må **alle** svare på nytt |
 | **Beslutningsvalg** (`Beslutningsvalg`) | Nummer, tekst, handling, varsle (se 8.3) | Det behandleren kan velge. Standard: Godkjent, Avslått |

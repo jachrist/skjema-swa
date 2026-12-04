@@ -11,6 +11,8 @@
  *   - Team             (team-storage)
  *   - Emner, Studenter, Klasser, Kull, Studieprogrammer (emner-storage / FS)
  *   - Skjemasvar      (oppslagsliste-storage) — svar fra innsendte skjemaer
+ *   - Ansatte, Enheter (hr-storage) — HR fra FHSMasterdata. Ansatte krever
+ *                      innlogging: se KREVER_INNLOGGING i faste-data.js
  *
  * `Skjemasvar` leser en FERDIGBYGGET liste, ikke skjemaforekomstene. To
  * grunner, begge i `faste-data.js`:
@@ -39,6 +41,7 @@ const emnerStorage = require('./emner-storage');
 const teamStorage = require('./team-storage');
 const { hentOmfangsalias } = require('./omfang');
 const terminer = require('./terminer');
+const hrStorage = require('./hr-storage');
 
 const IKKE_IMPLEMENTERT = new Set([
     'Avdelinger'
@@ -93,6 +96,10 @@ async function hentDropdownVerdier(datakilde, filterbegrep, filteroperasjon, fil
             return await _hentStudieprogrammer();
         case 'Skjemasvar':
             return await _hentSkjemasvar(filterbegrep, filterverdi, log);
+        case 'Ansatte':
+            return await _hentAnsatte(filterbegrep, filterverdi);
+        case 'Enheter':
+            return await _hentEnheter(filterbegrep, filterverdi);
         default:
             if (IKKE_IMPLEMENTERT.has(datakilde)) {
                 log(`oppslag: datakilde "${datakilde}" kommer med masterdata-modul (fase 5)`);
@@ -400,6 +407,71 @@ async function _hentStudieprogrammer() {
     return alle.map(s => ({ Tekst: `${s.SK} — ${s.SN}`, Verdi: s.SK, SK: s.SK, SN: s.SN }));
 }
 
+// ---------------- HR (FHSMasterdata) ----------------
+
+/**
+ * Enheten og alle under den: et sett med Objid. Treet står som lista over
+ * overordnede på hver enhet (`OverordnedeOrgLedd`), så det trengs ingen
+ * rekursjon — samme form som i FHSMasterdata.
+ */
+async function _enhetOgUnder(objid) {
+    const id = String(objid || '').trim();
+    if (!id) return new Set();
+    const ut = new Set([id]);
+    for (const e of await hrStorage.hentEnheter()) {
+        let over = [];
+        try { over = JSON.parse(e.OverordnedeOrgLedd || '[]'); } catch (_) { /* tom */ }
+        if (Array.isArray(over) && over.map(String).includes(id)) ut.add(String(e.Objid));
+    }
+    return ut;
+}
+
+/**
+ * Filtrene på Ansatte. `SammeAvdeling` tar en person (typisk `$upn`): de som
+ * er i samme avdeling som hen. Ukjent person gir ingenting, ikke alle.
+ */
+const ANSATT_PERSONFILTRE = ['SammeAvdeling'];
+
+/**
+ * Ansatte, med BARE navn og e-post ut (besluttet 04.12.2026: det er det en
+ * innlogget skal se). Avdeling, ledere og resten blir i tabellen.
+ */
+async function _hentAnsatte(filterbegrep, filterverdi) {
+    let ansatte = await hrStorage.hentAnsatte();
+    const v = String(filterverdi || '').trim();
+    if (filterbegrep === 'Avdeling') {
+        ansatte = ansatte.filter(a => String(a.AvdelingObjid) === v);
+    } else if (filterbegrep === 'Enhet') {
+        const under = await _enhetOgUnder(v);
+        ansatte = ansatte.filter(a => under.has(String(a.AvdelingObjid)));
+    } else if (filterbegrep === 'SammeAvdeling') {
+        const meg = v ? await hrStorage.hentAnsatt(v) : null;
+        ansatte = meg ? ansatte.filter(a => String(a.AvdelingObjid) === String(meg.AvdelingObjid)) : [];
+    }
+    return ansatte
+        .map(a => ({
+            Tekst: _personVisning(a.Etternavn, a.Fornavn, a.Epost, a.Navn),
+            Verdi: a.Epost,
+            FN: a.Fornavn, EN: a.Etternavn, EP: a.Epost
+        }))
+        .sort((a, b) => a.Tekst.localeCompare(b.Tekst, 'nb'));
+}
+
+/** Enhetene. Verdien er Objid, som filtrene på Ansatte tar imot. */
+async function _hentEnheter(filterbegrep, filterverdi) {
+    let enheter = await hrStorage.hentEnheter();
+    if (filterbegrep === 'Under') {
+        const under = await _enhetOgUnder(filterverdi);
+        enheter = enheter.filter(e => under.has(String(e.Objid)));
+    }
+    return enheter
+        .map(e => ({
+            Tekst: e.KortBetegnelse && e.KortBetegnelse !== e.Navn ? `${e.Navn} (${e.KortBetegnelse})` : String(e.Navn || e.Objid),
+            Verdi: String(e.Objid)
+        }))
+        .sort((a, b) => a.Tekst.localeCompare(b.Tekst, 'nb'));
+}
+
 async function _hentPostnumre(filterbegrep, filterverdi) {
     // Uten filter: returnerer alle 25 seed-postnumre (praktisk for demo)
     if (!filterbegrep || !filterverdi) {
@@ -430,4 +502,4 @@ async function _hentSkjematyper(filterbegrep, filterverdi) {
 }
 
 module.exports = {
-    IKKE_TILBUDT, hentDropdownVerdier };
+    IKKE_TILBUDT, ANSATT_PERSONFILTRE, hentDropdownVerdier };

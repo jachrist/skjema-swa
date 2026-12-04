@@ -35,6 +35,12 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   form, så omformingen og skrivingen står ett sted. Kolonnene som leses, er
   kontrakten i FHSMasterdata (`skjema-kontrakt.js`), og de to listene endres
   sammen.
+- **HR-dataene** (ansatte og enheter) kopieres av HR-jobben
+  (`lib/refresh-hr-jobb.js`) fra FHSMasterdata til `HrAnsatte` og `HrEnheter`
+  (`lib/hr-storage.js`), steg G i `docs/FORSLAG-MASTERDATA.md`. Uten
+  `MASTERDATA_ACCOUNT_NAME` gjør jobben ingenting. Datakilden `Ansatte` gir
+  bare navn og e-post, og **bare til innloggede** (`KREVER_INNLOGGING` i
+  `lib/faste-data.js`): aldri til et åpent skjema eller en utsendingslenke.
 - **Hemmeligheter:** app settings på Function App-en, som
   `@Microsoft.KeyVault(...)`-referanser plattformen løser — koden slår ikke opp
   i Key Vault selv. Hvilke som er referanser og hvilke som settes direkte,

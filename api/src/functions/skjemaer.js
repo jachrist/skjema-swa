@@ -29,6 +29,7 @@ const vilkar = require('../lib/vilkar');
 const { sisteBeslutning } = require('../lib/datauttrekk');
 const dynamiskRolle = require('../lib/dynamisk-rolle');
 const feltperson = require('../lib/feltperson');
+const innsendersLeder = require('../lib/innsenders-leder');
 const varsling = require('../lib/varsling');
 const { kallEksternFlyt } = require('../lib/ekstern-flyt');
 const { oppdaterSPListe } = require('../lib/sp-liste');
@@ -91,6 +92,20 @@ async function harEierTilgang(skjematypeId, upn, request) {
  * Reduserer JSON-størrelsen ved arkivering. Ekspanderes transparent ved henting.
  * Kun eier/admin. Kan gjøres når som helst (idempotent).
  */
+/**
+ * Hendelsen når en sak avsluttes som «Ikke behandlet» fordi innsenderens
+ * leder mangler. Én funksjon, fordi både innsendingen og beslutningen kan
+ * utløse det.
+ */
+function loggIkkeBehandlet(avsluttet, skjemaId, aktor) {
+    if (!avsluttet) return;
+    hendelser.logg({
+        Type: 'behandling.ikke-behandlet', Aktor: aktor, ObjektType: 'skjema', ObjektId: skjemaId,
+        Melding: `Avsluttet som «Ikke behandlet»: steg ${avsluttet.steg} har ingen behandler — ${avsluttet.grunn}`,
+        Detaljer: avsluttet
+    });
+}
+
 app.http('komprimerSkjema', {
     methods: ['POST'],
     authLevel: 'anonymous',
@@ -362,6 +377,10 @@ async function lagreBeslutning(request, context) {
             // Steg som ble aktive av denne beslutningen, får tidspunktet sitt
             // for forventet behandlingstid. Før krypteringen under, som bare
             // gjelder ferdige saker — og en ferdig sak har ingen aktive steg.
+            //
+            // Ble et steg uten innsenderens leder aktivt nå, avsluttes saken
+            // som «Ikke behandlet» — se lib/innsenders-leder.js.
+            loggIkkeBehandlet(innsendersLeder.avsluttHvisLederMangler(skjema, beregnAktiveSteg), skjemaId, upn || 'ekstern-flyt');
             stempleAktiveSteg(skjema);
 
             // Varslingene under skal ha skjemaet i klartekst. Krypteringen
@@ -1136,6 +1155,29 @@ app.http('lagreSkjema', {
                 } catch (e) {
                     context.log(`innsender-behandler: feilet — ${e.message}`);
                 }
+
+                // Innsenderens leder fra HR. Samme sted og samme grunn som
+                // innsenderen over. Uten leder merkes steget, og saken
+                // avsluttes under hvis steget blir aktivt uten andre behandlere.
+                try {
+                    const lederSteg = await innsendersLeder.leggTilInnsendersLeder(skjemaData);
+                    for (const s of lederSteg) {
+                        context.log(`innsenders-leder: steg ${s.steg} (${s.leder}) → ` +
+                            (s.lagtTil ? s.epost : `ikke lagt til (${s.grunn})`));
+                    }
+                    const ikke = lederSteg.filter(s => !s.lagtTil);
+                    if (ikke.length > 0) {
+                        hendelser.logg({
+                            Type: ikke.some(s => s.feilet) ? 'behandling.leder-oppslag-feilet' : 'behandling.leder-mangler',
+                            Aktor: innsenderId, ObjektType: 'skjema', ObjektId: skjemaId,
+                            Melding: `Steg ${ikke.map(s => s.steg).join(', ')}: innsenderens leder skulle vært behandler, `
+                                + `men ble ikke lagt til — ${ikke[0].grunn}`,
+                            Detaljer: { steg: ikke }
+                        });
+                    }
+                } catch (e) {
+                    context.log(`innsenders-leder: feilet — ${e.message}`);
+                }
             }
 
             // Ved innsending: kjør skip-logikk så steg som ikke oppfyller vilkår
@@ -1149,6 +1191,9 @@ app.http('lagreSkjema', {
                 if (alleStegFerdig(skjemaData)) {
                     skjemaData.Skjema_status = 5;
                 }
+                // Etter skip-logikken: et lederssteg som hoppes over på vilkår,
+                // skal ikke avslutte saken.
+                loggIkkeBehandlet(innsendersLeder.avsluttHvisLederMangler(skjemaData, beregnAktiveSteg), skjemaId, innsenderId);
                 // Klokka for forventet behandlingstid starter for stegene som
                 // er aktive nå. Etter skip-logikken: et steg som hoppes over,
                 // skal ikke få en frist.

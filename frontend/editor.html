@@ -719,6 +719,22 @@
                 ]
             },
             {
+                navn: 'Ansatte',
+                beskrivelse: 'Ansatte ved FHS (fra HR, via FHSMasterdata). Viser navn og e-post — og bare for innloggede: i et åpent skjema eller via utsendingslenke er lista tom.',
+                filtre: [
+                    { navn: 'Avdeling', beskrivelse: 'Ansatte i én avdeling. Verdi: avdelingens Objid — eller velg «et annet felt» og et Enheter-felt over.' },
+                    { navn: 'Enhet', beskrivelse: 'Ansatte i en enhet og alt under den. Verdi: enhetens Objid — eller velg «et annet felt» og et Enheter-felt over.' },
+                    { navn: 'SammeAvdeling', beskrivelse: 'Ansatte i samme avdeling som en person. Verdi: «den som fyller ut», eller en e-postadresse.', person: true }
+                ]
+            },
+            {
+                navn: 'Enheter',
+                beskrivelse: 'Organisasjonsenheter ved FHS (fra HR, via FHSMasterdata). Verdien er enhetens Objid.',
+                filtre: [
+                    { navn: 'Under', beskrivelse: 'Enheter under (og medregnet) én enhet. Verdi: enhetens Objid.' }
+                ]
+            },
+            {
                 navn: 'Emner',
                 beskrivelse: 'Alle emner ved FHS (fra FS, oppdatert daglig)',
                 filtre: [
@@ -1597,6 +1613,11 @@
                             Innsenderen — den som sendte inn skjemaet
                         </label>
                         <small style="display: block; margin: 2px 0 0 2px;">F.eks. for å la innsenderen svare på om hen vil klage. Gjelder bare innloggede innsendere — eksterne kan ikke logge inn.</small>
+                        <label style="margin-top: 8px;">Innsenderens leder <small>(fra HR, slått opp ved innsending)</small></label>
+                        <select onchange="setStegInnsendersLeder(${idx}, this.value)">
+                            ${INNSENDERS_LEDER_VALG.map(([v, t]) => `<option value="${escapeHtml(v)}" ${String(steg.InnsendersLeder || '') === v ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                        </select>
+                        <small style="display: block; margin: 2px 0 0 2px;">Har innsenderen ingen slik leder (ekstern, ikke i HR, eller sin egen leder), og steget ingen andre behandlere, avsluttes saken som «Ikke behandlet» når steget blir aktivt.</small>
                     </div>
 
                     ${harDynamiskRolle(steg) ? `
@@ -1732,6 +1753,22 @@
         };
         // Lagres bare når den er på: en definisjon uten feltet er den samme
         // som før, og diff-en ved import av en pakke blir ikke støy.
+        /**
+         * Lederne et steg kan be om. Verdiene er LEDERE i
+         * api/src/lib/hr-fra-masterdata.js, og api/test/innsenders-leder.test.js
+         * krever at listene er like.
+         */
+        const INNSENDERS_LEDER_VALG = [
+            ['', '(ingen)'],
+            ['LinjeLeder', 'Nærmeste leder (linjeleder)'],
+            ['AutoriserendeLeder', 'Autoriserende leder'],
+            ['AvdSeksjonsLeder', 'Avdelings- eller seksjonsleder'],
+            ['SikkerhetsLeder', 'Sikkerhetsleder']
+        ];
+        window.setStegInnsendersLeder = (idx, v) => {
+            if (v) data.Behandling[idx].InnsendersLeder = v;
+            else delete data.Behandling[idx].InnsendersLeder;
+        };
         window.setStegInnsenderBehandler = (idx, v) => {
             if (v) data.Behandling[idx].InnsenderBehandler = true;
             else delete data.Behandling[idx].InnsenderBehandler;
