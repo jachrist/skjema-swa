@@ -17,6 +17,7 @@ import { escapeHtml, escapeJsIAttributt } from './escape.js';
 import { formatStorrelse } from './storrelse.js';
 import { forsteBrudd } from './vilkar.js';
 import { api } from './api-client.js';
+import { tilMgrs, tolkKoordinater, stedSvar, stedTekst, kartlenke } from './sted.js';
 
 
 export const FELTTYPER = [
@@ -28,6 +29,7 @@ export const FELTTYPER = [
     'Fodselsnummer',
     'Kontonummer',
     'Postnummer',
+    'Sted',
     'Dato',
     'Tidspunkt',
     'Skala',
@@ -103,6 +105,7 @@ export function byggEditWidget(felt, feltId, initialSvar = []) {
         case 'Fodselsnummer': return _lagFodselsnummerInput(feltId, førsteSvar);
         case 'Kontonummer': return _lagKontonummerInput(feltId, førsteSvar);
         case 'Postnummer': return _lagPostnummerInput(feltId, initialSvar);
+        case 'Sted': return _lagStedInput(feltId, initialSvar);
         case 'Dato': return _lagDateInput(feltId, førsteSvar);
         case 'Tidspunkt': return _lagTimeInput(feltId, førsteSvar);
         case 'Skala': return _lagSkala(felt, feltId, førsteSvar);
@@ -317,6 +320,140 @@ function _lagPostnummerInput(feltId, initialSvar) {
         setTimeout(() => dropdown.style.display = 'none', 150);
     });
 
+    return wrapper;
+}
+
+/**
+ * Sted: stedsnavn og posisjon (04.12.2026). Formen står i js/sted.js.
+ *
+ * Posisjonen hentes BARE når brukeren trykker på knappen — aldri
+ * automatisk: enheten er ikke nødvendigvis på stedet det gjelder, og en
+ * posisjon er en personopplysning. Den kan alltid skrives inn eller rettes
+ * for hånd. Navneforslag fra Kartverket (GET /api/sted/navn) er forslag;
+ * navnet er det brukeren skriver.
+ */
+function _lagStedInput(feltId, initialSvar) {
+    const svar = Array.isArray(initialSvar) ? initialSvar : [];
+    const wrapper = document.createElement('div');
+    wrapper.className = 'sted-wrapper';
+    wrapper.dataset.feltId = feltId;
+    wrapper.style.cssText = 'display: flex; flex-direction: column; gap: 6px; max-width: 520px;';
+    wrapper._noyaktighet = Number(svar[3]) || null;
+
+    const navn = document.createElement('input');
+    navn.type = 'text';
+    navn.id = feltId;
+    navn.name = feltId;
+    navn.placeholder = 'Stedsnavn';
+    navn.value = String(svar[0] || '');
+
+    const rad = document.createElement('div');
+    rad.style.cssText = 'display: flex; gap: 8px; flex-wrap: wrap; align-items: center;';
+    const knapp = document.createElement('button');
+    knapp.type = 'button';
+    knapp.className = 'knapp mini sekundær sted-posisjon';
+    knapp.textContent = '📍 Bruk min posisjon';
+    const koord = document.createElement('input');
+    koord.type = 'text';
+    koord.id = `${feltId}-koord`;
+    koord.inputMode = 'decimal';
+    koord.placeholder = 'Breddegrad, lengdegrad — f.eks. 59.91273, 10.74609';
+    koord.style.cssText = 'flex: 1; min-width: 220px;';
+    koord.value = svar[1] && svar[2] ? `${svar[1]}, ${svar[2]}` : '';
+    rad.append(knapp, koord);
+
+    const info = document.createElement('div');
+    info.className = 'sted-info';
+    info.style.cssText = 'font-size: 12px; color: var(--text-secondary);';
+    const forslag = document.createElement('div');
+    forslag.className = 'sted-forslag';
+    forslag.style.cssText = 'display: flex; gap: 6px; flex-wrap: wrap;';
+    const status = document.createElement('div');
+    status.className = 'sted-status';
+    status.style.cssText = 'font-size: 12px; color: var(--text-secondary);';
+
+    // Statuslinja over forslagene: «Velg et navn …» skal leses før knappene.
+    wrapper.append(navn, rad, info, status, forslag);
+
+    function oppdaterInfo() {
+        info.textContent = '';
+        const p = tolkKoordinater(koord.value);
+        if (!koord.value.trim()) return;
+        if (!p) { info.textContent = 'Skriv breddegrad og lengdegrad, f.eks. 59.91273, 10.74609'; return; }
+        const deler = [];
+        const mgrs = tilMgrs(p.lat, p.lon);
+        if (mgrs) deler.push(`MGRS ${mgrs}`);
+        if (wrapper._noyaktighet) deler.push(`±${Math.round(wrapper._noyaktighet)} m`);
+        info.append(document.createTextNode(deler.join(' · ') + (deler.length ? ' · ' : '')));
+        const a = document.createElement('a');
+        a.href = kartlenke(p.lat, p.lon);
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = 'Vis i kart';
+        info.append(a);
+    }
+
+    async function foreslaNavn(lat, lon) {
+        forslag.textContent = '';
+        try {
+            const res = await api.get(`/api/sted/navn?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+            const liste = Array.isArray(res?.forslag) ? res.forslag : [];
+            if (liste.length === 0) {
+                status.textContent = res?.feil ? `Fant ingen stedsnavn (${res.feil}). Skriv navnet selv.` : 'Fant ingen stedsnavn i nærheten. Skriv navnet selv.';
+                return;
+            }
+            status.textContent = navn.value.trim() ? 'Forslag fra Kartverket:' : 'Velg et navn, eller skriv ditt eget:';
+            for (const f of liste) {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.className = 'knapp mini sekundær';
+                b.textContent = f.meter != null ? `${f.navn} (${f.meter} m)` : f.navn;
+                b.title = f.type || '';
+                b.addEventListener('click', () => {
+                    navn.value = f.navn;
+                    navn.dispatchEvent(new Event('change', { bubbles: true }));
+                });
+                forslag.append(b);
+            }
+        } catch (_) {
+            status.textContent = 'Kunne ikke hente navneforslag. Skriv navnet selv.';
+        }
+    }
+
+    knapp.addEventListener('click', () => {
+        if (!globalThis.navigator?.geolocation) {
+            status.textContent = 'Denne nettleseren kan ikke gi posisjon. Skriv inn koordinatene.';
+            return;
+        }
+        status.textContent = 'Henter posisjon…';
+        knapp.disabled = true;
+        navigator.geolocation.getCurrentPosition((pos) => {
+            knapp.disabled = false;
+            const { latitude, longitude, accuracy } = pos.coords;
+            koord.value = `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+            wrapper._noyaktighet = Number.isFinite(accuracy) ? accuracy : null;
+            status.textContent = '';
+            oppdaterInfo();
+            koord.dispatchEvent(new Event('change', { bubbles: true }));
+            foreslaNavn(latitude, longitude);
+        }, (feil) => {
+            knapp.disabled = false;
+            status.textContent = feil?.code === 1
+                ? 'Posisjon er ikke tillatt. Slå på stedstjenester for nettleseren (iPhone/iPad: Innstillinger → Personvern → Stedstjenester), eller skriv inn koordinatene.'
+                : feil?.code === 3
+                    ? 'Fant ikke posisjonen i tide. Prøv igjen, eller skriv inn koordinatene.'
+                    : 'Posisjonen er ikke tilgjengelig. Skriv inn koordinatene.';
+        }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+
+    // Skrevet for hånd: nøyaktigheten fra enheten gjelder ikke lenger.
+    koord.addEventListener('input', () => { wrapper._noyaktighet = null; oppdaterInfo(); });
+    koord.addEventListener('change', () => {
+        const p = tolkKoordinater(koord.value);
+        if (p && !wrapper._noyaktighet) foreslaNavn(p.lat, p.lon);
+    });
+
+    oppdaterInfo();
     return wrapper;
 }
 
@@ -1121,6 +1258,32 @@ export function byggReadonlyVisning(felt, svar = [], ctx = null, svarTekst = nul
     const svarEl = document.createElement('div');
     svarEl.className = 'felt-svar';
 
+    // Sted: navnet, posisjonen og en kartlenke. Formen står i js/sted.js.
+    if (felt.Type === 'Sted' && Array.isArray(svar) && (svar[0] || svar[1])) {
+        const [navnS = '', lat = '', lon = '', acc = '', mgrs = ''] = svar;
+        if (navnS) {
+            const n = document.createElement('div');
+            n.textContent = navnS;
+            svarEl.append(n);
+        }
+        if (lat && lon) {
+            const p = document.createElement('div');
+            p.style.cssText = 'font-size: 0.9em; color: var(--text-secondary);';
+            const deler = [`${lat}, ${lon}`];
+            if (mgrs) deler.push(`MGRS ${mgrs}`);
+            if (acc) deler.push(`±${acc} m`);
+            p.append(document.createTextNode(deler.join(' · ') + ' · '));
+            const a = document.createElement('a');
+            a.href = kartlenke(lat, lon);
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = 'Vis i kart';
+            p.append(a);
+            svarEl.append(p);
+        }
+        return svarEl;
+    }
+
     // Postnummer lagres som [postnr, poststed] — vis begge sammen
     if (felt.Type === 'Postnummer' && Array.isArray(svar) && svar.length >= 1 && svar[0]) {
         svarEl.textContent = `${svar[0]}${svar[1] ? ' ' + svar[1] : ''}`;
@@ -1206,6 +1369,8 @@ function _tekstFraValg(felt, verdi) {
  */
 export function svarTekstFor(felt, svar = []) {
     if (!Array.isArray(svar) || svar.length === 0) return null;
+    // Sted: lesbar tekst for PDF og register (js/sted.js).
+    if (felt?.Type === 'Sted') return stedTekst(svar);
     const tekster = svar.map(v => _tekstFraValg(felt, v) ?? '');
     return tekster.some((t, i) => t && t !== String(svar[i])) ? tekster : null;
 }
@@ -1254,6 +1419,19 @@ export function hentSvarFraDom(feltId, type) {
     if (type === 'Skala') {
         const valgt = document.querySelector(`input[name="${feltId}"]:checked`);
         return valgt ? [valgt.value] : [];
+    }
+    if (type === 'Sted') {
+        // [navn, breddegrad, lengdegrad, nøyaktighet, mgrs] — se js/sted.js.
+        // Koordinater som ikke lar seg tolke, legges i [1] som de står, så
+        // valideringen kan si fra i stedet for at de forsvinner i stillhet.
+        const wrap = document.querySelector(`.sted-wrapper[data-felt-id="${feltId}"]`);
+        const navnEl = document.getElementById(feltId);
+        const koordEl = document.getElementById(`${feltId}-koord`);
+        if (!navnEl) return [];
+        const raaKoord = (koordEl?.value || '').trim();
+        const p = tolkKoordinater(raaKoord);
+        if (raaKoord && !p) return [navnEl.value.trim(), raaKoord, '', '', ''];
+        return stedSvar({ navn: navnEl.value, lat: p?.lat, lon: p?.lon, noyaktighet: wrap?._noyaktighet ?? null });
     }
     if (type === 'Postnummer') {
         // Postnummer lagres som [postnr, poststed] fra dataset — gyldig kun etter valg fra dropdown
@@ -1323,6 +1501,13 @@ export function valider(felt, svar, ctx) {
             break;
         case 'Postnummer':
             if (!/^\d{4}$/.test(String(førsteVerdi))) return { ok: false, feilmelding: 'Velg et postnummer fra forslagslisten' };
+            break;
+        case 'Sted':
+            // Koordinatene er valgfrie, men står de der, skal de være gyldige.
+            if (svar[1] && !/^-?\d+(\.\d+)?$/.test(String(svar[1]))) {
+                return { ok: false, feilmelding: 'Ugyldige koordinater — skriv breddegrad og lengdegrad, f.eks. 59.91273, 10.74609' };
+            }
+            if (felt.Obligatorisk && !svar[0] && !svar[1]) return { ok: false, feilmelding: 'Dette feltet er obligatorisk' };
             break;
         case 'Tall':
         case 'Valuta': {

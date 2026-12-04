@@ -961,6 +961,30 @@ app.http('lagreSkjema', {
                         };
                     }
                 }
+
+                // Maks antall innsendinger totalt (påmeldinger med begrenset
+                // antall plasser). Etter grensen per person: den som alt har
+                // svart, skal få vite DET, ikke at det er fullt.
+                const totalgrense = svargrense.totalgrenseFor(stGrense?.JSON || null);
+                if (svargrense.maaSjekkeTotal({
+                    grense: totalgrense,
+                    nyStatus: skjemaData.Skjema_status,
+                    gammelStatus: eksisterende?.Skjema_status
+                })) {
+                    const innsendt = await forekomstStorage.tellInnsendinger(
+                        skjematypeId, { unntattSkjemaId: skjemaId });
+                    const dom = svargrense.sjekkTotal({ grense: totalgrense, antallInnsendt: innsendt });
+                    if (!dom.ok) {
+                        context.log(`lagreSkjema: ${innsenderId} avvist, ${skjematypeId} er fullt (${innsendt}/${totalgrense})`);
+                        return {
+                            status: 409,
+                            jsonBody: {
+                                status: 'avvist', fullt: true,
+                                grense: dom.grense, brukt: dom.brukt, melding: dom.melding
+                            }
+                        };
+                    }
+                }
             }
 
             // Innsenderens navn, én gang, ved lagring.

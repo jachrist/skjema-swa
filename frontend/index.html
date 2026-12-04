@@ -772,6 +772,17 @@
                     if (lagre) lagre.style.display = 'none';
                     return false;
                 }
+                // Plasser igjen (MaksInnsendinger): sagt før utfyllingen, ikke
+                // først når skjemaet sendes og det har blitt fullt i mellomtiden.
+                if (Number.isFinite(svar?.plasserIgjen)) {
+                    const info = document.createElement('div');
+                    info.className = 'status-melding info plass-info';
+                    info.textContent = svar.plasserIgjen === 1
+                        ? 'Én plass igjen.'
+                        : `${svar.plasserIgjen} plasser igjen.`;
+                    const forklaring = document.getElementById('forklaring');
+                    if (forklaring?.parentNode) forklaring.parentNode.insertBefore(info, forklaring.nextSibling);
+                }
             } catch (_) {
                 // Se kommentaren over: hjelpeoppslaget er ikke porten.
             }
@@ -1365,6 +1376,8 @@
                     document.getElementById('innhold').textContent = e.message;
                     const forklaring = document.getElementById('forklaring');
                     if (forklaring) forklaring.innerHTML = '';
+                    // «N plasser igjen» stemmer ikke lenger når svaret er «fullt».
+                    document.querySelector('.plass-info')?.remove();
                     return;
                 }
                 submitKnapp.disabled = false;

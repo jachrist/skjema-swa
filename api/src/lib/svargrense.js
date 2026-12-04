@@ -129,6 +129,56 @@ function sjekkGrense({ grense, antallSvar }) {
     };
 }
 
+// ---------- samlet grense: maks antall innsendinger på skjematypen ----------
+//
+// Påmeldinger og invitasjoner med et begrenset antall plasser (04.12.2026).
+// Innstillingen er `MaksInnsendinger` på skjematypen, 0 eller fraværende =
+// ubegrenset. Samme regler som grensen per person over, og bevisst i samme
+// modul: hva som TELLER (`radTellerMot`) og hva som er en NY innsending
+// (`erNyInnsending`) skal ikke finnes i to utgaver.
+//
+// Alle innsendte teller, også avsluttede og avslåtte. Skal en plass frigjøres,
+// må saken slettes — en avslått påmelding er fortsatt en påmelding i
+// registeret, og en plass som frigjøres i stillhet er en overbooking ingen
+// ba om.
+//
+// Samme forbehold som over: to innsendinger i samme øyeblikk kan begge se én
+// ledig plass. Table Storage har ingen transaksjon på tvers av rader.
+
+/** Over dette er tallet en skrivefeil, ikke en grense. */
+const MAKS_TOTAL = 100000;
+
+/** Den samlede grensen for skjematypen. 0 = ubegrenset. Samme toleranse som grenseFor. */
+function totalgrenseFor(skjematype) {
+    const n = Number(skjematype?.MaksInnsendinger);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.min(Math.floor(n), MAKS_TOTAL);
+}
+
+/** Skal denne lagringen prøves mot den samlede grensen? Se maaSjekkes. */
+function maaSjekkeTotal({ grense, nyStatus, gammelStatus }) {
+    return Number(grense || 0) > 0 && erNyInnsending({ nyStatus, gammelStatus });
+}
+
+/**
+ * Er det plass til én til?
+ *
+ * `plasserIgjen` er null uten grense — «ubegrenset» og «0 igjen» skal ikke
+ * kunne forveksles.
+ */
+function sjekkTotal({ grense, antallInnsendt }) {
+    const g = Number(grense || 0);
+    const brukt = Number(antallInnsendt || 0);
+    if (g <= 0) return { ok: true, grense: 0, brukt, plasserIgjen: null };
+    const plasserIgjen = Math.max(0, g - brukt);
+    if (plasserIgjen > 0) return { ok: true, grense: g, brukt, plasserIgjen };
+    return {
+        ok: false, grense: g, brukt, plasserIgjen: 0,
+        melding: `Skjemaet er fullt — alle ${g} plassene er tatt.`
+    };
+}
+
 module.exports = {
-    grenseFor, identiteterFor, erNyInnsending, maaSjekkes, radTellerMot, sjekkGrense, MAKS_GRENSE
+    grenseFor, identiteterFor, erNyInnsending, maaSjekkes, radTellerMot, sjekkGrense, MAKS_GRENSE,
+    totalgrenseFor, maaSjekkeTotal, sjekkTotal, MAKS_TOTAL
 };

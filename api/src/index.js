@@ -14,6 +14,7 @@ require('./functions/skjema-import');
 require('./functions/vedlegg');
 require('./functions/seed-eksempel');
 require('./functions/postnumre');
+require('./functions/sted');
 require('./functions/roller');
 require('./functions/refresh-fs');
 require('./functions/varsling-diag');

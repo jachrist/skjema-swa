@@ -1026,7 +1026,7 @@
                 </div>
 
                 <div class="panel" data-panel-id="tilgjengelighet">
-                    <h2 onclick="togglePanel('tilgjengelighet')"><span class="kollaps-pil">▼</span>Tilgjengelighet <small style="font-weight: 400; text-transform: none;">— når utfylling er tillatt, og hvor mange ganger hver person kan svare</small></h2>
+                    <h2 onclick="togglePanel('tilgjengelighet')"><span class="kollaps-pil">▼</span>Tilgjengelighet <small style="font-weight: 400; text-transform: none;">— når utfylling er tillatt, hvor mange ganger hver person kan svare, og hvor mange plasser det er</small></h2>
 
                     <h3 style="font-size: 13px; margin: 0 0 6px 0; color: var(--text-secondary);">Perioder <small style="font-weight: 400;">— utenfor perioden er skjemaet kun synlig for eiere</small></h3>
                     <div id="perioder-container"></div>
@@ -1049,6 +1049,21 @@
                         også eiere og administratorer. Mellomlagrede utkast teller ikke.
                         Er skjematypen anonymisert, telles svarene likevel riktig —
                         pseudonymet er det samme for samme person hver gang.
+                    </div>
+
+                    <h3 style="font-size: 13px; margin: 18px 0 6px 0; color: var(--text-secondary);">Antall innsendinger totalt</h3>
+                    <div class="rad">
+                        <label>Maks antall innsendinger <small>(0 = ubegrenset)</small></label>
+                        <input type="number" min="0" step="1" id="maks-innsendinger"
+                               value="${data.MaksInnsendinger || 0}"
+                               onchange="setMaksInnsendinger(this.value)" style="width: 90px;">
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">
+                        For påmeldinger og invitasjoner med et begrenset antall plasser. Når
+                        grensen er nådd, kan ingen flere sende inn, og kortet på forsiden viser
+                        «Fullt». Ellers vises antall plasser igjen. Alle innsendte teller, også
+                        avsluttede og avslåtte — en plass frigjøres ved å slette saken.
+                        Mellomlagrede utkast teller ikke.
                     </div>
                 </div>
 
@@ -2388,6 +2403,13 @@
          * men et tall i JSON-en er lettere å lese for den som ser på en
          * skjematype senere.
          */
+        /** Maks antall innsendinger totalt. 0 (eller tomt) = ubegrenset. Samme form som setMaksSvar. */
+        window.setMaksInnsendinger = (v) => {
+            const n = Math.floor(Number(v));
+            data.MaksInnsendinger = (!Number.isFinite(n) || n <= 0) ? 0 : n;
+            const felt = document.getElementById('maks-innsendinger');
+            if (felt) felt.value = data.MaksInnsendinger;
+        };
         window.setMaksSvar = (v) => {
             const n = Math.floor(Number(v));
             data.MaksSvarPerBruker = (!Number.isFinite(n) || n <= 0) ? 0 : n;

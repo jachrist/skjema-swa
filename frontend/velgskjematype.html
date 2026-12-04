@@ -868,6 +868,13 @@
             const periodeAdvarsel = utenforPeriode && !t.ErEier
                 ? '<div style="margin-top: 8px; padding: 8px 12px; background: rgba(255,149,0,0.1); border-radius: 6px; font-size: 13px; color: #cc7a00;">Utenfor tilgjengelighetsperioden — kan ikke fylles ut nå.</div>'
                 : '';
+            // Plasser igjen (MaksInnsendinger). Fullt = kan ikke fylles ut,
+            // men eieren ser fortsatt registeret.
+            const plassInfo = t.Fullt
+                ? '<div class="plass-info" style="margin-top: 8px; padding: 8px 12px; background: rgba(255,59,48,0.1); border-radius: 6px; font-size: 13px; color: var(--error, #d70015);">Fullt — alle plassene er tatt.</div>'
+                : (Number.isFinite(t.PlasserIgjen)
+                    ? `<div class="plass-info" style="margin-top: 8px; font-size: 13px; color: var(--text-secondary);">${t.PlasserIgjen} av ${t.MaksInnsendinger} plasser igjen</div>`
+                    : '');
             const knapper = [];
             if (t.KanFylle) {
                 knapper.push(`<a class="knapp primær" href="/index.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}">Fyll ut nytt</a>`);
@@ -968,6 +975,7 @@
                     <div class="kort-innhold">
                         ${forklaring}
                         ${periodeAdvarsel}
+                        ${plassInfo}
                         ${knapperadHtml}
                         ${behandlingHtml}
                         ${mellomlagretHtml}

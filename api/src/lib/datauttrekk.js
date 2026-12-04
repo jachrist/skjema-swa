@@ -13,6 +13,7 @@
  */
 
 const { kommentarLinje } = require('./behandling-kommentar');
+const { stedKolonner } = require('./sted-format');
 
 // xlsx lastes først når et Excel-uttrekk faktisk skal bygges. Samme grep som
 // Azure-SDK-ene i storage.js og blob.js: da kan de rene logikktestene kjøre
@@ -136,6 +137,7 @@ function trekkUtSvar(skjema, definisjon) {
     rad.BehandlingstidDager = behandlingstidDager(opprettet, ferdig);
 
     const spmTekster = {}; // "sek-felt" (padded) → tekst
+    const spmTyper = {};   // "sek-felt" (padded) → felttype
     for (const s of (definisjon?.Seksjoner || [])) {
         const sekNr = String(s.Seksjon_nummer);
         for (const f of (s.Felter || [])) {
@@ -143,9 +145,18 @@ function trekkUtSvar(skjema, definisjon) {
             const nokkel = `${sekNr}-${String(f.Nummer).padStart(2, '0')}`;
             const tekst = String(f.Tekst?.Verdi || nokkel);
             spmTekster[nokkel] = tekst;
+            spmTyper[nokkel] = f.Type;
             rad[tekst] = ''; // initialiser så alle kolonner er med selv om skjema mangler svar
+            // Et sted gir egne kolonner for koordinatene (lib/sted-format.js).
+            if (f.Type === 'Sted') Object.assign(rad, stedKolonner(tekst, []));
         }
     }
+    // Ett svar inn i raden. Sted med svar som liste får kolonnene sine; alt
+    // annet (også et kryptert sted) blir én tekst som før.
+    const settSvar = (nokkel, tekst, sva, svt) => {
+        if (spmTyper[nokkel] === 'Sted' && Array.isArray(sva)) Object.assign(rad, stedKolonner(tekst, sva));
+        else rad[tekst] = svarTilStreng(sva, svt);
+    };
 
     // Fullt format: skjema.Seksjoner[].Felter[].Svar
     if (Array.isArray(skjema?.Seksjoner) && skjema.Seksjoner.length > 0) {
@@ -156,7 +167,7 @@ function trekkUtSvar(skjema, definisjon) {
                 const nokkel = `${sekNr}-${feltNrPadded}`;
                 const tekst = spmTekster[nokkel];
                 if (!tekst) continue;
-                rad[tekst] = svarTilStreng(f.Svar, f.SvarTekst);
+                settSvar(nokkel, tekst, f.Svar, f.SvarTekst);
             }
         }
     }
@@ -168,7 +179,7 @@ function trekkUtSvar(skjema, definisjon) {
             const nokkel = `${sekNr}-${feltNrPadded}`;
             const tekst = spmTekster[nokkel];
             if (!tekst) continue;
-            rad[tekst] = svarTilStreng(s.sva, s.svt);
+            settSvar(nokkel, tekst, s.sva, s.svt);
         }
     }
 

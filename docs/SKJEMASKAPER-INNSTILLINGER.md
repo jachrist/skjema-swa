@@ -54,6 +54,7 @@ på et felt som ikke finnes lenger.
 |---|---|---|
 | **Perioder** (`Tilgjengelighetsperioder`) | Én eller flere `Fra`–`Til`-datoer | Utenfor periodene kan bare eiere se skjemaet. Ingen perioder = alltid tilgjengelig |
 | **Maks antall svar per person** (`MaksSvarPerBruker`) | Heltall, `0` = ubegrenset | For avstemninger og valg: `1` gir én stemme per person. Gjelder alle, også eiere og admin. Mellomlagrede utkast teller ikke |
+| **Maks antall innsendinger** (`MaksInnsendinger`) | Heltall, `0` = ubegrenset | For påmeldinger med et begrenset antall plasser. Når grensen er nådd, kan ingen flere sende inn; kortet viser «Fullt», ellers «N av M plasser igjen». Alle innsendte teller, også avsluttede og avslåtte — slett saken for å frigjøre en plass. Mellomlagrede utkast teller ikke |
 
 ---
 
@@ -136,6 +137,7 @@ Bare visning for skjemaskaperen. Estimat og rapportering settes av admin
 | **Fodselsnummer** | — | Kontrollsiffer sjekkes |
 | **Kontonummer** | — | Kontrollsiffer sjekkes |
 | **Postnummer** | — | Søk i postnummerregisteret, poststed fylles ut |
+| **Sted** | — | Stedsnavn og posisjon. «📍 Bruk min posisjon» henter koordinatene fra mobil/iPad (bare når brukeren trykker; nettleseren spør om lov), eller de skrives inn som «59.91273, 10.74609». Navneforslag fra Kartverket, MGRS og nøyaktighet vises, med lenke til Norgeskart. Lagres som navn, breddegrad, lengdegrad (WGS84), nøyaktighet og MGRS; datauttrekket gir egne kolonner for dem. Plassholdere og vilkår på feltet ser stedsnavnet |
 | **Dato** | — | Datovelger |
 | **Tidspunkt** | — | Klokkeslett |
 | **Skala** | Alternativer med **nummer** og tekst | Rad med tall. Tekst vises der den er satt, typisk på endepunktene |

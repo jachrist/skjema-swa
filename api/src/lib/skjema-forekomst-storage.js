@@ -234,6 +234,30 @@ async function tellSvarFraBruker(skjematypeId, identiteter, { unntattSkjemaId = 
     return sett.size;
 }
 
+/**
+ * Hvor mange INNSENDTE skjemaer finnes på skjematypen, fra alle?
+ *
+ * Den samlede grensen (`MaksInnsendinger`, se svargrense.js). Samme regel for
+ * hva som teller som tellSvarFraBruker — `radTellerMot` — og samme
+ * `unntattSkjemaId`: et utkast som sendes inn, skal ikke telle seg selv.
+ * Leser bare metadatakolonnene.
+ */
+async function tellInnsendinger(skjematypeId, { unntattSkjemaId = null } = {}) {
+    const tabell = await sikreTabell(TABELL);
+    const { odata } = require('@azure/data-tables');
+    const iter = tabell.listEntities({
+        queryOptions: {
+            filter: odata`PartitionKey eq ${String(skjematypeId)}`,
+            select: ['PartitionKey', 'RowKey', 'Skjemastatus']
+        }
+    });
+    let antall = 0;
+    for await (const e of iter) {
+        if (svargrense.radTellerMot(e, unntattSkjemaId)) antall++;
+    }
+    return antall;
+}
+
 async function hentAlleSkjemaerForType(skjematypeId, { fulltFormat = true } = {}) {
     const tabell = await sikreTabell(TABELL);
 
@@ -332,6 +356,7 @@ module.exports = {
     erstattJson,
     hentAntallPerType,
     tellSvarFraBruker,
+    tellInnsendinger,
     hentSkjema,
     hentLagretSkjema,
     lagreSkjema,
