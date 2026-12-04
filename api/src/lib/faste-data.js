@@ -20,6 +20,13 @@
  *     Dynamisk oppfrisking ved klient-endring kommer i fase 5.
  */
 
+/**
+ * Verdien som betyr «den som fyller ut»: byttes med den innloggedes UPN. Uten
+ * innlogget bruker (publikum, utsending) kan betingelsen ikke løses. Editoren
+ * har en tvilling i `frontend/js/faste-data-ref.js`.
+ */
+const INNLOGGET = '$upn';
+
 // Feltets Id: en UUID, eller `f-xxxx-xxxx` fra papirskjema-importen (se
 // api/test/felt-id.test.js — samme mønster alle steder).
 const UUID_RE = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|f-[a-z0-9]+-[a-z0-9]+)$/i;
@@ -103,7 +110,7 @@ function resolverBetingelse(betingelse, upn, feltSvar) {
     if (v === '' || v === null || v === undefined) {
         return { ...betingelse, Verdi: '' };
     }
-    if (v === '$upn') {
+    if (v === INNLOGGET) {
         if (!upn) return null;
         return { ...betingelse, Verdi: String(upn) };
     }
@@ -275,6 +282,7 @@ module.exports = {
     hentOgSettFasteData,
     avkleFeltref,
     erFeltreferanse,
+    INNLOGGET,
     // Deles med POST /api/oppslag, som gjør den samme resolvingen mot
     // feltverdier fra klienten. Egne kopier der har drevet fra hverandre før.
     resolverBetingelse,

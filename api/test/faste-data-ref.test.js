@@ -43,6 +43,13 @@ const rot = path.join(__dirname, '..', '..');
         sjekk(`erFeltreferanse(${JSON.stringify(t)}) likt`, fe.erFeltreferanse(t), api.erFeltreferanse(t));
         sjekk(`avkleFeltref(${JSON.stringify(t)}) likt`, fe.avkleFeltref(t), api.avkleFeltref(t));
     }
+    // «Den som fyller ut»: editoren lagrer den, API-et løser den.
+    sjekk('INNLOGGET er lik på begge sider', fe.INNLOGGET, api.INNLOGGET);
+    sjekk('og API-et bytter den med UPN-en',
+        api.resolverBetingelse({ Kolonne: 'Student', Operator: '=', Verdi: fe.INNLOGGET }, 'a@b.no')?.Verdi, 'a@b.no');
+    sjekk('uten innlogget bruker: kan ikke løses',
+        api.resolverBetingelse({ Kolonne: 'Student', Operator: '=', Verdi: fe.INNLOGGET }, null), null);
+    sjekk('og den er ikke en feltreferanse', [fe.erFeltreferanse(fe.INNLOGGET), api.erFeltreferanse(api.INNLOGGET)], [false, false]);
     // En emnekode skal ALDRI leses som et felt, selv om den har bindestrek.
     sjekk('emnekode er ikke en referanse', [fe.erFeltreferanse('MILM2301-1'), api.erFeltreferanse('MILM2301-1')], [false, false]);
 

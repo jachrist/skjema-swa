@@ -97,6 +97,55 @@ const tekster = (sel) => sel.children.map(o => o.textContent);
         sjekk('borte felt: sies fra', alle(rot).some(n => /finnes ikke: f-borte-1/.test(n.textContent)), true);
     }
 
+    // ---------- «den som fyller ut» (04.12.2026) ----------
+    const EMNER = [{ navn: 'Emner', filtre: [
+        { navn: 'Termin', beskrivelse: 'Termin' },
+        { navn: 'Student', beskrivelse: 'Emnene en student tar', person: true }
+    ] }];
+    const { INNLOGGET } = await import(pathToFileURL(path.join(__dirname, '..', 'js', 'faste-data-ref.js')).href);
+    {
+        // Velges et personfilter, foreslås den innloggede, også uten felt over.
+        const rot = lagNode();
+        let lagret = null;
+        byggDNFEditor(rot, { Datakilde: 'Emner', EllerAv: [{ OgAv: [{ Kolonne: 'Termin', Operator: '=', Verdi: '' }] }] }, {
+            modus: 'faste-data', datakilder: EMNER, feltOptions: [], onEndring: (ny) => { lagret = ny; }
+        });
+        sjekk('Termin: ikke tilbudt «den som fyller ut»',
+            selects(rot).some(s => tekster(s).includes('den som fyller ut')), false);
+        const filterSel = selects(rot).find(s => tekster(s).includes('Student'));
+        filterSel.value = 'Student';
+        filterSel.utløs('change');
+        sjekk('personfilter: verdien blir den innloggede', lagret?.EllerAv?.[0]?.OgAv?.[0]?.Verdi, INNLOGGET);
+        const typeSel = selects(rot).find(s => tekster(s).includes('den som fyller ut'));
+        sjekk('og valget vises', typeSel?.children.find(o => o.selected)?.value, 'innlogget');
+        sjekk('uten felt over: ikke «et annet felt»', tekster(typeSel), ['fast verdi', 'den som fyller ut']);
+
+        // Bytte til fast verdi tømmer den; tilbake gir den igjen.
+        typeSel.value = 'verdi';
+        typeSel.utløs('change');
+        sjekk('fast verdi: tom', lagret.EllerAv[0].OgAv[0].Verdi, '');
+        const typeSel2 = selects(rot).find(s => tekster(s).includes('den som fyller ut'));
+        typeSel2.value = 'innlogget';
+        typeSel2.utløs('change');
+        sjekk('tilbake: den innloggede', lagret.EllerAv[0].OgAv[0].Verdi, INNLOGGET);
+
+        // Bytte til et filter som ikke tar en person, fjerner den.
+        const filterSel2 = selects(rot).find(s => tekster(s).includes('Student'));
+        filterSel2.value = 'Termin';
+        filterSel2.utløs('change');
+        sjekk('Termin: «den som fyller ut» går ut', lagret.EllerAv[0].OgAv[0].Verdi, '');
+    }
+    {
+        // En lagret $upn vises som valget, ikke som teksten «$upn».
+        const rot = lagNode();
+        byggDNFEditor(rot, { Datakilde: 'Emner', EllerAv: [{ OgAv: [{ Kolonne: 'Student', Operator: '=', Verdi: INNLOGGET }] }] }, {
+            modus: 'faste-data', datakilder: EMNER, feltOptions: FELT, onEndring() {}
+        });
+        const typeSel = selects(rot).find(s => tekster(s).includes('den som fyller ut'));
+        sjekk('lagret: valget er satt', typeSel?.children.find(o => o.selected)?.value, 'innlogget');
+        sjekk('og ingen tekstboks med «$upn»', alle(rot).some(n => n.tagName === 'INPUT' && n.value === INNLOGGET), false);
+    }
+
     console.log(`\n${ok} OK, ${feil} feil`);
     process.exit(feil ? 1 : 0);
 })().catch(e => { console.log('TESTEN KRASJET:', e.stack); process.exit(1); });

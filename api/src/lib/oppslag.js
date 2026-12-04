@@ -280,27 +280,48 @@ async function _hentTeam() {
     return navn.map(n => ({ Tekst: n, Verdi: n }));
 }
 
+/**
+ * Emne-filtrene som tar en PERSON som verdi, typisk `$upn` (den som fyller
+ * ut): emnene hen tar, eller er lærer eller hovedlærer på (04.12.2026).
+ * Uten verdi gir de ingenting, ikke alle emner: et tomt filter på en person
+ * skal ikke bli til hele lista.
+ */
+const EMNE_PERSONFILTRE = ['Student', 'Larer', 'Hovedlarer'];
+
+function _emneValg(e) {
+    // Terminen er med i verdien (03.12.2026). Samme emne finnes i flere
+    // terminer, og med bare «EK-VK» fikk 26V og 27V samme verdi: valgte
+    // man 27V, sto 26V igjen, og studentfilteret hentet begge. Formen
+    // er den studentfilteret er lagret med — se delEmneverdi i
+    // emner-storage.js.
+    const emneId = `${e.EK}-${e.VK}`;
+    return {
+        Tekst: `${e.EK} — ${e.EN} (${e.Termin})`,
+        Verdi: e.Termin ? `${e.Termin}|${emneId}` : emneId,
+        EK: e.EK, VK: e.VK, EN: e.EN,
+        SK: e.SK, SN: e.SN, C: e.C,
+        Termin: e.Termin
+    };
+}
+
 async function _hentEmner(filterbegrep, filterverdi) {
-    // Filter: Termin=X (26H/26V/25H), Campus=X, eller ingen filter
+    // Filter: Termin=X (26H/26V/25H), Campus=X, Student/Larer/Hovedlarer=UPN,
+    // eller ingen filter
+    if (EMNE_PERSONFILTRE.includes(filterbegrep)) {
+        // Uten verdi gir lagringsfunksjonene tom liste.
+        if (filterbegrep === 'Student') {
+            const mine = new Set(await emnerStorage.hentEmneverdierForStudent(String(filterverdi)));
+            if (mine.size === 0) return [];
+            return (await emnerStorage.hentAlleEmnerCachet()).map(_emneValg).filter(v => mine.has(v.Verdi));
+        }
+        const emner = await emnerStorage.hentEmnerForLarer(String(filterverdi), { bareHoved: filterbegrep === 'Hovedlarer' });
+        return emner.map(_emneValg);
+    }
     const opts = {};
     if (filterbegrep === 'Termin' && filterverdi) opts.termin = String(filterverdi);
     if (filterbegrep === 'Campus' && filterverdi) opts.campus = String(filterverdi);
     const alle = await emnerStorage.hentAlleEmner(opts);
-    return alle.map(e => {
-        // Terminen er med i verdien (03.12.2026). Samme emne finnes i flere
-        // terminer, og med bare «EK-VK» fikk 26V og 27V samme verdi: valgte
-        // man 27V, sto 26V igjen, og studentfilteret hentet begge. Formen
-        // er den studentfilteret er lagret med — se delEmneverdi i
-        // emner-storage.js.
-        const emneId = `${e.EK}-${e.VK}`;
-        return {
-            Tekst: `${e.EK} — ${e.EN} (${e.Termin})`,
-            Verdi: e.Termin ? `${e.Termin}|${emneId}` : emneId,
-            EK: e.EK, VK: e.VK, EN: e.EN,
-            SK: e.SK, SN: e.SN, C: e.C,
-            Termin: e.Termin
-        };
-    });
+    return alle.map(_emneValg);
 }
 
 // Filterbegrep i skjemadefinisjonene → filterkategori i FilterStudent-tabellen
