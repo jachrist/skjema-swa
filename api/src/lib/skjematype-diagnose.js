@@ -30,6 +30,7 @@
  */
 const { finnFeltViaRef, finnFeltViaId } = require('./placeholder');
 const feltperson = require('./feltperson');
+const { lederFor, LEDERE } = require('./innsenders-leder');
 const { harAvhengighet, fristFor, finnBeslutningsvalg, erOmpussValg, stegSomVentesPaa } = require('./behandling');
 const { samleRefererteFelter, stegnummerFraRef } = require('./vilkar');
 
@@ -532,14 +533,31 @@ function sjekkFrist(steg, nr, funn) {
 /** Har steget i det hele tatt noen som kan behandle det? */
 function sjekkMottakere(steg, nr, funn, def) {
     const innsender = steg?.InnsenderBehandler === true;
+    const leder = lederFor(steg);
     const antall = (steg?.Personer || []).length
         + (steg?.Roller || []).length
         + (steg?.Team || []).length
-        + (innsender ? 1 : 0);
+        + (innsender ? 1 : 0)
+        + (leder ? 1 : 0);
     if (antall === 0) {
         funn.push({
             alvor: 'feil', kode: 'steg.ingen-behandlere', sted: stedFor(steg, nr, ''),
-            melding: 'Steget har hverken personer, roller, team eller innsenderen. Ingen kan behandle det.'
+            melding: 'Steget har hverken personer, roller, team, innsenderen eller innsenderens leder. Ingen kan behandle det.'
+        });
+    }
+    if (steg?.InnsendersLeder && !leder) {
+        funn.push({
+            alvor: 'feil', kode: 'steg.ukjent-leder', sted: stedFor(steg, nr, ''),
+            melding: `«${steg.InnsendersLeder}» er ikke en leder i HR. Gyldige: ${LEDERE.join(', ')}.`
+        });
+    }
+    // En ekstern står ikke i HR. Er lederen eneste behandler, avsluttes
+    // saken som «Ikke behandlet» for alle eksterne — se innsenders-leder.js.
+    if (leder && def?.EksternTilgang === true && antall === 1) {
+        funn.push({
+            alvor: 'advarsel', kode: 'steg.leder-ekstern', sted: stedFor(steg, nr, ''),
+            melding: 'Innsenderens leder er eneste behandler, men skjematypen tar imot eksterne innsendere. '
+                + 'En ekstern har ingen leder i HR, og saken avsluttes som «Ikke behandlet».'
         });
     }
     // Innsenderen legges bare til når hen er innlogget — se

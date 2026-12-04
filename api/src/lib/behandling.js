@@ -140,6 +140,12 @@ function stegSomVentesPaa(steg, alleSteg) {
 }
 
 function beregnAktiveSteg(skjema) {
+    // En avsluttet sak har ingen aktive steg. Før 04.12.2026 var det alltid
+    // sant av seg selv (status 5 krevde at alle steg var ferdige). En sak som
+    // avsluttes «Ikke behandlet» (lib/innsenders-leder.js) har steg uten
+    // beslutning, og uten denne linja ville de blitt varslet, purret og
+    // kunnet avgjøres etter at saken var lukket.
+    if (Number(skjema?.Skjema_status) === 5) return [];
     const behandling = skjema?.Behandling || [];
     const aktive = [];
     for (const steg of behandling) {

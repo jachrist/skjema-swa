@@ -176,6 +176,7 @@ function behandlere(steg) {
     for (const r of (steg?.Roller || [])) deler.push(String(r?.Rolle ? `${r.Rolle}${r.Omfang ? `(${r.Omfang})` : ''}` : r));
     for (const t of (steg?.Team || [])) deler.push(`Team: ${String(t)}`);
     if (steg?.InnsenderBehandler) deler.push('innsenderen');
+    if (steg?.InnsendersLeder) deler.push(`innsenderens leder (${steg.InnsendersLeder})`);
     return deler;
 }
 

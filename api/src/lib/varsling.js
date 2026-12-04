@@ -1007,7 +1007,9 @@ function ferdigKontekst(skjema, skjematype, lenke) {
     return byggKontekst({
         skjema, skjematype, lenke,
         steg: utfall ? { Stegnavn: utfall.steg } : null,
-        beslutningTekst: utfall?.tekst || null,
+        // Avsluttet uten behandler (lib/innsenders-leder.js): samme ord som
+        // registeret bruker for en sak uten beslutning.
+        beslutningTekst: utfall?.tekst || (skjema?.IkkeBehandlet ? 'Ikke behandlet' : null),
         kommentar: utfall?.kommentar || null
     });
 }

@@ -433,6 +433,7 @@
 
         function rendrer(skjematype, skjema) {
             behandlereForSteg = skjema._behandlere || {};
+            skjemaAvsluttet = Number(skjema.Skjema_status) === 5;
             document.getElementById('tittel').textContent = skjematype.Skjema_navn || 'Skjema';
             document.title = `${skjematype.Skjema_navn || 'Skjema'} — ${skjema.Skjema_id}`;
 
@@ -547,6 +548,9 @@
         // Settes av rendrer() fra skjemaets `_behandlere`. Modulnivå fordi
         // byggBehandlingVisning bare får behandlingslista.
         let behandlereForSteg = {};
+        // En avsluttet sak med et steg uten beslutning er «Ikke behandlet»
+        // (lib/innsenders-leder.js), ikke «Venter».
+        let skjemaAvsluttet = false;
 
         function byggBehandlingVisning(behandling) {
             const div = document.createElement('div');
@@ -701,6 +705,7 @@
         // i tre eksemplarer med ulikt innhold.
         function tolkStatus(steg) {
             const b = Number(steg.Beslutning || 0);
+            if (b === 0 && skjemaAvsluttet) return { tekst: 'Ikke behandlet', farge: '#8e8e93' };
             if (b === 0) return { tekst: 'Venter', farge: '#ff9500' };
             const u = samletUtfall(steg);
             return { tekst: u.tekst || `Beslutning ${b}`, farge: u.farge };
