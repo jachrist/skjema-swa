@@ -33,6 +33,11 @@
     her. Studentene og lærerne i dev ligger i FHSMasterdata-repoet:
     <FHSMasterdata>\testdata\testbrukere-dev.json.
 
+.PARAMETER Tenant
+    Tenanten kontoene opprettes i. Standard er domenet i UPN-ene (for
+    testbrukere-dev.json: jccodevel.onmicrosoft.com), så innloggingen går dit
+    uansett hvilken konto PowerShell sist var logget inn med.
+
 .EXAMPLE
     .\opprett-testbrukere.ps1 -Torrkjor
     .\opprett-testbrukere.ps1
@@ -50,6 +55,7 @@ param(
     [securestring]$Passord,
     [string]$Gruppe = 'FHS-Testbrukere',
     [string]$BrukerFil = (Join-Path $PSScriptRoot 'brukere.json'),
+    [string]$Tenant,
     [switch]$Torrkjor,
     [switch]$Fjern
 )
@@ -113,14 +119,18 @@ if ($mangler) {
 foreach ($m in 'Microsoft.Graph.Authentication', 'Microsoft.Graph.Users', 'Microsoft.Graph.Groups') {
     Import-Module -Name $m -RequiredVersion $graphVersjon -ErrorAction Stop
 }
-# Get-MgDomain (domenesjekken under) bor i en egen modul. Den lastes bare
-# hvis den finnes i samme versjon; ellers hoppes sjekken over.
-$harDomenemodul = [bool](Get-Module -ListAvailable -Name Microsoft.Graph.Identity.DirectoryManagement |
-    Where-Object Version -eq $graphVersjon)
-if ($harDomenemodul) {
-    Import-Module -Name Microsoft.Graph.Identity.DirectoryManagement -RequiredVersion $graphVersjon -ErrorAction Stop
+
+# Alle kontoene skal i samme domene, og innloggingen går til tenanten som eier
+# det. Uten -TenantId logger Connect-MgGraph inn der PowerShell sist var, og
+# det kan være en helt annen tenant.
+$domener = @($brukere | ForEach-Object { ($_.UPN -split '@')[1] } | Sort-Object -Unique)
+if ($domener.Count -ne 1) {
+    Write-Host "UPN-ene i fila har flere domener: $($domener -join ', '). Én tenant per kjøring." -ForegroundColor Red
+    exit 1
 }
-Connect-MgGraph -Scopes 'User.ReadWrite.All', 'Group.ReadWrite.All' -NoWelcome
+$domene = $domener[0]
+if (-not $Tenant) { $Tenant = $domene }
+Connect-MgGraph -TenantId $Tenant -Scopes 'User.Read', 'User.ReadWrite.All', 'Group.ReadWrite.All' -NoWelcome
 
 $kontekst = Get-MgContext
 Skriv-Tittel 'Tenant'
@@ -129,22 +139,32 @@ Skriv-Steg "Tenant        : $($kontekst.TenantId)"
 Skriv-Steg "Brukere i fila : $($brukere.Count)"
 if ($Torrkjor) { Skriv-Advar 'TØRRKJØRING — ingenting endres' }
 
-# Domenet i UPN-ene må være verifisert i tenanten, ellers avvises hver eneste
-# oppretting med en melding som ikke sier hvorfor.
-$domene = ($brukere[0].UPN -split '@')[1]
-$verifiserte = $null
-if ($harDomenemodul) {
-    $verifiserte = (Get-MgDomain -ErrorAction SilentlyContinue | Where-Object { $_.IsVerified }).Id
-} else {
-    Skriv-Advar "Microsoft.Graph.Identity.DirectoryManagement $graphVersjon mangler — hopper over domenesjekken"
+# Domenet i UPN-ene må være verifisert i tenanten vi er logget inn i. Ellers
+# er det feil tenant, eller hver oppretting avvises med en melding som ikke
+# sier hvorfor. Sjekken stopper skriptet hvis den ikke kan gjøres: å opprette
+# kontoer i feil tenant er verre enn å ikke opprette dem.
+#
+# Domenene leses fra /organization med Invoke-MgGraphRequest, som bor i
+# Authentication-modulen. Get-MgDomain krever en egen modul i samme versjon,
+# og den kunne ikke lastes (04.12.2026).
+try {
+    $org = Invoke-MgGraphRequest -Method GET -Uri 'v1.0/organization?$select=displayName,verifiedDomains' -ErrorAction Stop
+    $verifiserte = @($org.value | ForEach-Object { $_.verifiedDomains } | ForEach-Object { $_.name })
+    $tenantNavn = ($org.value | Select-Object -First 1).displayName
+} catch {
+    Write-Host "Kunne ikke lese domenene i tenanten: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "  Stopper: uten den sjekken vet skriptet ikke om det er i riktig tenant."
+    exit 1
 }
-if ($verifiserte -and $domene -notin $verifiserte) {
+Skriv-Steg "Tenantnavn    : $tenantNavn"
+if ($domene -notin $verifiserte) {
     Write-Host ""
     Write-Host "Domenet '$domene' er ikke verifisert i denne tenanten." -ForegroundColor Red
     Write-Host "  Verifiserte domener: $($verifiserte -join ', ')"
-    Write-Host "  Endre domenet i generer.js og kjør den på nytt, eller verifiser domenet."
+    Write-Host "  Er det feil tenant, angi riktig med -Tenant. Ellers: endre domenet i generatoren, eller verifiser det."
     exit 1
 }
+Skriv-Ok "Domenet $domene er verifisert her"
 
 # ---------- fjerning ----------
 if ($Fjern) {
