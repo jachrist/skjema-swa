@@ -29,6 +29,12 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   - **Oppgavelista og nøkkelkalenderen** velger lager i `lib/delt-lager.js`:
     den delte SAS-en hvis `TODO_STORAGE_CONNECTION_STRING` er satt, ellers
     miljøets eget lager — og da er listene lokale for miljøet.
+- **FS-dataene** hentes av FS-jobben (`lib/refresh-fs.js`), fra FS selv eller
+  fra FHSMasterdata (`FS_KILDE=masterdata`, `lib/fs-fra-masterdata.js`, steg C
+  i `docs/FORSLAG-MASTERDATA.md`). FHSMasterdata-radene gjøres om til FS sin
+  form, så omformingen og skrivingen står ett sted. Kolonnene som leses, er
+  kontrakten i FHSMasterdata (`skjema-kontrakt.js`), og de to listene endres
+  sammen.
 - **Hemmeligheter:** app settings på Function App-en, som
   `@Microsoft.KeyVault(...)`-referanser plattformen løser — koden slår ikke opp
   i Key Vault selv. Hvilke som er referanser og hvilke som settes direkte,

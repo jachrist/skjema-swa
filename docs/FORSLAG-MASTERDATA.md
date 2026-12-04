@@ -341,7 +341,7 @@ fra FHSMasterdata.
 
 | Steg | Hva | Hvor | Merkes for brukerne |
 |---|---|---|---|
-| A | LU og kontrakten (PR #25) | FHSMasterdata | Ingenting |
+| A | LU og kontrakten (PR #25), testbrukerne (PR #26) | FHSMasterdata | Ingenting |
 | B | Leserolle per tabell for Skjemas identitet, dev først | Azure | Ingenting |
 | C | `refresh-fs` leser FHSMasterdata bak en bryter (`FS_KILDE=masterdata`), skriver samme tabeller som i dag. Prøves i dev mot de syntetiske dataene, med testbrukerne som studenter og lærere; FS-hemmelighetene fjernes så fra dev | Skjema | Dev har oppdiktede studenter og emner i stedet for ekte |
 | D | Bytt i prod når FHSMasterdata prod er oppe. FS-hemmelighetene og FS-koden fjernes fra Skjema | Skjema | Ingenting |
@@ -350,6 +350,48 @@ fra FHSMasterdata.
 | G | HR: `Ansatte` og `Enheter` kopieres fra FHSMasterdata | Begge | Ansatte og enheter i nedtrekk og punktnotasjon |
 
 C og D kan gå før E. F trenger E, fordi `.Felt` slås opp gjennom `finn`.
+
+### Steg C: slik slås det på i dev
+
+Koden kom 04.12.2026 (`lib/fs-fra-masterdata.js`). Radene i FHSMasterdata gjøres
+om til samme form som FS-svarene og går gjennom den samme omformingen og
+skrivingen som før. `api/test/fs-fra-masterdata.test.js` krever at de samme
+dataene gir de samme radene fra begge kildene. Er siste vellykkede FS-import i
+FHSMasterdata eldre enn 26 timer, eller feilet, feiler jobben før noe skrives,
+og Skjema beholder dataene den har.
+
+1. **Leserollen** (steg B), per tabell, for Skjema dev sin identitet:
+
+   ```powershell
+   $mi = az identity show -n mi-skjema-3-dev -g rg-skjema-3-dev --query principalId -o tsv
+   $sa = az storage account show -n stfhsmddatadev -g rg-fhsmasterdata-dev --query id -o tsv
+   foreach ($t in 'Emner','Undervisning','Studieretter','Laerere','Importstatus') {
+     az role assignment create --assignee-object-id $mi --assignee-principal-type ServicePrincipal `
+       --role "Storage Table Data Reader" --scope "$sa/tableServices/default/tables/$t" --output none
+   }
+   Remove-Variable mi, sa
+   ```
+
+2. **App settings** på `fa-skjema-3-dev`:
+
+   | Navn | Verdi |
+   |---|---|
+   | `FS_KILDE` | `masterdata` |
+   | `MASTERDATA_ACCOUNT_NAME` | `stfhsmddatadev` |
+   | `REFRESH_FS_SCHEDULE` | `0 20 4 * * *` (etter FS-importen i FHSMasterdata klokka 04) |
+
+3. **Deploy Skjema dev**, og kjør FS-jobben med «Kjør nå» under
+   Administrasjon. Hendelsen `refresh-fs.oppdatert` skal si «fra
+   FHSMasterdata», og statusraden `FS-Emner` har `Datakilde = masterdata`.
+   Studentene og lærerne i `testdata/TESTBRUKERE.md` i FHSMasterdata finnes
+   da i nedtrekkene.
+
+4. **Når det virker:** fjern `FS_API_URL`, `FS_API_USER`, `FS_API_PASSWORD`
+   og `FS_EIER_ORG_KODE` fra app settings i dev, og secretene fra Key Vault i
+   dev. Da har dev ingen vei til ekte FS-data.
+
+Tilbake til FS: sett `FS_KILDE` til `fs` (eller fjern den) og kjør jobben.
+Det krever at FS-hemmelighetene fortsatt står.
 
 ---
 

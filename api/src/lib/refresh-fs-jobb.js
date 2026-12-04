@@ -58,12 +58,15 @@ async function kjorRefreshFs({ kilde, log = () => {} } = {}) {
             Status: 'ok', Ferdig: new Date().toISOString(),
             VarighetSekunder: res.varighetSekunder,
             Terminer: (res.terminer || []).join(','),
+            // Hvor dataene kom fra: «fs» eller «masterdata» (FS_KILDE). Settes
+            // alltid, så «gammel kode» og «FS» ikke ser like ut i panelet.
+            Datakilde: res.kilde || 'fs',
             SistFeil: ''
         });
         hendelser.logg({
             Type: 'refresh-fs.oppdatert', Aktor: kilde,
             ObjektType: 'fs', ObjektId: 'FS',
-            Melding: `Oppdaterte FS-data på ${res.varighetSekunder}s`
+            Melding: `Oppdaterte FS-data fra ${res.kilde === 'masterdata' ? 'FHSMasterdata' : 'FS'} på ${res.varighetSekunder}s`
                 + (res.terminer?.length ? ` (terminer: ${res.terminer.join(', ')})` : ''),
             Detaljer: res
         });

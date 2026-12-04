@@ -25,6 +25,8 @@ const OFFENTLIGE_ENV = [
     // krever admin.
     'AZURE_CLIENT_ID',
     'FS_API_URL', 'FS_EIER_ORG_KODE', 'ADMIN_UPNS', 'ADMIN_VARSEL_EPOST',
+    // Hvor FS-jobben henter fra, og kontoen til FHSMasterdata (steg C).
+    'FS_KILDE', 'MASTERDATA_ACCOUNT_NAME',
     // Hvor backupen lastes opp. Ikke hemmelig, og det som oftest er feil
     // konfigurert når kopien ikke dukker opp der noen leter etter den.
     'BACKUP_SHAREPOINT_SITE', 'BACKUP_SHAREPOINT_BIBLIOTEK', 'BACKUP_SHAREPOINT_MAPPE',

@@ -118,6 +118,20 @@ function tabellKlient(tabellNavn) {
     return klientI(miljoetsLager(), tabellNavn);
 }
 
+/**
+ * En tabell på en ANNEN konto i samme tenant, med miljøets identitet.
+ *
+ * Til FHSMasterdata (`fs-fra-masterdata.js`): samme tenant og ressursgruppe,
+ * og Skjemas identitet har «Storage Table Data Reader» på hver tabell den
+ * leser — ikke på kontoen. Bare lesing: tabellen opprettes aldri herfra.
+ *
+ * Identiteten er miljøets (`AZURE_CLIENT_ID` via `lagringsvalg()`). Lokalt,
+ * uten managed identity, finner SDK-en `az login`.
+ */
+function tabellKlientIKonto(konto, tabellNavn) {
+    return klientI(lagerFraIdentitet({ konto, klientId: lagringsvalg().klientId }), tabellNavn);
+}
+
 async function sikreTabell(tabellNavn) {
     return sikreI(miljoetsLager(), tabellNavn);
 }
@@ -148,7 +162,7 @@ function glemOpprettelseIMiljoet(tabellNavn) {
 // i hver sin modul.
 
 module.exports = {
-    tabellKlient, sikreTabell,
+    tabellKlient, sikreTabell, tabellKlientIKonto,
     tabellKlientFra, sikreTabellFra,
     glemOpprettelse, glemOpprettelseIMiljoet, odata
 };
