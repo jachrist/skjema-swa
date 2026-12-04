@@ -168,6 +168,25 @@ app.http('mineSkjematyper', {
                     oppfortSomEier.has(String(t.id))))
                 .sort((a, b) => (a.Skjema_navn || '').localeCompare(b.Skjema_navn || '', 'nb'));
 
+            // Plasser igjen, bare for skjematyper med en samlet grense — én
+            // telling per slik type, ikke for alle. Et fullt skjema kan ikke
+            // fylles ut fra kortet; eieren ser fortsatt kortet og registeret.
+            await Promise.all(resultat.map(async (kort) => {
+                const st = filtrertPåFase.find(t => String(t.id) === String(kort.Skjematype_id));
+                const grense = svargrense.totalgrenseFor(st?.JSON || null);
+                if (grense === 0) return;
+                try {
+                    const innsendt = await forekomstStorage.tellInnsendinger(kort.Skjematype_id);
+                    const dom = svargrense.sjekkTotal({ grense, antallInnsendt: innsendt });
+                    kort.MaksInnsendinger = grense;
+                    kort.PlasserIgjen = dom.plasserIgjen;
+                    if (!dom.ok) { kort.Fullt = true; kort.KanFylle = false; }
+                } catch (e) {
+                    // Tellingen er en opplysning; sperren står i lagreSkjema.
+                    context.log(`skjematyper: kunne ikke telle innsendinger på ${kort.Skjematype_id} — ${e.message}`);
+                }
+            }));
+
             return { jsonBody: resultat };
         } catch (e) {
             context.log('skjematyper GET FEIL:', e.message, e.stack);
@@ -343,8 +362,29 @@ app.http('kanSvarePaaSkjematype', {
                 };
             }
 
+            // Plasser igjen (MaksInnsendinger). Samme regel og melding som
+            // lagreSkjema. Skjemaet som åpnes (`unntatt`) holdes utenfor
+            // tellingen: den som ser på sitt eget innsendte svar har sin plass,
+            // og lagreSkjema slipper det igjennom (ingen ny innsending).
+            const unntattSkjemaId = request.query.get('unntatt') || null;
+            const totalgrense = svargrense.totalgrenseFor(st.JSON || null);
+            let plasserIgjen = null;
+            if (totalgrense > 0) {
+                const innsendt = await forekomstStorage.tellInnsendinger(skjematypeId, { unntattSkjemaId });
+                const totalDom = svargrense.sjekkTotal({ grense: totalgrense, antallInnsendt: innsendt });
+                plasserIgjen = totalDom.plasserIgjen;
+                if (!totalDom.ok) {
+                    return {
+                        jsonBody: {
+                            grense: 0, brukt: 0, kanSvare: false, fullt: true,
+                            plasserIgjen: 0, melding: totalDom.melding
+                        }
+                    };
+                }
+            }
+
             const grense = svargrense.grenseFor(st.JSON || null);
-            if (grense === 0) return { jsonBody: { grense: 0, brukt: 0, kanSvare: true } };
+            if (grense === 0) return { jsonBody: { grense: 0, brukt: 0, kanSvare: true, plasserIgjen } };
 
             // Samme tre autentiseringsveier som resten av skjema-API-et, med
             // reglene fra ekstern-auth.js.
@@ -362,7 +402,6 @@ app.http('kanSvarePaaSkjematype', {
             // den som åpner sitt eget innsendte svar på nytt blitt avvist av
             // sin egen stemme — `lagreSkjema` slipper den gjennom (det er
             // ingen NY innsending), og de to må si det samme.
-            const unntattSkjemaId = request.query.get('unntatt') || null;
             const identiteter = svargrense.identiteterFor(innsenderId, process.env.HASH_SALT || '');
             const brukt = await forekomstStorage.tellSvarFraBruker(
                 skjematypeId, identiteter, { unntattSkjemaId });
@@ -370,7 +409,7 @@ app.http('kanSvarePaaSkjematype', {
             return {
                 jsonBody: {
                     grense: dom.grense, brukt: dom.brukt,
-                    kanSvare: dom.ok, melding: dom.melding || ''
+                    kanSvare: dom.ok, melding: dom.melding || '', plasserIgjen
                 }
             };
         } catch (e) {

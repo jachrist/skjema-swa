@@ -54,6 +54,7 @@ på et felt som ikke finnes lenger.
 |---|---|---|
 | **Perioder** (`Tilgjengelighetsperioder`) | Én eller flere `Fra`–`Til`-datoer | Utenfor periodene kan bare eiere se skjemaet. Ingen perioder = alltid tilgjengelig |
 | **Maks antall svar per person** (`MaksSvarPerBruker`) | Heltall, `0` = ubegrenset | For avstemninger og valg: `1` gir én stemme per person. Gjelder alle, også eiere og admin. Mellomlagrede utkast teller ikke |
+| **Maks antall innsendinger** (`MaksInnsendinger`) | Heltall, `0` = ubegrenset | For påmeldinger med et begrenset antall plasser. Når grensen er nådd, kan ingen flere sende inn; kortet viser «Fullt», ellers «N av M plasser igjen». Alle innsendte teller, også avsluttede og avslåtte — slett saken for å frigjøre en plass. Mellomlagrede utkast teller ikke |
 
 ---
 
