@@ -1,6 +1,7 @@
 <#
 .SYNOPSIS
-    Oppretter de syntetiske testbrukerne fra brukere.json i Entra ID.
+    Oppretter syntetiske testbrukere i Entra ID, fra brukere.json eller fra
+    fila i -BrukerFil (testbrukere-dev.json i FHSMasterdata).
 
 .DESCRIPTION
     Rolle- og teamlogikken kan ikke testes med én bruker. Dette skriptet lager
@@ -27,6 +28,11 @@
     Slett testbrukerne og gruppa igjen. Femti kontoer du ikke blir kvitt er
     et problem i seg selv.
 
+.PARAMETER BrukerFil
+    JSON-lista med UPN, Fornavn, Etternavn og Navn. Standard er brukere.json
+    her. Studentene og lærerne i dev ligger i FHSMasterdata-repoet:
+    <FHSMasterdata>\testdata\testbrukere-dev.json.
+
 .EXAMPLE
     .\opprett-testbrukere.ps1 -Torrkjor
     .\opprett-testbrukere.ps1
@@ -36,8 +42,8 @@
     Krever Microsoft.Graph-modulen og en konto som kan opprette brukere og
     grupper — User Administrator eller Global Administrator.
 
-    Brukerne trenger ingen lisens. De skal befolke roller og den syntetiske
-    team-cachen i skjemaløsningen, ikke brukes i Teams eller e-post.
+    Skriptet gir ingen lisens. Studentene og lærerne fra FHSMasterdata trenger
+    en med postkasse for å få varslingene; de i brukere.json trenger ingen.
 #>
 [CmdletBinding()]
 param(
@@ -67,7 +73,12 @@ if (-not (Get-Module -ListAvailable -Name Microsoft.Graph.Users)) {
     exit 1
 }
 if (-not (Test-Path $BrukerFil)) {
-    Write-Host "Fant ikke $BrukerFil. Kjør 'node testdata/generer.js' først." -ForegroundColor Red
+    Write-Host "Fant ikke $BrukerFil (lest fra $((Get-Location).Path))." -ForegroundColor Red
+    if ($PSBoundParameters.ContainsKey('BrukerFil')) {
+        Write-Host "  Sjekk stien. testbrukere-dev.json ligger i FHSMasterdata-repoet, under testdata."
+    } else {
+        Write-Host "  Kjør 'node testdata/generer.js' først."
+    }
     exit 1
 }
 
@@ -77,7 +88,38 @@ if (-not $brukere -or $brukere.Count -eq 0) {
     exit 1
 }
 
-Import-Module Microsoft.Graph.Users, Microsoft.Graph.Groups -ErrorAction Stop
+# Graph-modulene krever NØYAKTIG samme versjon av Microsoft.Graph.Authentication
+# som seg selv. Er flere versjoner installert, eller en annen allerede lastet i
+# økta, feiler Import-Module med «The required module ... is not loaded». Velg
+# derfor versjonen til Users og last alle i den, Authentication først.
+$graphVersjon = (Get-Module -ListAvailable -Name Microsoft.Graph.Users |
+    Sort-Object Version -Descending | Select-Object -First 1).Version
+$lastetAuth = Get-Module -Name Microsoft.Graph.Authentication
+if ($lastetAuth -and $lastetAuth.Version -ne $graphVersjon) {
+    Write-Host "Microsoft.Graph.Authentication $($lastetAuth.Version) er allerede lastet i denne økta," -ForegroundColor Red
+    Write-Host "  men Microsoft.Graph.Users $graphVersjon krever $graphVersjon. Kjør skriptet i et nytt PowerShell-vindu."
+    exit 1
+}
+$mangler = @('Microsoft.Graph.Authentication', 'Microsoft.Graph.Users', 'Microsoft.Graph.Groups') | Where-Object {
+    -not (Get-Module -ListAvailable -Name $_ | Where-Object Version -eq $graphVersjon)
+}
+if ($mangler) {
+    Write-Host "Microsoft.Graph.Users er versjon $graphVersjon, men disse mangler i samme versjon: $($mangler -join ', ')" -ForegroundColor Red
+    Write-Host "  Installer dem med:"
+    foreach ($m in $mangler) { Write-Host "  Install-Module $m -RequiredVersion $graphVersjon -Scope CurrentUser" }
+    Write-Host "  eller oppdater alt med:  Update-Module Microsoft.Graph"
+    exit 1
+}
+foreach ($m in 'Microsoft.Graph.Authentication', 'Microsoft.Graph.Users', 'Microsoft.Graph.Groups') {
+    Import-Module -Name $m -RequiredVersion $graphVersjon -ErrorAction Stop
+}
+# Get-MgDomain (domenesjekken under) bor i en egen modul. Den lastes bare
+# hvis den finnes i samme versjon; ellers hoppes sjekken over.
+$harDomenemodul = [bool](Get-Module -ListAvailable -Name Microsoft.Graph.Identity.DirectoryManagement |
+    Where-Object Version -eq $graphVersjon)
+if ($harDomenemodul) {
+    Import-Module -Name Microsoft.Graph.Identity.DirectoryManagement -RequiredVersion $graphVersjon -ErrorAction Stop
+}
 Connect-MgGraph -Scopes 'User.ReadWrite.All', 'Group.ReadWrite.All' -NoWelcome
 
 $kontekst = Get-MgContext
@@ -90,7 +132,12 @@ if ($Torrkjor) { Skriv-Advar 'TØRRKJØRING — ingenting endres' }
 # Domenet i UPN-ene må være verifisert i tenanten, ellers avvises hver eneste
 # oppretting med en melding som ikke sier hvorfor.
 $domene = ($brukere[0].UPN -split '@')[1]
-$verifiserte = (Get-MgDomain -ErrorAction SilentlyContinue | Where-Object { $_.IsVerified }).Id
+$verifiserte = $null
+if ($harDomenemodul) {
+    $verifiserte = (Get-MgDomain -ErrorAction SilentlyContinue | Where-Object { $_.IsVerified }).Id
+} else {
+    Skriv-Advar "Microsoft.Graph.Identity.DirectoryManagement $graphVersjon mangler — hopper over domenesjekken"
+}
 if ($verifiserte -and $domene -notin $verifiserte) {
     Write-Host ""
     Write-Host "Domenet '$domene' er ikke verifisert i denne tenanten." -ForegroundColor Red
@@ -213,9 +260,9 @@ if (-not $Torrkjor) {
 
   Entra ID → Protection → Conditional Access.
 
-  Testbrukerne har ingen lisens, og trenger det ikke — de skal befolke roller
-  og team-cachen i skjemaløsningen, ikke brukes i Teams eller e-post.
+  Skriptet gir ingen lisens. Skal kontoene få varslinger (studentene og
+  lærerne fra FHSMasterdata), må de få en lisens med postkasse.
 
-  Rydd opp med:  .\opprett-testbrukere.ps1 -Fjern
+  Rydd opp med:  .\opprett-testbrukere.ps1 -Fjern  (med samme -BrukerFil)
 "@
 }
