@@ -34,6 +34,8 @@ const FORMAT_MAP = {
     'Fodselsnummer': 'tekst',
     'Kontonummer': 'tekst',
     'Postnummer': 'tekst',
+    // Stedsnavnet (Svar[0]); koordinatene følger i datauttrekket.
+    'Sted': 'tekst',
     'Skala': 'tall',
     'Flervalg-dropdown': 'tekst',
     'Flervalg-knapper': 'tekst'

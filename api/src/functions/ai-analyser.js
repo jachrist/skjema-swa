@@ -95,6 +95,7 @@ Regler:
    - "Opplasting": Filopplasting
    - "Dato", "Tidspunkt": For dato-/klokkeslett-felter
    - "E-post", "Fodselsnummer", "Kontonummer", "Postnummer": For spesifikke formatkontroller
+   - "Sted": Stedsnavn med posisjon (koordinater), f.eks. «Sted for hendelsen»
 3. Sett Max_valg for Flervalg-knapper (1 for enkeltvalg, høyere for flervalg)
 4. Sett Obligatorisk: true for felt som ser påkrevde ut (markert med * eller "påkrevd")
 5. Nummerer felter med "01", "02", osv. per seksjon

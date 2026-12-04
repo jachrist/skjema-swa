@@ -12,7 +12,7 @@ Tilgangen avgjøres i to lag, og tabellene under viser begge:
 * **Handleren** avgjør resten. Hvert endepunkt har minst én vakt her; se
   `docs/SIKKERHET-OG-ARKITEKTUR.md` for hva hver vakt innebærer.
 
-148 endepunkter, hvorav 32 er anonyme i gatewayen.
+149 endepunkter, hvorav 32 er anonyme i gatewayen.
 
 ## Anonyme i gatewayen
 
@@ -147,6 +147,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/skjematyper/{id}/kan-svare` | GET | authenticated | innlogget, otp |
 | `/api/skjematyper/pakke/eksport` | GET | authenticated | admin, innlogget |
 | `/api/skjematyper/pakke/import` | POST | authenticated | admin, innlogget |
+| `/api/sted/navn` | GET | authenticated | innlogget |
 | `/api/system/info` | GET | authenticated | admin, innlogget |
 | `/api/team-synk` | GET | authenticated | admin, innlogget |
 | `/api/team-synk` | POST | authenticated | admin, innlogget |

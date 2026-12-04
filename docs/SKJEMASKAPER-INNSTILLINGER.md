@@ -137,6 +137,7 @@ Bare visning for skjemaskaperen. Estimat og rapportering settes av admin
 | **Fodselsnummer** | — | Kontrollsiffer sjekkes |
 | **Kontonummer** | — | Kontrollsiffer sjekkes |
 | **Postnummer** | — | Søk i postnummerregisteret, poststed fylles ut |
+| **Sted** | — | Stedsnavn og posisjon. «📍 Bruk min posisjon» henter koordinatene fra mobil/iPad (bare når brukeren trykker; nettleseren spør om lov), eller de skrives inn som «59.91273, 10.74609». Navneforslag fra Kartverket, MGRS og nøyaktighet vises, med lenke til Norgeskart. Lagres som navn, breddegrad, lengdegrad (WGS84), nøyaktighet og MGRS; datauttrekket gir egne kolonner for dem. Plassholdere og vilkår på feltet ser stedsnavnet |
 | **Dato** | — | Datovelger |
 | **Tidspunkt** | — | Klokkeslett |
 | **Skala** | Alternativer med **nummer** og tekst | Rad med tall. Tekst vises der den er satt, typisk på endepunktene |
