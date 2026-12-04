@@ -127,3 +127,17 @@ avslørt feil før.
 `Sjef` og `Verneombud` finnes med **samme rollenavn på ulikt omfang**. Det er
 den kombinasjonen som skiller en riktig rolleoppslag fra en som bare matcher på
 navn.
+
+## Studenter og lærere
+
+De 50 her er ansatte. Studenter og lærere i dev kommer fra de syntetiske
+FS-dataene i FHSMasterdata, der 20 oppdiktede studenter og seks av de 50 kan
+logge inn. Oversikten står i `testdata/TESTBRUKERE.md` der, og studentkontoene
+opprettes med det samme skriptet:
+
+```powershell
+.\testdata\opprett-testbrukere.ps1 -BrukerFil ..\FHSMasterdata\testdata\testbrukere-dev.json
+```
+
+De vises i Skjema når Skjema dev henter FS fra FHSMasterdata (steg C i
+`docs/FORSLAG-MASTERDATA.md`).
