@@ -130,14 +130,17 @@ navn.
 
 ## Studenter og lærere
 
-De 50 her er ansatte. Studenter og lærere i dev kommer fra de syntetiske
-FS-dataene i FHSMasterdata, der 20 oppdiktede studenter og seks av de 50 kan
-logge inn. Oversikten står i `testdata/TESTBRUKERE.md` der, og studentkontoene
+De 50 her (`@jcconsulting.no`) brukes ikke lenger (04.12.2026): testbrukerne i
+dev er i `jccodevel.onmicrosoft.com`, der påloggingsappen er og varslingene kan
+prøves. Studenter og lærere kommer fra de syntetiske dataene i FHSMasterdata,
+der én student per program og hovedlærerne deres har UPN i jccodevel, med de
+genererte navnene. Oversikten står i `testdata/TESTBRUKERE.md` der, og kontoene
 opprettes med det samme skriptet:
 
 ```powershell
 .\testdata\opprett-testbrukere.ps1 -BrukerFil ..\FHSMasterdata\testdata\testbrukere-dev.json
 ```
 
-De vises i Skjema når Skjema dev henter FS fra FHSMasterdata (steg C i
-`docs/FORSLAG-MASTERDATA.md`).
+Skriptet gir ingen lisens; kontoene trenger en med postkasse for å få
+varslingene. De vises i Skjema når Skjema dev henter FS fra FHSMasterdata
+(steg C i `docs/FORSLAG-MASTERDATA.md`).
