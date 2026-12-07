@@ -126,6 +126,27 @@ const leser = ({ status = OK, ansatte = RA_ANSATTE, enheter = RA_ENHETER } = {})
     sjekk('overordnede som JSON-liste av strenger', data.enheter[2].OverordnedeOrgLedd, '["110","100"]');
     sjekk('ugyldig liste blir tom, ikke en feil', data.enheter[3].OverordnedeOrgLedd, '[]');
 
+    // ---------- 2b. testdomenet i dev ----------
+    sjekk('uten HR_TESTDOMENE: ingen omskriving, og feltet står', data.testdomene, null);
+    const dev = await md.hent({ leser: leser(), naa, env: { HR_TESTDOMENE: '@JCcodevel.onmicrosoft.com' }, miljo: 'dev' });
+    const devOla = dev.ansatte.find(a => a.Fornavn === 'Ola');
+    sjekk('dev: den ansattes e-post', devOla.Epost, 'ola@jccodevel.onmicrosoft.com');
+    sjekk('dev: lederens e-post', devOla.LinjeLederEpost, 'kari.sjef@jccodevel.onmicrosoft.com');
+    sjekk('dev: tom leder forblir tom', dev.ansatte[0].LinjeLederEpost, '');
+    sjekk('dev: domenet står i resultatet', dev.testdomene, 'jccodevel.onmicrosoft.com');
+    sjekk('dev: navnet røres ikke', devOla.Navn, 'Ola Nordmann');
+    for (const m of ['prod', 'preview', '']) {
+        await kaster(`HR_TESTDOMENE i «${m}» stopper jobben`,
+            () => md.hent({ leser: leser(), naa, env: { HR_TESTDOMENE: 'jccodevel.onmicrosoft.com' }, miljo: m }), /bare lov i dev/);
+    }
+    {
+        const l2 = leser();
+        await kaster('prod: stopper før noe leses',
+            () => md.hent({ leser: l2, naa, env: { HR_TESTDOMENE: 'x.no' }, miljo: 'prod' }), /bare lov i dev/);
+        sjekk('prod: ingenting lest', l2.lest, []);
+    }
+    await kaster('ugyldig domene', () => md.hent({ leser: leser(), naa, env: { HR_TESTDOMENE: 'ikke domene' }, miljo: 'dev' }), /ikke et domene/);
+
     // ---------- 3. kontrakten ----------
     const kilde = fs.readFileSync(path.join(__dirname, '..', 'src', 'lib', 'hr-fra-masterdata.js'), 'utf8')
         .split('\n').filter(x => !/^\s*(\/\/|\*|\/\*)/.test(x)).join('\n');

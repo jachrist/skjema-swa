@@ -51,7 +51,10 @@ const OFFENTLIGE_ENV = [
     'TEAM_SYNK_SCHEDULE', 'NOKKELSJEKK_SCHEDULE',
     'SEND_UTSENDINGER_SCHEDULE', 'PURRE_UTSENDINGER_SCHEDULE',
     'BACKUP_FULL_SCHEDULE', 'BACKUP_DELTA_SCHEDULE', 'BEHANDLINGSFRIST_SCHEDULE',
-    'UBRUKT_VARSEL_SCHEDULE'
+    'UBRUKT_VARSEL_SCHEDULE',
+    // Bare dev: skriver om e-postene i HR-kopien (lib/hr-fra-masterdata.js).
+    // Synlig her, så en omskrevet kopi ikke ser ut som HR-data.
+    'HR_TESTDOMENE'
 ];
 /**
  * Til 30.11.2026 viste helsesjekken også `AAD_CLIENT_ID` og

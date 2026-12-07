@@ -44,10 +44,12 @@ async function kjorRefreshHr({ kilde, log = () => {}, env = process.env, hent, s
         const sammendrag = {
             ansatte: data.ansatte.length, enheter: data.enheter.length, utenEpost: data.utenEpost,
             importert: data.importert, alderTimer: data.alderTimer,
-            slettet: (res.ansatte?.slettet || 0) + (res.enheter?.slettet || 0)
+            slettet: (res.ansatte?.slettet || 0) + (res.enheter?.slettet || 0),
+            testdomene: data.testdomene || ''
         };
         await settStatus({
-            Status: 'ok', Ferdig: ferdig, SistFeil: '', Melding: '',
+            Status: 'ok', Ferdig: ferdig, SistFeil: '',
+            Melding: data.testdomene ? `E-postene er skrevet om til @${data.testdomene} (HR_TESTDOMENE, bare dev)` : '',
             Ansatte: sammendrag.ansatte, Enheter: sammendrag.enheter,
             // Når HR-leveransen ble importert i FHSMasterdata, og hvor gammel
             // den var. Alderen stopper ikke jobben (se hr-fra-masterdata.js),
@@ -57,7 +59,8 @@ async function kjorRefreshHr({ kilde, log = () => {}, env = process.env, hent, s
         hendelser.logg({
             Type: 'refresh-hr.oppdatert', Aktor: kilde, ObjektType: 'hr', ObjektId: 'HR',
             Melding: `Oppdaterte HR-data fra FHSMasterdata: ${sammendrag.ansatte} ansatte, ${sammendrag.enheter} enheter`
-                + (data.alderTimer !== null ? ` (leveransen er ${data.alderTimer} timer gammel)` : ''),
+                + (data.alderTimer !== null ? ` (leveransen er ${data.alderTimer} timer gammel)` : '')
+                + (data.testdomene ? `. E-postene er skrevet om til @${data.testdomene} (HR_TESTDOMENE)` : ''),
             Detaljer: sammendrag
         });
         return { status: 'ok', ...sammendrag };
