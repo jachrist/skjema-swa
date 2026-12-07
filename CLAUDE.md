@@ -41,6 +41,10 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   `MASTERDATA_ACCOUNT_NAME` gjør jobben ingenting. Datakilden `Ansatte` gir
   bare navn og e-post, og **bare til innloggede** (`KREVER_INNLOGGING` i
   `lib/faste-data.js`): aldri til et åpent skjema eller en utsendingslenke.
+  Felttypen **Innsenderdata** (`lib/innsenderdata.js`) viser opplysninger om
+  den innloggede innsenderen fra HR og FS, låst: serveren fyller dem ved GET
+  og slår opp på nytt ved lagring, og klientens verdi brukes aldri. Katalogen
+  har en tvilling i `frontend/js/innsenderdata.js`.
 - **Hemmeligheter:** app settings på Function App-en, som
   `@Microsoft.KeyVault(...)`-referanser plattformen løser — koden slår ikke opp
   i Key Vault selv. Hvilke som er referanser og hvilke som settes direkte,

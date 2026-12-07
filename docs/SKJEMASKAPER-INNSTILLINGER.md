@@ -144,6 +144,7 @@ Bare visning for skjemaskaperen. Estimat og rapportering settes av admin
 | **Flervalg-knapper** | Alternativer · **Maks antall valg** (1 = enkeltvalg) · **Merk alle / Fjern alle** · **datakilde** (se 7.3) | Knapper eller avkrysning |
 | **Flervalg-dropdown** | Som over | Nedtrekk med søk |
 | **Opplasting** | **Maks antall filer** · **Tillatte filtyper**: Office, PDF, Bilder (standard alle tre) | Filopplasting, maks 4 MB per fil |
+| **Innsenderdata** | **Opplysning**: avdeling, enhet, tjenestested, en av lederne (HR) eller emnene studenten tar (FS). Kan ikke være obligatorisk | Verdien, låst, med «🔒 Hentet fra HR. Er noe feil, meld fra til HR …» (se 7.4) |
 
 «Merk alle» opphever maksgrensen.
 
@@ -196,6 +197,27 @@ teksten. Uten visning (standard) ser nedtrekket ut som før.
 Verdien som lagres er nøkkelen (UPN, FS-nøkkel, rollestreng). Teksten som sto
 i nedtrekket lagres ved siden av, så arkivet viser det innsenderen valgte selv
 om kilden endres.
+
+### 7.4 Opplysninger om den som fyller ut (`Innsenderdata`)
+
+Felttypen viser hva masterdata vet om innsenderen: avdeling, enhet,
+tjenestested og ledere fra HR, eller emnene en student tar fra FS. Verdien
+står i skjemaet som et vanlig svar, så den kan brukes i rapporter,
+datauttrekk, SharePoint-lista, plassholdere, vilkår og visningen for
+behandlerne. Den fungerer også som kvalitetssikring av masterdata: ser
+innsenderen at noe er feil, skal det meldes til HR eller
+studieadministrasjonen og rettes i kilden.
+
+- **Låst.** Serveren slår opp på nytt hver gang skjemaet lagres før det er
+  avgjort, og overskriver det klienten sendte. Det er serveren som låser
+  verdien, ikke at feltet er grått.
+- **Lederne** vises som «Navn (e-post)». Emnene blir én verdi per emne.
+- **Uten innlogging er feltet tomt.** Det gjelder åpne skjemaer,
+  utsendingslenker og eksterne innsendere. Diagnosen advarer når skjemaet har
+  ekstern tilgang. En opplysning som mangler eller er ukjent, er en feil i
+  diagnosen.
+- **Tjenestested** krever at FHSMasterdata leverer kolonnen
+  (`skjema-kontrakt.js`), og at HR-jobben har kjørt etter det.
 
 ---
 

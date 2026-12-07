@@ -55,6 +55,7 @@ const utsendingToken = require('../lib/utsending-token');
 const hendelser = require('../lib/hendelser-storage');
 const skjemaStorage = require('../lib/skjema-storage');
 const { hentOgSettFasteData } = require('../lib/faste-data');
+const { fyllInnsenderdata } = require('../lib/innsenderdata');
 const { hentDropdownVerdier } = require('../lib/oppslag');
 const prefill = require('../lib/utsending-prefill');
 
@@ -363,6 +364,8 @@ app.http('utsendingValider', {
                         null,
                         (m) => context.log('faste-data: ' + m)
                     );
+                    // En utsendingslenke er ingen innlogging: ingen opplysninger.
+                    skjematype = await fyllInnsenderdata(skjematype, null);
                 }
             } catch (e) {
                 context.log('utsending/valider: kunne ikke hente skjematype — ' + e.message);

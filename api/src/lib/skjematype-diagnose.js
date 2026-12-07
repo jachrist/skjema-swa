@@ -365,6 +365,30 @@ function sjekkTeamskanal(steg, nr, aktiv, funn) {
  * falle sammen. Står to av tre, skjer ingenting, og det er ingenting som
  * sier fra: `oppdaterSPListe` returnerer «hoppet-over».
  */
+/**
+ * Innsenderdata-felt (07.12.2026): opplysningen må finnes i katalogen. Uten
+ * den står feltet tomt for alle, og ingen merker det før rapporten.
+ */
+function sjekkInnsenderdata(def, funn) {
+    const { OPPLYSNINGER, innsenderfelter } = require('./innsenderdata');
+    for (const { seksjon, felt } of innsenderfelter(def)) {
+        const sted = `Seksjon ${seksjon.Seksjon_nummer} · felt ${String(felt.Nummer).padStart(2, '0')}`;
+        if (!OPPLYSNINGER[felt.Opplysning]) {
+            funn.push({
+                alvor: 'feil', kode: 'felt.innsenderdata-opplysning', sted,
+                melding: felt.Opplysning
+                    ? `«${felt.Opplysning}» er ikke en opplysning feltet kan vise. Gyldige: ${Object.keys(OPPLYSNINGER).join(', ')}.`
+                    : 'Feltet viser opplysninger om innsenderen, men ingen opplysning er valgt. Det blir tomt for alle.'
+            });
+        } else if (def?.EksternTilgang === true) {
+            funn.push({
+                alvor: 'advarsel', kode: 'felt.innsenderdata-ekstern', sted,
+                melding: 'Skjematypen tar imot eksterne. De står ikke i HR eller FS, og feltet blir tomt for dem.'
+            });
+        }
+    }
+}
+
 function sjekkSPListe(def, funn) {
     const adresse = String(def?.SPListeadresse || '').trim();
     const listenavn = String(def?.SPListenavn || '').trim();
@@ -897,6 +921,7 @@ async function diagnoser(def, { antallInnehavere = standardAntallInnehavere } = 
     const seksjoner = def?.Seksjoner || [];
 
     sjekkSPListe(def, funn);
+    sjekkInnsenderdata(def, funn);
 
     const steg = Array.isArray(def?.Behandling) ? def.Behandling : [];
     const alleStegNumre = new Set(steg.map((s, i) => Number(s?.Steg ?? (i + 1))));

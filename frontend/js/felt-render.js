@@ -35,7 +35,8 @@ export const FELTTYPER = [
     'Skala',
     'Flervalg-knapper',
     'Flervalg-dropdown',
-    'Opplasting'
+    'Opplasting',
+    'Innsenderdata'
 ];
 
 // Maks fil-størrelse (må matche backend-grensen)
@@ -112,8 +113,49 @@ export function byggEditWidget(felt, feltId, initialSvar = []) {
         case 'Flervalg-knapper': return _lagFlervalgKnapper(felt, feltId, initialSvar);
         case 'Flervalg-dropdown': return _lagFlervalgDropdown(felt, feltId, initialSvar);
         case 'Opplasting': return _lagOpplasting(felt, feltId, initialSvar);
+        case 'Innsenderdata': return _lagInnsenderdata(felt, feltId, initialSvar);
         default: return _lagUkjentType(felt.Type);
     }
+}
+
+/**
+ * Innsenderdata (07.12.2026): opplysninger om den som fyller ut, fra HR eller
+ * FS, LÅST. Verdiene kommer fra serveren (`felt.Innsenderdata`, satt av
+ * api/src/lib/innsenderdata.js når skjematypen hentes), og serveren slår opp
+ * på nytt ved lagring — det som står her, er bare det innsenderen ser.
+ * Meldingen sier hvor feil skal meldes: i kilden, ikke i skjemaet.
+ */
+function _lagInnsenderdata(felt, feltId, initialSvar) {
+    const fra = felt.Innsenderdata;
+    const verdier = Array.isArray(fra?.Verdier) ? fra.Verdier : (initialSvar || []);
+    const boks = document.createElement('div');
+    boks.className = 'innsenderdata';
+    boks.dataset.feltId = feltId;
+    boks._verdier = [...verdier];
+    boks.style.cssText = 'padding: 10px 12px; border-radius: var(--radius-sm, 8px); background: var(--bg-svar, #f2f2f7); border: 1px dashed var(--input-border, #d1d1d6);';
+    if (verdier.length === 0) {
+        const tom = document.createElement('div');
+        tom.style.cssText = 'color: var(--text-secondary, #8e8e93); font-style: italic;';
+        tom.textContent = '(ingen opplysning)';
+        boks.appendChild(tom);
+    } else if (verdier.length === 1) {
+        const v = document.createElement('div');
+        v.textContent = verdier[0];
+        boks.appendChild(v);
+    } else {
+        const ul = document.createElement('ul');
+        ul.style.cssText = 'margin: 0; padding-left: 20px;';
+        for (const t of verdier) { const li = document.createElement('li'); li.textContent = t; ul.appendChild(li); }
+        boks.appendChild(ul);
+    }
+    if (fra?.Melding) {
+        const m = document.createElement('div');
+        m.className = 'innsenderdata-melding';
+        m.style.cssText = 'margin-top: 6px; font-size: 12px; color: var(--text-secondary, #8e8e93);';
+        m.textContent = `🔒 ${fra.Melding}`;
+        boks.appendChild(m);
+    }
+    return boks;
 }
 
 function _lagInformasjon(felt) {
@@ -1423,6 +1465,12 @@ function _formatterKontonummer(v) {
  * Kontonummer og Fødselsnummer renses for ikke-siffer.
  */
 export function hentSvarFraDom(feltId, type) {
+    if (type === 'Innsenderdata') {
+        // Bare til vilkår og visning mens skjemaet fylles ut. Serveren
+        // overskriver svaret ved lagring.
+        const boks = document.querySelector(`.innsenderdata[data-felt-id="${feltId}"]`);
+        return boks ? [...(boks._verdier || [])] : [];
+    }
     if (type === 'Flervalg-knapper') {
         const checked = document.querySelectorAll(`input[name="${feltId}[]"]:checked`);
         return Array.from(checked).map(cb => cb.value);
@@ -1497,6 +1545,9 @@ export function hentSvarFraDom(feltId, type) {
  * kallsteder som ikke har hele skjemaet for hånden virker uendret.
  */
 export function valider(felt, svar, ctx) {
+    // Låst og satt av serveren: innsenderen kan ikke rette et tomt felt, så
+    // det kan heller ikke stoppe innsendingen.
+    if (felt?.Type === 'Innsenderdata') return { ok: true };
     // Obligatorisk-sjekk
     const erTom = !svar || svar.length === 0 || (svar.length === 1 && (svar[0] === '' || svar[0] == null));
     if (felt.Obligatorisk && erTom) {

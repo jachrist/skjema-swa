@@ -658,6 +658,7 @@
         import { api } from './js/api-client.js';
         import { hentInnloggetBruker, styrOversiktslenker } from './js/auth.js';
         import { FELTTYPER, renderTekst } from './js/felt-render.js';
+        import { OPPLYSNINGER as INNSENDER_OPPLYSNINGER } from './js/innsenderdata.js';
         import { byggDNFEditor, byggValideringEditor } from './js/dnf-editor.js';
         import { byggTilgangEditor, hentRolleGrupper, hentTeamNavn, invaliderRolleCache } from './js/tilgang-editor.js';
         import { apneMeldingModal, samleFeltreferanser, EPOST_IKON } from './js/melding-editor.js';
@@ -3177,12 +3178,14 @@
                 </div>
             `;
 
+            // Innsenderdata fylles av serveren og kan ikke besvares: obligatorisk
+            // gir ingen mening der, men filtre og listekolonne gjør.
             const oblig = felt.Type === 'Informasjon' ? '' : `
-                <label class="checkbox-rad" style="margin-top: 6px;">
+                ${felt.Type === 'Innsenderdata' ? '' : `<label class="checkbox-rad" style="margin-top: 6px;">
                     <input type="checkbox" ${felt.Obligatorisk ? 'checked' : ''}
                         onchange="setFeltObligatorisk(${sIdx}, ${fIdx}, this.checked)">
                     Obligatorisk
-                </label>
+                </label>`}
                 <label class="checkbox-rad" style="margin-top: 4px;">
                     <input type="checkbox" ${(felt.Filtrerbar || felt.Filtrerbar_i_register) ? 'checked' : ''}
                         onchange="setFeltProp(${sIdx}, ${fIdx}, 'Filtrerbar', this.checked)">
@@ -3198,6 +3201,16 @@
 
             let typeConfig = '';
             switch (felt.Type) {
+                case 'Innsenderdata':
+                    typeConfig = `
+                        <label>Opplysning om den som fyller ut</label>
+                        <select onchange="setFeltProp(${sIdx}, ${fIdx}, 'Opplysning', this.value)">
+                            <option value="" ${felt.Opplysning ? '' : 'selected'}>(velg)</option>
+                            ${INNSENDER_OPPLYSNINGER.map(o => `<option value="${escapeHtml(o.id)}" ${felt.Opplysning === o.id ? 'selected' : ''}>${escapeHtml(o.navn)} (${escapeHtml(o.kilde)})</option>`).join('')}
+                        </select>
+                        <small style="display: block; margin-top: 4px;">Hentes fra masterdata når skjemaet åpnes, og på nytt når det lagres. Feltet er <strong>låst</strong>: er noe feil, skal innsenderen melde fra til HR eller studieadministrasjonen, så det rettes i kilden. Tomt for eksterne og i åpne skjemaer.</small>
+                    `;
+                    break;
                 case 'Tekst':
                     typeConfig = `
                         <label class="checkbox-rad">
