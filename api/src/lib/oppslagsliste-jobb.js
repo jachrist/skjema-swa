@@ -64,6 +64,8 @@ async function byggEn(oppsett, { tørr = false, log = () => {} } = {}) {
         // Begge er ALLTID satt, også tomme. Uten det kan «ingen rader ble
         // hoppet over» ikke skilles fra «koden som teller dem er ikke ute».
         forhandsvisning: rader.slice(0, FORHANDSVIS_ANTALL).map(r => r.Tekst),
+        // Markdown, som nedtrekket viser den. Tom når lista ikke har en mal.
+        forhandsvisningVisning: rader.slice(0, FORHANDSVIS_ANTALL).map(r => r.Visning || '').filter(Boolean),
         hoppet: hoppet.slice(0, FORHANDSVIS_ANTALL),
         skrevet: !tørr
     };

@@ -45,6 +45,8 @@ async function lagreOppsett(lister, endretAv) {
     const rene = (Array.isArray(lister) ? lister : []).map(l => ({
         Navn: String(l.Navn || '').trim(),
         Skjematype_id: String(l.Skjematype_id || '').trim(),
+        // Markdown-malen for nedtrekket. Tom = som før (se byggVisning).
+        Visning: String(l.Visning ?? '').trim(),
         Felter: (Array.isArray(l.Felter) ? l.Felter : []).map(f => ({
             Merkelapp: String(f.Merkelapp || '').trim(),
             Prefiks: String(f.Prefiks ?? '')
@@ -56,6 +58,12 @@ async function lagreOppsett(lister, endretAv) {
         }
         if (!l.Skjematype_id) throw new Error(`Lista "${l.Navn}" mangler skjematype`);
         if (l.Felter.length === 0) throw new Error(`Lista "${l.Navn}" har ingen felter`);
+        // Samme regel som jobben, så feilen kommer når malen lagres og ikke
+        // først i natt.
+        const ukjente = require('./oppslagsliste').ukjentePlassholdere(l.Visning, l.Felter);
+        if (ukjente.length) {
+            throw new Error(`Visningen i "${l.Navn}" har ${ukjente.map(p => `{${p}}`).join(', ')}, som ikke er et av feltene`);
+        }
     }
     const navn = rene.map(l => l.Navn.toLowerCase());
     const duplikat = navn.find((n, i) => navn.indexOf(n) !== i);
@@ -72,7 +80,7 @@ async function hentListe(navn) {
     const ut = [];
     const filter = odata`PartitionKey eq ${String(navn).trim()}`;
     for await (const e of t.listEntities({ queryOptions: { filter } })) {
-        ut.push({ Tekst: e.Tekst || '', Verdi: e.Verdi || e.Tekst || '', KildeSkjemaId: e.rowKey });
+        ut.push({ Tekst: e.Tekst || '', Verdi: e.Verdi || e.Tekst || '', Visning: e.Visning || '', KildeSkjemaId: e.rowKey });
     }
     ut.sort((a, b) => String(a.Tekst).localeCompare(String(b.Tekst), 'nb'));
     return ut;
@@ -98,6 +106,9 @@ async function erstattListe(navn, rader, { log = () => {} } = {}) {
             partitionKey: pk, rowKey: rk,
             Tekst: String(r.Tekst),
             Verdi: String(r.Verdi ?? r.Tekst),
+            // Alltid satt ('' uten mal), og raden skrives med Replace: en mal
+            // som fjernes, skal ikke etterlate gamle visninger.
+            Visning: String(r.Visning ?? ''),
             Oppdatert: new Date().toISOString()
         });
     }

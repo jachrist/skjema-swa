@@ -543,6 +543,17 @@ function _lagFlervalgKnapper(felt, feltId, initialSvar) {
         container.appendChild(verktoy);
     }
 
+    // Uten alternativer tegnet feltet ingenting, bare merkelappen — og en
+    // datakilde som ga en tom liste, så ut som et felt som manglet (meldt
+    // 07.12.2026). Samme melding som nedtrekket gir.
+    if (valgListe.length === 0) {
+        const tom = document.createElement('div');
+        tom.className = 'flervalg-tom';
+        tom.style.cssText = 'color: var(--text-secondary, #8e8e93); font-size: 14px; font-style: italic;';
+        tom.textContent = 'Ingen alternativer er definert';
+        container.appendChild(tom);
+    }
+
     for (const valg of valgListe) {
         const label = document.createElement('label');
         label.className = 'flervalg-knapp';
@@ -703,6 +714,7 @@ function _sikreDropdownStil() {
 .dropdown-option.selected { background: var(--accent, #0a84ff); color: #fff; }
 .dropdown-option.disabled { opacity: 0.4; cursor: not-allowed; }
 .dropdown-option.skjult { display: none; }
+.dropdown-option p, .dropdown-option h1, .dropdown-option h2, .dropdown-option h3 { margin: 0; font-size: inherit; }
 .dropdown-tom {
     padding: 12px 16px; font-size: 13px; font-style: italic; text-align: center;
     color: var(--text-secondary, #6e6e73);
@@ -791,7 +803,11 @@ function _lagFlervalgDropdown(felt, feltId, initialSvar = []) {
         const v = verdiAv(valg);
         const o = document.createElement('div');
         o.className = 'dropdown-option';
-        o.textContent = valg.Tekst ?? v;
+        // En oppslagsliste med Markdown-mal har `Visning` (ønsket 07.12.2026).
+        // Bare her i lista: søket, chipsen og det som lagres bruker Tekst og
+        // Verdi. parseMarkdown escaper all HTML før den formaterer.
+        if (valg.Visning) o.innerHTML = parseMarkdown(String(valg.Visning));
+        else o.textContent = valg.Tekst ?? v;
         o.dataset.value = v;
         o.setAttribute('role', 'option');
         // Uten dette rekker blur å lukke lista før klikket registreres

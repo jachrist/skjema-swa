@@ -375,6 +375,8 @@
         import { hentInnloggetBruker, styrOversiktslenker } from './js/auth.js';
         import { escapeHtml as escHtml, escapeJsIAttributt } from './js/escape.js';
         import { formatStorrelse } from './js/storrelse.js';
+        import { byggMdEditor } from './js/md-editor.js';
+        import { parseMarkdown } from './js/felt-render.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -2426,9 +2428,49 @@
                         </div>
                     `).join('')}
                     <button class="knapp mini" style="margin-top: 8px;" onclick="oppslagNyttFelt(${i})">+ Felt</button>
+                    <div style="margin-top: 14px; font-size: 12px; color: var(--text-secondary);">
+                        <strong>Visning i nedtrekket</strong> (Markdown). Svarene settes inn der
+                        merkelappen står i krøllparentes, f.eks. <code>{Datapunkt}</code>. Gjelder bare
+                        lista man velger fra: det som lagres i skjemaet, er teksten over, uten formatering.
+                        ${l.Visning ? `<button class="knapp mini" style="margin-left: 6px;" onclick="oppslagStandardVisning(${i})">Tilbake til standard</button>` : ''}
+                    </div>
+                    <div data-oppslag-visning="${i}" style="margin-top: 6px;"></div>
                 </div>`;
             }).join('');
+            oppslagState.lister.forEach((l, i) => {
+                const vert = document.querySelector(`[data-oppslag-visning="${i}"]`);
+                if (!vert) return;
+                byggMdEditor(vert, {
+                    verdi: l.Visning || oppslagStandardVisningFor(l),
+                    plassholder: oppslagStandardVisningFor(l),
+                    verktoy: ['fet', 'kursiv', 'kode'],
+                    onEndring: (tekst) => {
+                        // Lik standarden = ingen mal. Da følger visningen
+                        // feltene når de endres, og raden blir som før.
+                        const t = String(tekst || '').trim();
+                        l.Visning = t === oppslagStandardVisningFor(l) ? '' : t;
+                    }
+                });
+            });
         }
+
+        /**
+         * Standardmalen: det lista viser uten mal — «Tekst foran» og
+         * merkelappen per felt, skilt med « - ». Samme form som byggTekst i
+         * api/src/lib/oppslagsliste.js, og api/test/oppslagsliste-visning.test.js
+         * krever at de gir samme tekst.
+         */
+        function oppslagStandardVisningFor(l) {
+            return (l.Felter || [])
+                .filter(f => String(f.Merkelapp || '').trim())
+                .map(f => `${f.Prefiks || ''}{${String(f.Merkelapp).trim()}}`)
+                .join(' - ');
+        }
+        window.oppslagStandardVisning = (i) => {
+            if (!oppslagState.lister[i]) return;
+            oppslagState.lister[i].Visning = '';
+            tegnOppslagLister();
+        };
 
         // Skriver bare i state — ingen re-tegning, ellers mister input-feltet
         // fokus mens man skriver.
@@ -2555,6 +2597,11 @@
                                         white-space: pre-wrap; word-break: break-word; line-height: 1.6;">
 ${(r.forhandsvisning || []).map(t => escHtml(t)).join('\n')}
                             </div>` : '<div style="margin-top: 8px; font-size: 12px;"><em>Ingen rader.</em></div>'}
+                        ${(r.forhandsvisningVisning || []).length ? `
+                            <div style="margin-top: 8px; font-size: 12px; color: var(--text-secondary);">Slik vises de i nedtrekket:</div>
+                            <div style="margin-top: 4px; font-size: 14px; line-height: 1.5;">
+                                ${r.forhandsvisningVisning.map(t => `<div style="padding: 4px 0; border-bottom: 1px solid var(--border-color);">${parseMarkdown(t)}</div>`).join('')}
+                            </div>` : ''}
                         ${(r.hoppet || []).length ? `
                             <details style="margin-top: 8px; font-size: 12px;">
                                 <summary>Hoppet over (${r.antallHoppet} i alt, viser ${r.hoppet.length})</summary>

@@ -187,6 +187,12 @@ henter studentene i alle aktive terminer, som før.
 | Studieprogrammer | Studieprogrammer | — |
 | Skjemasvar | Verdier fra avsluttede og godkjente skjemaer, i oppslagslister admin har satt opp | Liste (påkrevd) |
 
+En oppslagsliste kan ha en **visning i nedtrekket** (Markdown), satt opp av
+admin under Administrasjon → Oppslagslister: `**{Datapunkt}** - PO: {Personopplysning}`.
+Plassholderne er merkelappene i lista. Formateringen vises bare i nedtrekket.
+Det som lagres i skjemaet, og står i rapport, PDF og uttrekk, er den rene
+teksten. Uten visning (standard) ser nedtrekket ut som før.
+
 Verdien som lagres er nøkkelen (UPN, FS-nøkkel, rollestreng). Teksten som sto
 i nedtrekket lagres ved siden av, så arkivet viser det innsenderen valgte selv
 om kilden endres.

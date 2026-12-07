@@ -80,7 +80,9 @@ function lagNode(tag) {
         get textContent() {
             return this.barn.length ? this.barn.map(b => b.textContent).join('') : this._tekst;
         },
-        set textContent(v) { this._tekst = String(v); this.barn = []; },
+        set textContent(v) { this._tekst = String(v); this.barn = []; this._html = null; },
+        get innerHTML() { return this._html ?? ''; },
+        set innerHTML(v) { this._html = String(v); this._tekst = String(v).replace(/<[^>]*>/g, ''); this.barn = []; },
         appendChild(b) { b.forelder = this; this.barn.push(b); return b; },
         append(...b) { for (const x of b) this.appendChild(x); },
         setAttribute(k, v) { this._attr[k] = String(v); },
@@ -133,6 +135,8 @@ function klippUt(navn) {
 const lagWidget = new Function('document', 'Event', `
 ${klippUt('_lagFlervalgKnapper')}
 ${klippUt('_lagFlervalgDropdown')}
+${klippUt('parseMarkdown')}
+${(() => { const e = fs.readFileSync(path.join(__dirname, '..', 'js', 'escape.js'), 'utf8'); const i = e.indexOf('function escapeHtml('); return e.slice(i, e.indexOf('\n}', i) + 2); })()}
 function _sikreDropdownStil() {}
 return { knapper: _lagFlervalgKnapper, dropdown: _lagFlervalgDropdown };
 `)(dokument, HendelseStub);
@@ -261,6 +265,29 @@ const FIRE = {
     sjekk('bare én lås-tilordning, og den står i funksjonen', tilordninger, ['c']);
     sjekk('kalt fra lytteren og fra initialtilstanden',
         (widget.match(/oppdaterLaas\(\)/g) || []).length >= 3, true);
+}
+
+// ---------- tom liste: knappene sier fra (meldt 07.12.2026) ----------
+{
+    const c = lagWidget.knapper({ Type: 'Flervalg', Max_valg: 1, Valg: [] }, '1-09', []);
+    sjekk('knapper uten alternativer: sier fra', c.textContent.includes('Ingen alternativer er definert'), true);
+    const d = lagWidget.dropdown({ Type: 'Flervalg', Max_valg: 1, Valg: [] }, '1-09', []);
+    sjekk('nedtrekk uten alternativer: samme melding', d.textContent.includes('Ingen alternativer er definert'), true);
+}
+
+// ---------- oppslagsliste med Markdown-mal: Visning i nedtrekket ----------
+{
+    const valg = [
+        { Tekst: 'Navn - Ja', Verdi: 'Navn - Ja', Visning: '**Navn** - <b>Ja</b>' },
+        { Tekst: 'Uten mal', Verdi: 'Uten mal' }
+    ];
+    const d = lagWidget.dropdown({ Type: 'Flervalg', Max_valg: 1, Valg: valg }, '1-10', []);
+    const alle = (n) => [n, ...n.barn.flatMap(alle)];
+    const opsjoner = alle(d).filter(n => n.classList.contains('dropdown-option'));
+    sjekk('Visning formateres', opsjoner[0].innerHTML.includes('<strong>Navn</strong>'), true);
+    sjekk('HTML i Visning escapes', opsjoner[0].innerHTML.includes('&lt;b&gt;Ja&lt;/b&gt;'), true);
+    sjekk('verdien er den rene teksten', opsjoner[0].dataset.value, 'Navn - Ja');
+    sjekk('uten mal: teksten som før', [opsjoner[1].innerHTML, opsjoner[1].textContent], ['', 'Uten mal']);
 }
 
 console.log(`\n${ok} OK, ${feil} feil`);
