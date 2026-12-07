@@ -9,7 +9,9 @@
  *
  * Besluttet 04.12.2026: innloggede ser navn og e-post i et nedtrekk, ingen
  * anonyme. Avdelingen og treet trengs til filtrene, og lederens e-post til
- * «innsenders leder» som behandler. Grad, stilling, ansattnummer og PersonId
+ * «innsenders leder» som behandler. Avdeling, enhet, tjenestested og lederne
+ * vises også i felttypen Innsenderdata (07.12.2026, `innsenderdata.js`).
+ * Grad, stilling, ansattnummer og PersonId
  * leses ikke: det som ikke kopieres, kan ikke lekke herfra.
  *
  * ## Kontrakten
@@ -32,7 +34,7 @@ const { lagLeser } = require('./fs-fra-masterdata');
 /** Tabellene og kolonnene som leses. Samme som SKJEMA_LESER i FHSMasterdata. */
 const LEDERE = ['LinjeLeder', 'AutoriserendeLeder', 'AvdSeksjonsLeder', 'SikkerhetsLeder'];
 const KOLONNER = {
-    Ansatte: ['Epost', 'Fornavn', 'Etternavn', 'Navn', 'AvdelingObjid', 'AvdelingNavn', 'EnhetObjid',
+    Ansatte: ['Epost', 'Fornavn', 'Etternavn', 'Navn', 'AvdelingObjid', 'AvdelingNavn', 'EnhetObjid', 'Tjenestested',
         ...LEDERE.flatMap(l => [`${l}Epost`, `${l}Navn`])],
     Enheter: ['Objid', 'Navn', 'KortBetegnelse', 'Nivaa', 'OverordnedeOrgLedd'],
     Importstatus: ['Start', 'Slutt', 'Status']

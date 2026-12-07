@@ -33,6 +33,10 @@
 // [postnr, poststed] og Opplasting en filliste — der er element 0 fortsatt
 // den ene verdien, ikke det første av flere valg.
 const FLERVALGSTYPER = new Set(['Flervalg-dropdown', 'Flervalg-knapper']);
+// Innsenderdata (innsenderdata.js) kan også ha flere verdier — emnene en
+// student tar. De er ikke valg, så typen står ikke i FLERVALGSTYPER (den
+// avgjør hva som kan være mottaker- og personfelt), bare her.
+const FLERVERDITYPER = new Set([...FLERVALGSTYPER, 'Innsenderdata']);
 
 function finnFeltViaRef(seksjoner, seksjonNummer, feltNummer) {
     const sekNr = String(seksjonNummer);
@@ -74,7 +78,7 @@ function alleSvarIFelt(felt) {
     const verdier = felt.Svar
         .map(v => (v == null ? '' : String(v)))
         .filter(v => v.trim() !== '');
-    return FLERVALGSTYPER.has(String(felt.Type || '')) ? verdier : verdier.slice(0, 1);
+    return FLERVERDITYPER.has(String(felt.Type || '')) ? verdier : verdier.slice(0, 1);
 }
 
 /**

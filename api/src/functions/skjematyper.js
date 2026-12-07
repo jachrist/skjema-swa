@@ -14,6 +14,7 @@ const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
 const skjemaStorage = require('../lib/skjema-storage');
 const { filtrerTyperPåTilgang, lagTilgangsCache } = require('../lib/tilgang');
 const { hentOgSettFasteData } = require('../lib/faste-data');
+const { fyllInnsenderdata } = require('../lib/innsenderdata');
 const { hentDropdownVerdier } = require('../lib/oppslag');
 const periode = require('../lib/periode');
 const { erTilgjengeligNaa } = periode;
@@ -222,7 +223,8 @@ app.http('hentSkjematypeEkstern', {
                 null,
                 (m) => context.log('faste-data: ' + m)
             );
-            return { jsonBody: berikaSkjema };
+            // Ingen innlogget: Innsenderdata-feltene får en melding, ikke verdier.
+            return { jsonBody: await fyllInnsenderdata(berikaSkjema, null) };
         } catch (e) {
             context.log('publikum-skjematype FEIL:', e.message, e.stack);
             return { status: 500, jsonBody: { status: 'feil', melding: e.message } };
@@ -565,7 +567,9 @@ app.http('hentSkjematype', {
                 (m) => context.log('faste-data: ' + m)
             );
 
-            return { jsonBody: berikaSkjema };
+            // Innsenderdata: opplysninger om den innloggede fra masterdata, så
+            // hen ser dem før innsending. Lagringen slår opp på nytt.
+            return { jsonBody: await fyllInnsenderdata(berikaSkjema, upn) };
         } catch (e) {
             context.log('skjematyper GET :id FEIL:', e.message, e.stack);
             return { status: 500, jsonBody: { status: 'feil', melding: e.message } };

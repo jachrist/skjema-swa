@@ -136,9 +136,10 @@ const lagWidget = new Function('document', 'Event', `
 ${klippUt('_lagFlervalgKnapper')}
 ${klippUt('_lagFlervalgDropdown')}
 ${klippUt('parseMarkdown')}
+${klippUt('_lagInnsenderdata')}
 ${(() => { const e = fs.readFileSync(path.join(__dirname, '..', 'js', 'escape.js'), 'utf8'); const i = e.indexOf('function escapeHtml('); return e.slice(i, e.indexOf('\n}', i) + 2); })()}
 function _sikreDropdownStil() {}
-return { knapper: _lagFlervalgKnapper, dropdown: _lagFlervalgDropdown };
+return { knapper: _lagFlervalgKnapper, dropdown: _lagFlervalgDropdown, innsenderdata: _lagInnsenderdata };
 `)(dokument, HendelseStub);
 
 // ---------- klikk, slik nettleseren gjør det ----------
@@ -288,6 +289,19 @@ const FIRE = {
     sjekk('HTML i Visning escapes', opsjoner[0].innerHTML.includes('&lt;b&gt;Ja&lt;/b&gt;'), true);
     sjekk('verdien er den rene teksten', opsjoner[0].dataset.value, 'Navn - Ja');
     sjekk('uten mal: teksten som før', [opsjoner[1].innerHTML, opsjoner[1].textContent], ['', 'Uten mal']);
+}
+
+// ---------- Innsenderdata: låst visning med melding (07.12.2026) ----------
+{
+    const felt = { Type: 'Innsenderdata', Opplysning: 'Avdeling', Innsenderdata: { Verdier: ['Seksjon A'], Kilde: 'HR', Melding: 'Hentet fra HR.' } };
+    const b = lagWidget.innsenderdata(felt, 'felt-1-01', ['Gammelt utkast']);
+    sjekk('innsenderdata: serverens verdi vinner over utkastet', b._verdier, ['Seksjon A']);
+    sjekk('innsenderdata: meldingen vises', b.textContent.includes('Hentet fra HR.'), true);
+    sjekk('innsenderdata: ingen input å skrive i', (function alle(n) { return [n, ...n.barn.flatMap(alle)]; })(b).some(n => ['input', 'textarea', 'select'].includes(n.tagName)), false);
+    const tom = lagWidget.innsenderdata({ Type: 'Innsenderdata', Innsenderdata: { Verdier: [], Melding: 'Fant ingen' } }, 'felt-1-02', []);
+    sjekk('innsenderdata: tom sier det', tom.textContent.includes('(ingen opplysning)'), true);
+    const flere = lagWidget.innsenderdata({ Type: 'Innsenderdata', Innsenderdata: { Verdier: ['A', 'B'] } }, 'felt-1-03', []);
+    sjekk('innsenderdata: flere verdier som liste', flere.textContent, 'AB');
 }
 
 console.log(`\n${ok} OK, ${feil} feil`);

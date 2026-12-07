@@ -30,6 +30,7 @@ const { sisteBeslutning } = require('../lib/datauttrekk');
 const dynamiskRolle = require('../lib/dynamisk-rolle');
 const feltperson = require('../lib/feltperson');
 const innsendersLeder = require('../lib/innsenders-leder');
+const innsenderdata = require('../lib/innsenderdata');
 const varsling = require('../lib/varsling');
 const { kallEksternFlyt } = require('../lib/ekstern-flyt');
 const { oppdaterSPListe } = require('../lib/sp-liste');
@@ -1067,6 +1068,22 @@ app.http('lagreSkjema', {
             }
             if (behandlingArvet && !Array.isArray(skjemaData.Behandling)) {
                 skjemaData.Behandling = behandlingArvet;
+            }
+
+            // Innsenderdata er LÅST: serveren slår opp på nytt og skriver
+            // svaret, uansett hva klienten sendte (lib/innsenderdata.js). Bare
+            // mens innsenderen har skjemaet (utkast og innsending), og bare
+            // for en innlogget innsender — en ekstern står ikke i HR eller FS.
+            if (Array.isArray(body.Seksjoner) && [1, 2].includes(Number(skjemaData.Skjema_status))) {
+                try {
+                    const stDef = (await skjemaStorage.hentSkjematype(skjematypeId))?.JSON;
+                    const ekstern = skjemaData.EksternInnsender === true || !!skjemaData.Utsending_BatchId;
+                    const frosset = await innsenderdata.frysInnsenderdata(skjemaData, stDef,
+                        ekstern ? null : String(skjemaData.Innsender_Epost || ''));
+                    for (const f of frosset) context.log(`innsenderdata: ${f.felt} ${f.opplysning} → ${f.antall} verdi(er)`);
+                } catch (e) {
+                    context.log(`innsenderdata: feilet — ${e.message}`);
+                }
             }
 
             // Ved innsending: frys dynamiske rolleomfang («Klassesjef({2-01})» →
