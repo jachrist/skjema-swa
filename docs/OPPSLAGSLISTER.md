@@ -91,6 +91,27 @@ en kildeskjematype defineres i prod, og formatet må kunne sjekkes mot ekte
 data før noe lagres. Oppsettet må være lagret først — jobben leser det fra
 tabellen, ikke fra skjermen.
 
+**Visning i nedtrekket** (fra 07.12.2026) er en Markdown-mal per liste, med
+merkelappene som plassholdere: `**{Datapunkt (navn)}** - PO: {Personopplysning}`.
+Editoren starter med dagens tekst, og står den urørt, lagres ingen mal.
+Formateringen vises bare i lista man velger fra. Det som lagres i skjemaet, er
+teksten over, uten formatering. En plassholder som ikke er et av feltene,
+stopper lagringen.
+
+### «Hoppet over» i statuslinja
+
+`Status: 0 rader, 2 hoppet over` teller **skjemaer** (forekomster av
+kildeskjematypen), ikke felter. Et skjema hoppes over av én av tre grunner:
+
+| Grunn i forhåndsvisningen | Betyr | Gjør |
+|---|---|---|
+| ikke avsluttet og godkjent | Skjemaet er ikke *Avsluttet*, eller siste beslutning heter ikke nøyaktig «Godkjent» | Behandle det ferdig med «Godkjent». Under behandling teller ikke |
+| feltet «…» er ubesvart | Det **første** feltet i lista er tomt. Første felt er radens navn | Sett navnefeltet øverst, f.eks. «Datapunkt (navn)» |
+| samme tekst finnes alt i lista | To skjemaer gir nøyaktig samme tekst | Ta med et felt som skiller dem |
+
+Hvilken grunn som gjelder for hvert skjema, står under **Forhåndsvis** →
+«Hoppet over», med skjema-ID-en.
+
 Oppsettet ligger i `SystemInnstillinger` under nøkkelen `Oppslagslister`, ikke
 i `Oppslagsliste`-tabellen. Holdes de samme sted, kan en full erstatning av en
 liste ta oppsettet med seg.
