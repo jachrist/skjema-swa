@@ -47,6 +47,43 @@ const PARTISJON_ENHETER = 'enhet';
 
 const tekst = v => (v === null || v === undefined ? '' : String(v));
 
+/**
+ * Testdomenet i dev (07.12.2026): `HR_TESTDOMENE=jccodevel.onmicrosoft.com`
+ * bytter domenet i e-posten til de ansatte og lederne deres, så testbrukere
+ * i dev-tenanten kan logge inn som en ansatt og se oppslagene virke.
+ *
+ * **Bare i dev.** Står den i et annet miljø, kaster `hent` før noe skrives:
+ * en kopi der alle e-postene peker på feil tenant, er verre enn ingen kopi,
+ * og jobben skal bli rød, ikke stille gjøre det.
+ */
+const TESTDOMENE_MILJO = 'dev';
+
+function testdomene(env = process.env, miljo = require('./plattform').miljonavn()) {
+    const d = String(env.HR_TESTDOMENE || '').trim().toLowerCase().replace(/^@/, '');
+    if (!d) return null;
+    if (miljo !== TESTDOMENE_MILJO) {
+        throw new Error(`HR_TESTDOMENE er satt i «${miljo || '(ukjent)'}», men er bare lov i ${TESTDOMENE_MILJO}. Ingenting er kopiert.`);
+    }
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)) throw new Error(`HR_TESTDOMENE «${d}» er ikke et domene`);
+    return d;
+}
+
+/** Bytter domenet i en e-post. Tom inn gir tom ut. */
+function medDomene(epost, domene) {
+    const e = String(epost || '');
+    if (!e || !domene) return e;
+    const i = e.lastIndexOf('@');
+    return `${i < 0 ? e : e.slice(0, i)}@${domene}`;
+}
+
+/** Ansattraden med testdomenet i e-posten til den ansatte og lederne. */
+function medTestdomene(rad, domene) {
+    if (!domene) return rad;
+    const ut = { ...rad, Epost: medDomene(rad.Epost, domene) };
+    for (const l of LEDERE) ut[`${l}Epost`] = medDomene(rad[`${l}Epost`], domene);
+    return ut;
+}
+
 /** Kolonnene i lista, og bare dem. Tom streng for det som mangler. */
 function plukk(rad, kolonner) {
     const ut = {};
@@ -85,7 +122,9 @@ function enhetRad(r) {
  *
  * @returns {{ ansatte: object[], enheter: object[], importert: string, alderTimer: number, utenEpost: number }}
  */
-async function hent({ leser = lagLeser(), naa = new Date(), log = () => {} } = {}) {
+async function hent({ leser = lagLeser(), naa = new Date(), log = () => {}, env = process.env, miljo } = {}) {
+    // Før noe leses: et testdomene i feil miljø stopper jobben.
+    const domene = testdomene(env, miljo);
     const status = await leser.status(IMPORTKILDE);
     if (!status) throw new Error('FHSMasterdata har ingen vellykket HR-import (Importstatus hr/siste-ok mangler)');
     if (status.Status !== 'ok') throw new Error(`Siste vellykkede HR-import i FHSMasterdata har status «${status.Status}»`);
@@ -95,12 +134,16 @@ async function hent({ leser = lagLeser(), naa = new Date(), log = () => {} } = {
 
     const raaAnsatte = await leser.les('Ansatte', PARTISJON_ANSATTE);
     const raaEnheter = await leser.les('Enheter', PARTISJON_ENHETER);
-    const ansatte = raaAnsatte.map(ansattRad).filter(Boolean);
+    const ansatte = raaAnsatte.map(ansattRad).filter(Boolean).map(r => medTestdomene(r, domene));
+    if (domene) log(`refresh-hr: HR_TESTDOMENE — e-postene til ${ansatte.length} ansatte og lederne deres er skrevet om til @${domene}`);
     const enheter = raaEnheter.map(enhetRad).filter(Boolean);
     if (ansatte.length === 0) throw new Error('FHSMasterdata har ingen ansatte med e-post. Dataene i Skjema beholdes.');
     if (enheter.length === 0) throw new Error('FHSMasterdata har ingen enheter. Dataene i Skjema beholdes.');
 
-    return { ansatte, enheter, importert: status.Slutt, alderTimer, utenEpost: raaAnsatte.length - ansatte.length };
+    // `testdomene` står alltid (null uten), så «ikke skrevet om» kan skilles
+    // fra «koden er ikke deployet».
+    return { ansatte, enheter, importert: status.Slutt, alderTimer, utenEpost: raaAnsatte.length - ansatte.length,
+        testdomene: domene };
 }
 
-module.exports = { hent, ansattRad, enhetRad, KOLONNER, LEDERE, IMPORTKILDE };
+module.exports = { hent, ansattRad, enhetRad, testdomene, medTestdomene, KOLONNER, LEDERE, IMPORTKILDE };
