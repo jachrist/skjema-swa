@@ -340,5 +340,48 @@ function skjema(id, { navn = 'x', po = 'Ja', sk = 'Nei', v1 = ['TJENSTLIG'], v2 
     sjekk('kompakt form leses også', r.rader[0]?.Tekst, 'kompakt_navn - Personopplysning: Ja');
 }
 
-console.log(`\n${ok} OK, ${feil} feil`);
-process.exit(feil ? 1 : 0);
+// ---------- Visning: Markdown-malen for nedtrekket (ønsket 07.12.2026) ----------
+{
+    const med = { ...OPPSETT, Visning: '**{Datapunkt (navn)}** — PO: {personopplysning}' };
+    const r = bygg('med mal', med, DEF, [skjema('1', { navn: 'Lønn', po: 'Ja' })]);
+    sjekk('Visning: svarene satt inn, merkelapp uten hensyn til store bokstaver',
+        r.rader[0]?.Visning, '**Lønn** — PO: Ja');
+    sjekk('Visning: Tekst og Verdi som før',
+        [r.rader[0]?.Tekst, r.rader[0]?.Verdi].every(t => t === 'Lønn - Personopplysning: Ja - Særlig kategori personopplysninger: Nei - Datapunkt: TJENSTLIG - Datapunkt liste: TJENSTLIG'), true);
+    const uten = bygg('uten mal', OPPSETT, DEF, [skjema('1', { navn: 'Lønn' })]);
+    sjekk('uten mal: ingen Visning på raden', 'Visning' in (uten.rader[0] || {}), false);
+    kaster('ukjent plassholder stopper', () => ol.byggListe({ ...OPPSETT, Visning: '{Datapnkt}' }, DEF, []), /\{Datapnkt\}.*ikke er et av feltene/);
+    sjekk('ukjentePlassholdere', ol.ukjentePlassholdere('{A} og {b} og {C}', [{ Merkelapp: 'a' }, { Merkelapp: 'B ' }]), ['C']);
+
+    // Standardmalen i admin (oppslagStandardVisningFor) gir samme tekst som
+    // byggTekst når den fylles ut: ellers er «default lik dagens» ikke sant.
+    const fs = require('fs');
+    const path = require('path');
+    const admin = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'admin.html'), 'utf8');
+    const i = admin.indexOf('function oppslagStandardVisningFor(');
+    const standard = new Function(`${admin.slice(i, admin.indexOf('\n        }', i) + 10)}; return oppslagStandardVisningFor;`)();
+    const mal = standard(OPPSETT);
+    const sk = skjema('2', { navn: 'Adresse', po: 'Nei' });
+    const fylt = bygg('standardmal', { ...OPPSETT, Visning: mal }, DEF, [sk]).rader[0];
+    sjekk('standardmalen i admin er dagens tekst', fylt?.Visning, fylt?.Tekst);
+}
+
+// ---------- lagringen av oppsettet tar vare på malen, og avviser feil ----------
+{
+    const storage = require('../src/lib/storage');
+    storage.sikreTabell = async () => ({});
+    const innst = require('../src/lib/innstillinger-storage');
+    let lagret = null;
+    innst.sett = async (_n, v) => { lagret = JSON.parse(v); };
+    const lagring = require('../src/lib/oppslagsliste-storage');
+    (async () => {
+        await lagring.lagreOppsett([{ ...OPPSETT, Visning: '  **{Datapunkt}**  ' }], 'test');
+        sjekk('lagreOppsett: Visning lagres, trimmet', lagret?.[0]?.Visning, '**{Datapunkt}**');
+        try {
+            await lagring.lagreOppsett([{ ...OPPSETT, Visning: '{Finnes ikke}' }], 'test');
+            feil++; console.log('FEIL  lagreOppsett: ukjent plassholder ble lagret');
+        } catch (e) { sjekk('lagreOppsett: ukjent plassholder avvises', /\{Finnes ikke\}/.test(e.message), true); }
+        console.log(`\n${ok} OK, ${feil} feil`);
+        process.exit(feil ? 1 : 0);
+    })();
+}

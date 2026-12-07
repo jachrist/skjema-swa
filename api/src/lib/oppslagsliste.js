@@ -169,6 +169,41 @@ function byggTekst(skjema, felter) {
 }
 
 /**
+ * Visningen i nedtrekket: en Markdown-mal (ønsket 07.12.2026).
+ *
+ * Malen har en plassholder per felt, med merkelappen slik den står i
+ * oppsettet: `**{Datapunkt}** - Personopplysning: {Personopplysning}`.
+ * Plassholderen får feltets svar UTEN «Tekst foran» — teksten foran står i
+ * malen selv.
+ *
+ * BARE visningen. `Tekst` og `Verdi` er som før: verdien lagres i skjemaet og
+ * leses i rapport, PDF og uttrekk, der `**` ville stått som tegn, og et svar
+ * som alt er lagret skal fortsatt finnes i lista. Tom mal = ingen visning, og
+ * nedtrekket viser `Tekst` som før.
+ *
+ * En plassholder som ikke er et av feltene STOPPER, som en ukjent merkelapp:
+ * alternativet er en rad med «{Datapnkt}» i, i hvert eneste skjema.
+ */
+const PLASSHOLDER = /\{([^{}\n]+)\}/g;
+
+/** Plassholderne i malen som ikke er et av feltene i oppsettet. */
+function ukjentePlassholdere(visning, felter) {
+    const kjente = new Set((felter || []).map(f => normaliser(f.Merkelapp)));
+    return [...String(visning || '').matchAll(PLASSHOLDER)]
+        .map(m => m[1])
+        .filter(p => !kjente.has(normaliser(p)));
+}
+
+/** Malen med svarene satt inn. `felter` har `oppsettMerkelapp`, `deler` er fra byggDeler. */
+function byggVisning(visning, felter, deler) {
+    const perMerkelapp = new Map(felter.map((f, i) => [normaliser(f.oppsettMerkelapp), deler[i].verdi]));
+    return String(visning).replace(PLASSHOLDER, (hele, p) => {
+        const n = normaliser(p);
+        return perMerkelapp.has(n) ? perMerkelapp.get(n) : hele;
+    });
+}
+
+/**
  * Bygg radene for én oppslagsliste.
  *
  * @param {object} oppsett    { Navn, Skjematype_id, Felter: [{ Merkelapp, Prefiks }] }
@@ -195,8 +230,15 @@ function byggListe(oppsett, definisjon, skjemaer) {
     // det siste feltet kommet etter at de andre var skrevet.
     const felter = feltOppsett.map(f => ({
         ...finnFelt(katalog, f.Merkelapp),
-        prefiks: String(f.Prefiks ?? '')
+        prefiks: String(f.Prefiks ?? ''),
+        oppsettMerkelapp: String(f.Merkelapp ?? '')
     }));
+    const visning = String(oppsett?.Visning ?? '').trim();
+    const ukjente = ukjentePlassholdere(visning, feltOppsett);
+    if (ukjente.length) {
+        throw new Error(`Visningen i "${navn}" har ${ukjente.map(p => `{${p}}`).join(', ')}, som ikke er et av feltene. `
+            + `Plassholderne er merkelappene i oppsettet: ${feltOppsett.map(f => `{${f.Merkelapp}}`).join(', ')}`);
+    }
 
     const rader = [];
     const hoppet = [];
@@ -227,7 +269,9 @@ function byggListe(oppsett, definisjon, skjemaer) {
         // Verdi = Tekst: det lagrede svaret skal være lesbart i rapport, PDF
         // og arkiv uten et oppslag tilbake hit. Skjema_id blir med som
         // sporing, men er ikke det som lagres i mottakerskjemaet.
-        rader.push({ Tekst: tekst, Verdi: tekst, KildeSkjemaId: id });
+        const rad = { Tekst: tekst, Verdi: tekst, KildeSkjemaId: id };
+        if (visning) rad.Visning = byggVisning(visning, felter, deler);
+        rader.push(rad);
     }
 
     rader.sort((a, b) => a.Tekst.localeCompare(b.Tekst, 'nb'));
@@ -241,6 +285,8 @@ module.exports = {
     feltKatalog,
     finnFelt,
     byggTekst,
+    byggVisning,
+    ukjentePlassholdere,
     STATUS_AVSLUTTET,
     GODKJENTE_RESULTATER,
     FLERVERDI_SKILLE,

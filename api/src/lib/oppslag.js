@@ -161,7 +161,9 @@ async function _hentSkjemasvar(filterbegrep, filterverdi, log = () => {}) {
             : `oppslag: ingen oppslagsliste heter "${navn}". Definerte: `
                 + (definerte.map(l => `"${l.Navn}"`).join(', ') || '(ingen)'));
     }
-    return rader.map(r => ({ Tekst: r.Tekst, Verdi: r.Verdi }));
+    // Visning (Markdown) bare når lista har en mal: nedtrekket viser den,
+    // alt annet leser Tekst og Verdi som før.
+    return rader.map(r => (r.Visning ? { Tekst: r.Tekst, Verdi: r.Verdi, Visning: r.Visning } : { Tekst: r.Tekst, Verdi: r.Verdi }));
 }
 
 async function _hentRolleGrupper(filterbegrep, filterverdi) {
