@@ -210,6 +210,10 @@ const jobbStatusFarge = bygg('jobbStatusFarge');
         siste: { status: ondt, kilde: ondt, sistFeil: ondt, sistOppdatert: null, varighetSekunder: 3, antallRader: 7 }
     });
     sjekk('ingen rå tag i HTML-en', html.includes('<img'), false);
+    const medMelding = (siste) => jobbRadHtml({ id: 'j', navn: 'A', rute: 'r', trigger: 'timer', schedule: 's', scheduleKilde: 'standard', siste });
+    sjekk('meldingen vises', medMelding({ status: 'ok', melding: 'Skrevet om til @x.no' }).includes('Skrevet om til @x.no'), true);
+    sjekk('meldingen escapes', medMelding({ status: 'ok', melding: ondt }).includes('<img'), false);
+    sjekk('ved feil vises feilen, ikke meldingen', medMelding({ status: 'feil', sistFeil: 'nede', melding: 'gammel' }).includes('gammel'), false);
     sjekk('men verdien er med, escapet', html.includes('&lt;img'), true);
     // Jobb-id-en står i en JS-STRENG inne i et HTML-attributt, og må gjennom
     // escapeJsIAttributt — ikke bare escHtml.

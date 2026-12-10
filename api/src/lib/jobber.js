@@ -356,7 +356,7 @@ function jobbOversikt() {
  */
 const TOM_STATUS = {
     status: 'aldri kjørt', sistOppdatert: null, antallRader: null, antallSlettet: null,
-    varighetSekunder: null, startet: null, ferdig: null, kilde: null, sistFeil: ''
+    varighetSekunder: null, startet: null, ferdig: null, kilde: null, sistFeil: '', melding: ''
 };
 
 async function lesStatusrad(statusrad) {
@@ -373,7 +373,11 @@ async function lesStatusrad(statusrad) {
             startet: e.Startet || null,
             ferdig: e.Ferdig || null,
             kilde: e.Kilde || null,
-            sistFeil: e.SistFeil || ''
+            sistFeil: e.SistFeil || '',
+            // Det jobben selv sier om kjøringen, f.eks. at HR-e-postene er
+            // skrevet om (HR_TESTDOMENE). Var ikke med før 10.12.2026, så det
+            // jobbene skrev, nådde aldri jobblista.
+            melding: e.Melding || ''
         };
     } catch (err) {
         if (err.statusCode !== 404) throw err;

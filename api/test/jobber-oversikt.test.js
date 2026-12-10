@@ -186,7 +186,7 @@ async function statussjekk() {
     const rad = await lesMed(async () => ({
         Status: 'ok', SistOppdatert: '2026-10-17T04:31:00Z', AntallRader: 5012,
         AntallSlettet: 3, VarighetSekunder: 44, Startet: '2026-10-17T04:30:00Z',
-        Ferdig: '2026-10-17T04:31:00Z', Kilde: 'timer', SistFeil: ''
+        Ferdig: '2026-10-17T04:31:00Z', Kilde: 'timer', SistFeil: '', Melding: 'Oppdaterte postnummerregister'
     }));
     // FELTNAVNENE LESES UT AV JOBBEN, ikke funnet opp i testen: skriver
     // postnummer-jobb.js `AntallRader`, skal leseren svare på `antallRader`.
@@ -195,6 +195,10 @@ async function statussjekk() {
     sjekk('slettet leses', rad.antallSlettet, 3);
     sjekk('varighet leses', rad.varighetSekunder, 44);
     sjekk('kilde leses — det er det ENESTE som skiller timer fra HTTP', rad.kilde, 'timer');
+    // Meldingen jobben skriver (HR_TESTDOMENE står der) nådde aldri jobblista.
+    sjekk('meldingen leses', rad.melding, 'Oppdaterte postnummerregister');
+    sjekk('HR-jobben skriver meldingen i kolonnen leseren leser',
+        /Melding: data\.testdomene \?/.test(require('fs').readFileSync(require.resolve('../src/lib/refresh-hr-jobb.js'), 'utf8')), true);
 
     // En rad uten kolonnene skal ikke bli «0 rader»: det er en påstand.
     const halv = await lesMed(async () => ({ Status: 'kjører', Startet: 'nå' }));
