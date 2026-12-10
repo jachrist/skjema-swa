@@ -3119,6 +3119,9 @@ ${(r.forhandsvisning || []).map(t => escHtml(t)).join('\n')}
                 ${s.sistFeil ? `<div class="innehaver-rad" style="display: block; padding-top: 0; border-top: 0;">
                     <div style="font-size: 12px; color: var(--danger);">Sist feil: ${escHtml(s.sistFeil)}</div>
                 </div>` : ''}
+                ${s.melding && !s.sistFeil ? `<div class="innehaver-rad" style="display: block; padding-top: 0; border-top: 0;">
+                    <div style="font-size: 12px; color: var(--text-secondary);">${escHtml(s.melding)}</div>
+                </div>` : ''}
                 ${merknader.map(m => `<div class="innehaver-rad" style="display: block; padding-top: 0; border-top: 0;">
                     <div class="banner ${m.nivaa === 'feil' ? 'feil' : 'advarsel'}" style="margin: 0;">${escHtml(m.tekst)}</div>
                 </div>`).join('')}
