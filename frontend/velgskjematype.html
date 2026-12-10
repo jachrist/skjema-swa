@@ -434,6 +434,9 @@
                  skjematypen. To knapper med samme navn, ett klikk fra
                  hverandre, gjorde at den øverste ble tatt for den andre. -->
             <a id="knapp-rapporter" class="knapp sekundær" style="display: none; padding: 4px 12px; font-size: 12px; text-decoration: none;" href="/velgrapporttype.html" title="Alle rapporter du har tilgang til, uansett skjematype">📊 Alle rapporter</a>
+            <!-- Rolleeiere (lib/rolleeier.js): bare for dem som eier minst
+                 én rolle. Serveren avgjør (`serRolleforvaltning`). -->
+            <a id="knapp-rolleforvaltning" class="knapp sekundær" style="display: none; padding: 4px 12px; font-size: 12px; text-decoration: none;" href="/rolleforvaltning.html" title="Rollene du er eier av">👥 Mine roller</a>
             <a id="knapp-admin-panel" class="knapp sekundær" style="display: none; padding: 4px 12px; font-size: 12px; text-decoration: none; margin-left: auto;" href="/admin.html">🔧 Admin-panel</a>
             <!-- Dokumentasjonen ligger på /dokumentasjon/, bygget fra docs/*.md
                  ved hver deploy og servert bak samme Entra-innlogging som
@@ -525,6 +528,9 @@
                 // filtrerer på eier og publikum, og viser rapporter under
                 // utvikling bare til eierne — så knappen skjuler ingenting.
                 document.getElementById('knapp-rapporter').style.display = 'inline-flex';
+                if (meg.serRolleforvaltning) {
+                    document.getElementById('knapp-rolleforvaltning').style.display = 'inline-flex';
+                }
             } catch (_) { /* ikke kritisk */ }
 
             // Nullpunktstatus hentes bare for dem merkingen gjelder, og aldri

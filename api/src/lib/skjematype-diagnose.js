@@ -389,6 +389,23 @@ function sjekkInnsenderdata(def, funn) {
     }
 }
 
+/**
+ * `Rolleeier` gir rett til å forvalte en rolle, ikke tilgang til skjemaer
+ * (lib/rolleeier.js). Står den i et rollefelt — publikum, eiere, behandlere,
+ * mottakere, Planner — er det en feil. Hvor et rollefelt er, avgjør
+ * omdøpingens `nevnerRolle`, så regelen ikke finnes i to eksemplarer.
+ */
+function sjekkRolleeierIkkeBrukt(def, funn) {
+    const { nevnerRolle } = require('./rolle-omdoping-kjoring');
+    const { ROLLEEIER } = require('./rolleeier');
+    if (!nevnerRolle(def, ROLLEEIER)) return;
+    funn.push({
+        alvor: 'feil', kode: 'rolle.rolleeier', sted: 'Skjematypen',
+        melding: `Rollen «${ROLLEEIER}» brukes i skjematypen. Den sier hvem som forvalter en rolle, `
+            + 'og gir ikke tilgang til skjemaer. Bruk rollen selv i stedet.'
+    });
+}
+
 function sjekkSPListe(def, funn) {
     const adresse = String(def?.SPListeadresse || '').trim();
     const listenavn = String(def?.SPListenavn || '').trim();
@@ -922,6 +939,7 @@ async function diagnoser(def, { antallInnehavere = standardAntallInnehavere } = 
 
     sjekkSPListe(def, funn);
     sjekkInnsenderdata(def, funn);
+    sjekkRolleeierIkkeBrukt(def, funn);
 
     const steg = Array.isArray(def?.Behandling) ? def.Behandling : [];
     const alleStegNumre = new Set(steg.map((s, i) => Number(s?.Steg ?? (i + 1))));

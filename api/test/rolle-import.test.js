@@ -181,9 +181,17 @@ const vis = (rader) => rader.map(x => `${x.Rolle}${x.Omfang ? '(' + x.Omfang + '
     sjekk('og teller dem i sammendraget', /grupper: plan\.grupper\.length/.test(api), true);
 
     const admin = utenKommentarer(fs.readFileSync(path.join(rot, 'frontend', 'admin.html'), 'utf8'));
-    sjekk('forhåndsvisningen viser området', /rollerImportOmrade\(r\.grupper\)/.test(admin), true);
-    sjekk('funksjonen finnes', /function rollerImportOmrade\(/.test(admin), true);
-    sjekk('den sier at resten står', /røres ikke/.test(admin), true);
+    // Visningen står i js/rolle-import-ui.js fra 10.12.2026, felles med siden
+    // for rolleeiere. Begge sidene skal bruke den, ikke en egen kopi.
+    const ui = utenKommentarer(fs.readFileSync(path.join(rot, 'frontend', 'js', 'rolle-import-ui.js'), 'utf8'));
+    sjekk('forhåndsvisningen viser området', /importOmradeHtml\(r\.grupper\)/.test(ui), true);
+    sjekk('funksjonen finnes', /export function importOmradeHtml\(/.test(ui), true);
+    sjekk('den sier at resten står', /røres ikke/.test(ui), true);
+    for (const side of ['admin.html', 'rolleforvaltning.html']) {
+        const html = utenKommentarer(fs.readFileSync(path.join(rot, 'frontend', side), 'utf8'));
+        sjekk(`${side} bruker den felles forhåndsvisningen`, /importForhandsvisningHtml\(/.test(html) && /from '\.\/js\/rolle-import-ui\.js'/.test(html), true);
+        sjekk(`${side} har ingen egen kopi`, /function rollerImportOmrade\(|function importOmradeHtml\(/.test(html), false);
+    }
     // Hjelpeteksten påsto at importen eide alt den hadde lagt inn. Den
     // påstanden var sann, og det var feilen.
     sjekk('hjelpeteksten nevner avgrensningen',

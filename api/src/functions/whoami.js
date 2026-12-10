@@ -6,6 +6,10 @@
  * eier av minst én skjematype. Sidene skal lese den ferdige avgjørelsen, ikke
  * sette sammen tre roller hver for seg.
  *
+ * `serRolleforvaltning` er også en avgjørelse: eier av minst én rolle
+ * (lib/rolleeier.js). Den viser knappen til rolleforvaltning.html, og er grunn
+ * nok til å se skjemaoversikten, der knappen står.
+ *
  * `navn` og `navnKilde` er med for å kunne se ETT sted hvor navnet kommer fra:
  *   'claims'  — SWA sender claims videre til API-et
  *   'lagret'  — fra Brukernavn-tabellen, fylt ved innlogging
@@ -19,6 +23,7 @@ const brukernavn = require('../lib/brukernavn-storage');
 const rollerStorage = require('../lib/roller-storage');
 const skjemaStorage = require('../lib/skjema-storage');
 const { filtrerTyperPåTilgang } = require('../lib/tilgang');
+const rolleeier = require('../lib/rolleeier');
 
 app.http('whoami', {
     methods: ['GET'],
@@ -53,7 +58,14 @@ app.http('whoami', {
         //
         // Feiler oppslaget, svarer vi nei. En lenke for lite er en omvei; en
         // lenke for mye er en side brukeren ikke skulle sett.
-        let serSkjemaoversikt = kanOppretteSkjematype;
+        //
+        // Rolleeier: eier av minst én rolle (lib/rolleeier.js). En eier når
+        // «Mine roller» fra forsiden, så hen ser også oversiktslenken.
+        let serRolleforvaltning = false;
+        try { serRolleforvaltning = (await rolleeier.eideRoller(upn)).length > 0; }
+        catch (_) { /* best-effort — nei er det trygge svaret */ }
+
+        let serSkjemaoversikt = kanOppretteSkjematype || serRolleforvaltning;
         if (!serSkjemaoversikt) {
             try {
                 const alle = await skjemaStorage.hentAlleSkjematyper();
@@ -68,7 +80,8 @@ app.http('whoami', {
                 navnKilde: navnFunn.kilde,
                 erAdmin: admin,
                 kanOppretteSkjematype,
-                serSkjemaoversikt
+                serSkjemaoversikt,
+                serRolleforvaltning
             }
         };
     }

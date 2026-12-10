@@ -133,6 +133,12 @@ virker sammen:
    det, trekk tilbake brukerens innlogginger i Entra (revoke sessions).
 3. **Roller og omfang** (`Rolle(Omfang)`) — behandlere og aktører per
    skjematype og per behandlingssteg.
+   **Rolleeiere** forvalter én rolle hver, uten å være admin: admin utnevner
+   dem under Roller → «👑 Rolleeiere», og eieren finner «👥 Mine roller» på
+   forsiden. Der kan hen legge til og fjerne innehavere, slette et omfang og
+   importere fra Excel — men ikke opprette eller slette hele roller.
+   `Rolleeier` og `Skjemaskaper` kan ikke eies. Se
+   `VURDERING-ROLLEEIERE.md`.
 4. **Team** — dynamiske Entra-grupper, synkronisert nattlig, brukt som
    publikum.
 

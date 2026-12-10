@@ -66,7 +66,7 @@ const GODTATT_GRUPPER = [
             + 'Blir en av dem en tekstverdi en dag, er det en API-endring, og da skal den escapes.',
         uttrykk: ['nummer', 'i', 'iAar - 1',
             'r.lest', 'r.lagtTil', 'r.hoppetOver', 'r.slettet',
-            's.lest', 's.leggTil', 's.oppdater', 's.fjern', 's.uendret', 's.manuelle', 's.antall',
+            's.antall',
             's.Skjematyper', 's.Utfylte', 's.Mellomlagret',
             'res.slettet', 'res.antall', 'res.antallPurret',
             'data.antall', 'data.besvart', 'data.ubesvart', 'data.varighetSekunder',
@@ -195,7 +195,8 @@ for (const g of GODTATT_GRUPPER) {
 const HTML_PRODUSENTER = [
     // admin.html — alle lest 13.10.2026. Hver av dem escaper tekstverdiene
     // sine med escHtml og setter bare tall og egne literaler ellers.
-    'rollerImportOmrade', 'rollerImportFeilliste', 'rollerImportListe',
+    // (Rolleimportens visning flyttet 10.12.2026 til js/rolle-import-ui.js,
+    // der hver tekstverdi går gjennom escapeHtml.)
     'nokkelVerdiTabell', 'sysHemmeligeTabell', 'byggOversiktTabell',
     'oversiktRad', 'tegnArkivSletting', 'tegnArkivHistorikk',
     // Jobber-fanen, lest 17.10.2026: hver tekstverdi fra API-et går gjennom

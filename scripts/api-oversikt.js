@@ -35,6 +35,7 @@ const VAKTER = [
     ['innlogget', /\bhentInnloggetUpn\s*\(/, 'innlogget (Entra via SWA)'],
     ['eier', /\bharEierTilgang\s*\(/, 'eier av skjematypen'],
     ['skjemaskaper', /\berSkjemaskaper\s*\(/, 'rollen Skjemaskaper'],
+    ['rolleeier', /\brolleeier\.(?:forvalterSom|eideRoller)\s*\(/, 'admin, eller eier av rollen (Rolleeier, lib/rolleeier.js)'],
     ['flytnøkkel', /harFlytNokkel\s*\(|['"]x-flow-key['"]/, 'x-flow-key (FLOW_CALLBACK_KEY)'],
     ['otp', /autentiserEkstern\s*\(|['"]x-otp-token['"]/, 'OTP-token (ekstern innsender)'],
     ['utsendingstoken', /utsendingToken\.valider\s*\(|['"]x-utsending-token['"]/, 'utsending-token (lenke i e-post)'],

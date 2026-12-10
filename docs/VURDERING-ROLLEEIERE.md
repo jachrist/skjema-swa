@@ -1,7 +1,8 @@
 # Vurdering: rolleeiere som forvalter utvalgte roller
 
-**Status: vurdert, valgene tatt 10.12.2026. Ingen kode er endret ennå.**
-Implementeringen er foreslått i to PR-er (se [Implementering](#implementering)).
+**Status: implementert 10.12.2026, i én PR** (se [Implementering](#implementering)).
+Valgene ble tatt samme dag. Underveis ble to ting endret fra forslaget: eiere
+kan også importere fra Excel, og det er ingen låste rader — se under.
 
 Det som står om dagens kode, er lest ut av repoet 10.12.2026. Bakgrunnen for
 rollemodellen står i [Vurdering: utvidelse av rollebegrepet](VURDERING-ROLLER.md).
@@ -58,9 +59,12 @@ gjennomgangen skal vise eieren «Rollen brukes i: …».
 | `Rolleeier` | Ellers kan en eier gjøre seg til eier av flere roller |
 | `Skjemaskaper` (står i `RESERVERTE`) | Å eie den er å kunne gjøre folk til skjemaskapere |
 
-**Rader fra masterdata** (`Kilde: 'import'`) kan ikke endres av en eier.
-Importen ville lagt dem tilbake, og det ville sett ut som en feil. De vises som
-låst.
+~~Rader fra masterdata (`Kilde: 'import'`) kan ikke endres av en eier.~~
+**Rettet ved implementeringen:** `Kilde: 'import'` er *Excel-importen*, ikke
+masterdata — ingenting skriver roller fra masterdata. Eieren kan selv importere
+(se under), så radene er eierens egne, og ingen rader er låst. En rad eieren
+legger inn for hånd, får alltid `Kilde: 'manuell'`, uansett hva nettleseren
+sender — `Kilde` avgjør hva importen kan fjerne igjen.
 
 **3. Teams følger med.** En rollegruppe koblet til et Team (`Rollegruppe.Team`)
 melder innehaverne inn i Teamet. Eieren styrer dermed også medlemskap i Teams,
@@ -103,57 +107,57 @@ funksjon.
 
 ## Implementering
 
-### PR 1: backend, utnevning og vakter
+Alt kom i én PR. Det som står her, er det som ble bygget.
 
 **Én regel, ett sted: `api/src/lib/rolleeier.js`**
 
 - `ROLLEEIER = 'Rolleeier'`, ført opp i `RESERVERTE` i `rolle-omdoping.js`.
 - `IKKE_DELEGERBARE = ['Rolleeier', 'Skjemaskaper']`.
-- `eideRoller(upn)` leser partisjonen `Rolleeier` i `Rollemedlemskap`
-  (`RowKey` på formen `{rolle}|{upn}`).
-- `kanForvalte(request, rolle)` er `erAdmin(request)`, eller at innloggede eier
-  rollen og den ikke står i `IKKE_DELEGERBARE`.
-- `kanEndreRad(request, rad)` sier i tillegg nei til `Kilde: 'import'` for
-  eiere.
+- `eideRoller(upn)` er omfangene innloggede har i `Rolleeier`, uten
+  `IKKE_DELEGERBARE`.
+- `forvalterSom(request, rolle)` svarer `'admin'`, `'eier'` eller `null`. Den
+  er den eneste sjekken rutene bruker.
 
 **API (`functions/roller.js`)**
 
-- `leggtil` og `fjern` bruker `kanForvalte` i stedet for `erAdmin`.
+- `leggtil` og `fjern` går gjennom `forvalterSom`. En eier skriver alltid
+  `Kilde: 'manuell'`.
 - `slett` er tillatt for eiere bare med et bestemt omfang. Hele rollen krever
   admin.
-- `omdop`, `seed` og `import` forblir admin-only. Import for eiere, begrenset
-  til egne roller, kan komme senere.
-- Hendelsene får `SomEier: true`, så eierendringer kan filtreres.
+- `import` er åpen for eiere, men **hver rad i fila må gjelde en rolle hen
+  eier** — ellers 403, og ingenting importeres. Planen lages bare mot egne
+  roller.
+- `omdop` og `seed` forblir admin-only.
+- `GET /api/roller/mine`: rollene innloggede eier, med omfang, innehavere,
+  `Kilde`, Team-kobling og hvor rollen brukes (`?kort=true` gir bare navnene).
+- Hendelsene får `somEier: true` i `Detaljer`.
+- `whoami` får `serRolleforvaltning`, og en eier ser også oversiktslenken.
 
-**Adminportalen**
+**Frontend**
 
-- Under Roller: seksjonen «Rolleeiere», der admin utnevner og fjerner eiere —
-  rollen `Rolleeier`, med omfanget valgt fra lista over eksisterende roller.
-- Oversikten over endringer gjort av eiere.
+- Knappen «👥 Mine roller» på «Velg skjema», vist når `serRolleforvaltning`.
+- `frontend/rolleforvaltning.html`: egne roller, med «Brukes i …», Team-kobling,
+  innehavere per omfang, legg til, fjern, slett omfang og Excel-import.
+  Tilgangen håndheves i API-et: SWA-roller kan ikke uttrykke «eier av rollen X».
+- Import-visningen er flyttet til `frontend/js/rolle-import-ui.js`, og brukes av
+  både adminportalen og eiersiden.
+- Adminportalen, Roller: knappen «👑 Rolleeiere», der admin utnevner og fjerner
+  eiere. Endringer gjort av eiere finnes i Hendelser.
 
 **Vakter**
 
-- `rolle-omdoping.js` behandler omfanget til `Rolleeier` som et rollenavn.
-- Diagnosen gir feil når `Rolleeier` brukes i tilgang eller behandling.
-
-### PR 2: siden for rolleeiere
-
-- `GET /api/roller/mine`: rollene innloggede eier, med omfang, innehavere,
-  `Kilde` og hvor rollen brukes.
-- `frontend/rolleforvaltning.html`, åpen for innloggede i SWA-konfigurasjonen.
-  Tilgangen håndheves i API-et: SWA-roller kan ikke uttrykke «eier av rollen X».
-- Siden viser bare egne roller: omfang, innehavere, «Brukes i …», låste
-  importrader og Team-kobling.
-- Lenken i menyen vises bare for dem som eier noe.
-- `FORVALTNING.md` og hjelpetekst på siden.
+- Omdøping flytter `Rolleeier(A)` til `Rolleeier(B)`.
+- Diagnosen gir feil (`rolle.rolleeier`) når `Rolleeier` brukes i en
+  skjematype.
+- API-oversikten kjenner vakten `rolleeier`.
 
 ### Tester
 
-- Hver skrivende rute avviser en eier for en rolle hen ikke eier, for
-  `IKKE_DELEGERBARE` og for importrader.
-- `slett` uten omfang avvises for eiere.
-- `mine` gir bare egne roller.
-- Omdøping flytter eierskapet.
-- En test leser `roller.js` og krever at hver skrivende rute går gjennom
-  `kanForvalte` eller `erAdmin` — så neste rute som legges til, ikke kan glippe.
-- Alt prøves ved å bryte koden med vilje (mutasjoner).
+- `api/test/rolleeier.test.js`: hver skrivende rute avviser en eier for en
+  rolle hen ikke eier og for `IKKE_DELEGERBARE`; `slett` uten omfang avvises;
+  import med en rad utenfor eierskapet avvises; `mine` gir bare egne roller;
+  omdøping flytter eierskapet. En test leser `roller.js` og krever at hver
+  skrivende rute går gjennom `forvalterSom` eller `erAdmin`.
+- `frontend/test/rolleforvaltning.test.js`: knappen, det siden sender, escaping,
+  og at adminportalen utelater de samme rollene som API-et.
+- Alt er prøvd ved å bryte koden med vilje (mutasjoner).
