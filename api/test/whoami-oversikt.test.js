@@ -64,6 +64,20 @@ const kode = utenKommentarer(kilde);
     sjekk('setter ikke ja ved feil', /serSkjemaoversikt\s*=\s*true/.test(iCatch), false);
 }
 
+// ---------- serRolleforvaltning ----------
+{
+    // Svaret er det siste `jsonBody: { … }` i handleren; de første er 401-ene.
+    const svar = [...kode.matchAll(/jsonBody:\s*\{([^}]*)\}/g)].pop()?.[1] || '';
+    sjekk('serRolleforvaltning returneres', /\bserRolleforvaltning\b/.test(svar), true);
+    sjekk('svaret er lib/rolleeier sitt', /serRolleforvaltning\s*=\s*\(await rolleeier\.eideRoller\(upn\)\)\.length\s*>\s*0/.test(kode), true);
+    sjekk('starter som nei', /let serRolleforvaltning\s*=\s*false/.test(kode), true);
+    const start = kode.indexOf('let serRolleforvaltning');
+    const blokk = kode.slice(start, kode.indexOf('let serSkjemaoversikt'));
+    sjekk('oppslaget kan ikke velte whoami', /try\s*\{[\s\S]*catch/.test(blokk), true);
+    // En eier når siden fra forsiden, så hen må også se oversiktslenken.
+    sjekk('eier ser oversikten', /serSkjemaoversikt\s*=\s*kanOppretteSkjematype\s*\|\|\s*serRolleforvaltning/.test(kode), true);
+}
+
 // ---------- rollelogikken, som ren funksjon ----------
 {
     // Samme regel, skrevet ut: dette er kontrakten sidene leser.

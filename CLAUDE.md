@@ -45,6 +45,10 @@ Språk: **norsk** i kode, kommentarer, API-feltnavn og brukergrensesnitt.
   den innloggede innsenderen fra HR og FS, låst: serveren fyller dem ved GET
   og slår opp på nytt ved lagring, og klientens verdi brukes aldri. Katalogen
   har en tvilling i `frontend/js/innsenderdata.js`.
+- **Rolleeiere** (`lib/rolleeier.js`): `forvalterSom(request, rolle)` er den
+  ene sjekken for hvem som får endre en rolle — admin, eller eier via rollen
+  `Rolleeier` med rollenavnet som omfang. Hver skrivende rute i
+  `functions/roller.js` går gjennom den eller `erAdmin`, og en test krever det.
 - **Hemmeligheter:** app settings på Function App-en, som
   `@Microsoft.KeyVault(...)`-referanser plattformen løser — koden slår ikke opp
   i Key Vault selv. Hvilke som er referanser og hvilke som settes direkte,

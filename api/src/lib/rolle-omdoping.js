@@ -50,7 +50,8 @@ const ROLLENAVN = ['fraRolle', 'EierRolle'];
  * `api/test/rolle-omdoping.test.js` leser kildekoden og krever at hvert
  * navn som slås opp som en strengkonstant, står her.
  */
-const RESERVERTE = ['Skjemaskaper'];
+const { ROLLEEIER } = require('./rolleeier');
+const RESERVERTE = ['Skjemaskaper', ROLLEEIER];
 
 // Table Storage tillater ikke disse i PartitionKey eller RowKey.
 const ULOVLIG_I_NOKKEL = /[/\\#?\u0000-\u001f\u007f-\u009f]/;
@@ -159,6 +160,16 @@ function maal(rolle, omfang, op) {
 }
 
 /**
+ * Er raden et eierskap til rollen som gis nytt navn? `Rolleeier(Veileder)`
+ * har rollenavnet som OMFANG, og må følge med når `Veileder` blir `Rettleder`.
+ * Ellers mister eieren rollen stille — eller blir eier av en ny rolle som
+ * senere får det gamle navnet (lib/rolleeier.js).
+ */
+function erEierskapSomFlyttes(r, op) {
+    return op.type === 'navn' && r.Rolle === ROLLEEIER && r.Omfang === op.fra;
+}
+
+/**
  * Medlemskapene som må flyttes.
  *
  * `rader` er innehaverne slik `roller-storage.hentAlle()` gir dem. En person
@@ -171,8 +182,9 @@ function planMedlemskap(rader, op) {
     const skriv = [], slett = [];
     let alleredeIMaal = 0;
     for (const r of rader) {
-        if (!treffer(r.Rolle, r.Omfang, op)) continue;
-        const m = maal(r.Rolle, r.Omfang, op);
+        const eierskap = erEierskapSomFlyttes(r, op);
+        if (!eierskap && !treffer(r.Rolle, r.Omfang, op)) continue;
+        const m = eierskap ? { rolle: ROLLEEIER, omfang: op.til } : maal(r.Rolle, r.Omfang, op);
         slett.push({ Rolle: r.Rolle, Omfang: r.Omfang, UPN: r.UPN });
         if (finnes.has(`${m.rolle}\u0000${m.omfang}\u0000${String(r.UPN).toLowerCase()}`)) {
             alleredeIMaal++;

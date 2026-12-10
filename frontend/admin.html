@@ -377,6 +377,7 @@
         import { formatStorrelse } from './js/storrelse.js';
         import { byggMdEditor } from './js/md-editor.js';
         import { parseMarkdown } from './js/felt-render.js';
+        import { sendRolleImport, importForhandsvisningHtml, importResultatHtml, importFeilHtml } from './js/rolle-import-ui.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -972,12 +973,36 @@
                     </div>
                     <div id="roller-import-resultat" style="margin-top: 12px;"></div>
                 </div>
+                <div class="panel" id="roller-eiere-panel" style="display: none;">
+                    <h2>Rolleeiere</h2>
+                    <div style="font-size: 12px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 10px;">
+                        En rolleeier forvalter <strong>hele</strong> rollen — alle omfang — på siden
+                        «Mine roller», som de finner på forsiden. Eieren kan legge til og fjerne innehavere,
+                        slette et omfang og importere fra Excel, men ikke opprette nye roller eller slette
+                        en hel rolle. Bare admin utnevner eiere. «Rolleeier» og «Skjemaskaper» kan ikke eies.
+                        Det eierne gjør, står i Hendelser med <code>somEier: true</code>.
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px;">
+                        <div><label style="font-size: 12px; color: var(--text-secondary);">Rolle</label><br>
+                            <select id="re-rolle"></select></div>
+                        <div><label style="font-size: 12px; color: var(--text-secondary);">Eier (UPN)</label><br>
+                            <input type="email" id="re-upn" placeholder="navn@domene.no"></div>
+                        <div><label style="font-size: 12px; color: var(--text-secondary);">Fornavn</label><br>
+                            <input type="text" id="re-fn"></div>
+                        <div><label style="font-size: 12px; color: var(--text-secondary);">Etternavn</label><br>
+                            <input type="text" id="re-en"></div>
+                        <button class="knapp primær mini" onclick="rollerEierUtnevn()">Utnevn</button>
+                        <button class="knapp mini" onclick="rollerSkjulEiere()">Lukk</button>
+                    </div>
+                    <div id="re-liste"><div class="laster">Laster…</div></div>
+                </div>
                 <div class="to-spalter">
                     <div class="kolonne">
                         <input type="text" id="roller-sok" placeholder="🔍 Søk rolle eller omfang…" oninput="rollerFiltrer()">
                         <div style="margin-top: 8px; display: flex; gap: 6px; flex-wrap: wrap;">
                             <button class="knapp sekundær mini" onclick="rollerVisNyForm()">+ Ny rolle</button>
                             <button class="knapp sekundær mini" onclick="rollerVisImport()">📥 Importer</button>
+                            <button class="knapp sekundær mini" onclick="rollerVisEiere()">👑 Rolleeiere</button>
                         </div>
                         <div id="roller-ny-form" style="display: none; margin-top: 10px; padding: 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--bg-section);">
                             <div style="font-weight: 600; margin-bottom: 6px; font-size: 13px;">Ny rolle</div>
@@ -1010,6 +1035,84 @@
                 document.getElementById('roller-grupper').innerHTML = `<div class="feilmelding">${escHtml(e.message)}</div>`;
             }
         }
+
+        // ----- Rolleeiere -----
+        // En eier er en innehaver av Rolleeier med rollenavnet som omfang
+        // (lib/rolleeier.js). Panelet er bare en snarvei til leggtil/fjern
+        // med Rolle 'Rolleeier' — regelen for hvem som er eier, står i API-et.
+        const IKKE_DELEGERBARE = ['Rolleeier', 'Skjemaskaper'];
+        let rollerEiere = [];
+
+        window.rollerVisEiere = () => {
+            document.getElementById('roller-eiere-panel').style.display = '';
+            const roller = [...new Set(rollerState.grupper.map(g => g.Rolle))]
+                .filter(r => !IKKE_DELEGERBARE.includes(r))
+                .sort((x, y) => x.localeCompare(y, 'nb'));
+            document.getElementById('re-rolle').innerHTML =
+                roller.map(r => `<option value="${escHtml(r)}">${escHtml(r)}</option>`).join('');
+            rollerEiereLast();
+        };
+
+        window.rollerSkjulEiere = () => {
+            document.getElementById('roller-eiere-panel').style.display = 'none';
+        };
+
+        async function rollerEiereLast() {
+            const el = document.getElementById('re-liste');
+            try {
+                rollerEiere = (await api.get('/api/roller/innehavere?rolle=Rolleeier'))
+                    .slice().sort((x, y) => (x.Omfang || '').localeCompare(y.Omfang || '', 'nb') || x.UPN.localeCompare(y.UPN));
+                if (rollerEiere.length === 0) {
+                    el.innerHTML = '<div class="tom-melding">Ingen rolleeiere ennå.</div>';
+                    return;
+                }
+                el.innerHTML = `
+                    <div class="innehaver-header" style="grid-template-columns: 1fr 1fr 1fr 80px; gap: 12px;">
+                        <div>Rolle</div><div>Eier</div><div>Navn</div><div></div>
+                    </div>
+                    ${rollerEiere.map((e, i) => `
+                        <div class="innehaver-rad" style="grid-template-columns: 1fr 1fr 1fr 80px; gap: 12px;">
+                            <div>${escHtml(e.Omfang || '')}</div>
+                            <div>${escHtml(e.UPN)}</div>
+                            <div>${escHtml([e.FN, e.EN].filter(Boolean).join(' '))}</div>
+                            <div><button class="knapp mini" onclick="rollerEierFjern(${i})">Fjern</button></div>
+                        </div>
+                    `).join('')}
+                `;
+            } catch (e) {
+                el.innerHTML = `<div class="feilmelding">${escHtml(e.message)}</div>`;
+            }
+        }
+
+        window.rollerEierUtnevn = async () => {
+            const rolle = document.getElementById('re-rolle').value;
+            const upn = document.getElementById('re-upn').value.trim();
+            const fn = document.getElementById('re-fn').value.trim();
+            const en = document.getElementById('re-en').value.trim();
+            if (!rolle) { alert('Velg en rolle'); return; }
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(upn)) { alert('Eieren må ha gyldig UPN'); return; }
+            try {
+                await api.post('/api/roller/leggtil', { Rolle: 'Rolleeier', Omfang: rolle, UPN: upn, FN: fn, EN: en });
+                ['re-upn', 're-fn', 're-en'].forEach(id => { document.getElementById(id).value = ''; });
+                await rollerEiereLast();
+                await rollerLast();
+            } catch (e) {
+                alert('Kunne ikke utnevne: ' + e.message);
+            }
+        };
+
+        window.rollerEierFjern = async (i) => {
+            const e = rollerEiere[i];
+            if (!e) return;
+            if (!confirm(`Fjern ${e.UPN} som eier av «${e.Omfang}»?`)) return;
+            try {
+                await api.post('/api/roller/fjern', { Rolle: 'Rolleeier', Omfang: e.Omfang, UPN: e.UPN });
+                await rollerEiereLast();
+                await rollerLast();
+            } catch (err) {
+                alert('Kunne ikke fjerne: ' + err.message);
+            }
+        };
 
         window.rollerFiltrer = () => {
             const q = (document.getElementById('roller-sok')?.value || '').trim().toLowerCase();
@@ -1257,90 +1360,20 @@
             document.getElementById('roller-import-resultat').innerHTML = '';
         };
 
-        async function rollerSendImport(bekreft) {
-            const fil = document.getElementById('roller-import-fil').files[0];
-            if (!fil) return null;
-            const fd = new FormData();
-            fd.append('fil', fil);
-            if (bekreft) fd.append('bekreft', 'true');
-            const res = await fetch('/api/roller/import', { method: 'POST', body: fd });
-            const data = await res.json().catch(() => ({ melding: `${res.status} ${res.statusText}` }));
-            if (!res.ok) { const e = new Error(data.melding || 'Import feilet'); e.data = data; throw e; }
-            return data;
-        }
-
-        function rollerImportListe(tittel, rader, antall) {
-            if (!antall) return '';
-            const vist = rader.map(r =>
-                `${escHtml(r.Rolle)}${r.Omfang ? '(' + escHtml(r.Omfang) + ')' : ''} — ${escHtml(r.UPN)}`
-            ).join('<br>');
-            const mer = antall > rader.length ? `<br><em>…og ${antall - rader.length} til</em>` : '';
-            return `<div style="margin-top: 8px;">
-                <div style="font-weight: 600; font-size: 12px;">${escHtml(tittel)} (${antall})</div>
-                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">${vist}${mer}</div>
-            </div>`;
-        }
-
-        /**
-         * Hva importen i det hele tatt kan røre.
-         *
-         * «Fjerner 22» er umulig å vurdere uten dette: tallet sier hva som
-         * skjer, men ikke hva fila har lov til å røre. Fram til 05.10.2026
-         * hadde den lov til å røre alt, og en fil med fire rader foreslo å
-         * slette 22 fra en helt annen rolle.
-         */
-        function rollerImportOmrade(grupper) {
-            if (!grupper || grupper.length === 0) return '';
-            const vist = grupper.map(g =>
-                `${escHtml(g.Rolle)}${g.Omfang ? ' (' + escHtml(g.Omfang) + ')' : ''}`
-            ).join(', ');
-            return `<div style="margin-top: 8px; font-size: 12px; color: var(--text-secondary);">
-                <strong>Importen gjelder ${grupper.length} rolle${grupper.length === 1 ? '' : 'r'}:</strong>
-                ${vist}.<br>Roller som ikke står her, røres ikke.
-            </div>`;
-        }
-
-        function rollerImportFeilliste(feil) {
-            if (!feil || feil.length === 0) return '';
-            const vist = feil.slice(0, 20).map(f =>
-                `Linje ${f.linje}: ${escHtml(f.melding)}`
-            ).join('<br>');
-            const mer = feil.length > 20 ? `<br><em>…og ${feil.length - 20} til</em>` : '';
-            return `<div class="banner advarsel" style="margin-top: 10px;">
-                <strong>${feil.length} rad${feil.length === 1 ? '' : 'er'} ble hoppet over:</strong><br>${vist}${mer}
-            </div>`;
-        }
+        // Sendingen og visningen av planen står i js/rolle-import-ui.js,
+        // felles med siden for rolleeiere (rolleforvaltning.html).
+        const rollerImportFil = () => document.getElementById('roller-import-fil').files[0];
 
         window.rollerForhandsvisImport = async () => {
             const el = document.getElementById('roller-import-resultat');
             el.innerHTML = '<div class="laster">Leser fila…</div>';
             try {
-                const r = await rollerSendImport(false);
+                const r = await sendRolleImport(rollerImportFil(), false);
                 if (!r) { el.innerHTML = ''; return; }
-                const s = r.sammendrag;
-                const endringer = s.leggTil + s.oppdater + s.fjern;
-                el.innerHTML = `
-                    <div class="banner ${endringer ? 'info' : 'suksess'}">
-                        Leste <strong>${s.lest}</strong> rad${s.lest === 1 ? '' : 'er'} fra ${escHtml(r.filnavn)}.
-                        ${endringer
-                            ? `Importen vil legge til <strong>${s.leggTil}</strong>, oppdatere <strong>${s.oppdater}</strong>
-                               og fjerne <strong>${s.fjern}</strong>.`
-                            : 'Ingenting å endre — lista er allerede i takt med fila.'}
-                        ${s.uendret ? `<br><small>${s.uendret} rad${s.uendret === 1 ? '' : 'er'} er uendret.</small>` : ''}
-                        ${s.manuelle ? `<br><small>${s.manuelle} rad${s.manuelle === 1 ? '' : 'er'} finnes fra før som manuelt innlagt og røres ikke.</small>` : ''}
-                    </div>
-                    ${rollerImportOmrade(r.grupper)}
-                    ${rollerImportFeilliste(r.feil)}
-                    ${rollerImportListe('Legges til', r.eksempler.leggTil, s.leggTil)}
-                    ${rollerImportListe('Oppdateres', r.eksempler.oppdater, s.oppdater)}
-                    ${rollerImportListe('Fjernes', r.eksempler.fjern, s.fjern)}
-                    ${rollerImportListe('Står urørt (manuelt innlagt)', r.eksempler.manuelle, s.manuelle)}
-                    ${endringer ? `<div class="knapp-rad" style="margin-top: 12px;">
-                        <button class="knapp primær" onclick="rollerUtforImport()">Utfør importen</button>
-                    </div>` : ''}
-                `;
+                el.innerHTML = importForhandsvisningHtml(r,
+                    '<button class="knapp primær" onclick="rollerUtforImport()">Utfør importen</button>');
             } catch (e) {
-                el.innerHTML = `<div class="banner feil">${escHtml(e.message)}</div>${rollerImportFeilliste(e.data?.feil)}`;
+                el.innerHTML = importFeilHtml(e);
             }
         };
 
@@ -1349,15 +1382,8 @@
             if (!confirm('Utfør importen? Rader som er merket for fjerning slettes for godt.')) return;
             el.innerHTML = '<div class="laster">Importerer…</div>';
             try {
-                const r = await rollerSendImport(true);
-                const s = r.sammendrag;
-                el.innerHTML = `
-                    <div class="banner suksess">
-                        ✓ Importert fra ${escHtml(r.filnavn)}: ${s.leggTil} lagt til, ${s.oppdater} oppdatert,
-                        ${s.fjern} fjernet.
-                    </div>
-                    ${rollerImportFeilliste(r.feil)}
-                `;
+                const r = await sendRolleImport(rollerImportFil(), true);
+                el.innerHTML = importResultatHtml(r);
                 document.getElementById('roller-import-fil').value = '';
                 await rollerLast();
             } catch (e) {

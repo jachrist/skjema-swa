@@ -12,7 +12,7 @@ Tilgangen avgjøres i to lag, og tabellene under viser begge:
 * **Handleren** avgjør resten. Hvert endepunkt har minst én vakt her; se
   `docs/SIKKERHET-OG-ARKITEKTUR.md` for hva hver vakt innebærer.
 
-150 endepunkter, hvorav 32 er anonyme i gatewayen.
+151 endepunkter, hvorav 32 er anonyme i gatewayen.
 
 ## Anonyme i gatewayen
 
@@ -127,14 +127,15 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/refresh-fs/diag-lu` | POST | authenticated | admin, innlogget |
 | `/api/refresh-fs/status` | GET | authenticated | innlogget |
 | `/api/refresh-hr` | POST | authenticated | admin, innlogget |
-| `/api/roller/fjern` | POST | authenticated | admin, innlogget |
+| `/api/roller/fjern` | POST | authenticated | innlogget, rolleeier |
 | `/api/roller/grupper` | GET | authenticated | innlogget |
-| `/api/roller/import` | POST | authenticated | admin, innlogget |
+| `/api/roller/import` | POST | authenticated | admin, innlogget, rolleeier |
 | `/api/roller/innehavere` | GET | authenticated | innlogget |
-| `/api/roller/leggtil` | POST | authenticated | admin, innlogget |
+| `/api/roller/leggtil` | POST | authenticated | innlogget, rolleeier |
+| `/api/roller/mine` | GET | authenticated | innlogget, rolleeier |
 | `/api/roller/omdop` | POST | authenticated | admin, innlogget |
 | `/api/roller/seed` | POST | authenticated | admin, innlogget |
-| `/api/roller/slett` | POST | authenticated | admin, innlogget |
+| `/api/roller/slett` | POST | authenticated | innlogget, rolleeier |
 | `/api/seed-eksempel` | POST | authenticated | admin, innlogget |
 | `/api/skjema-liste/{skjematypeId}` | GET | authenticated | admin, innlogget, eier |
 | `/api/skjematype-oversikt` | GET | authenticated | admin, innlogget |
@@ -174,5 +175,5 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/varsling/diag` | GET | authenticated | admin, innlogget |
 | `/api/varsling/diag/{skjematypeId}/{skjemaId}` | GET | authenticated | admin, innlogget |
 | `/api/varsling/graph-test` | POST | authenticated | admin, innlogget |
-| `/api/whoami` | GET | authenticated | admin, innlogget |
+| `/api/whoami` | GET | authenticated | admin, innlogget, rolleeier |
 
