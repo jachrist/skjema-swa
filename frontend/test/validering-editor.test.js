@@ -81,6 +81,18 @@ const sideRen = utenKommentarer(les('frontend', 'editor.html'));
     }
 }
 
+// ---------- 2b. «Kan utføres når» (VenterTil) ber om feltmodus ----------
+//
+// Meldt 14.12.2026: editoren for VenterTil tilbød bare «fast verdi», så
+// «dagens dato ± dager» — hele poenget med VenterTil — kunne ikke velges.
+// Motortestene var grønne; det var editorens oppsett som manglet.
+{
+    const i = sideRen.indexOf('byggDNFEditor(vSlot, steg.VenterTil');
+    const kall = i < 0 ? '' : sideRen.slice(i, sideRen.indexOf('});', i));
+    sjekk('VenterTil-editoren finnes', i > -1, true);
+    sjekk('og ber om feltmodus (dagens dato, et annet felt)', /høyresideFelt:\s*true/.test(kall), true);
+}
+
 // ---------- 3. feltlista er alle felter ----------
 {
     sjekk('editoren har en egen samler for alle felter',
