@@ -13,6 +13,7 @@
  *   - Skjemasvar      (oppslagsliste-storage) — svar fra innsendte skjemaer
  *   - Ansatte, Enheter (hr-storage) — HR fra FHSMasterdata. Ansatte krever
  *                      innlogging: se KREVER_INNLOGGING i faste-data.js
+ *   - Land             (land-storage) — SSBs landkoder, åpen for alle
  *
  * `Skjemasvar` leser en FERDIGBYGGET liste, ikke skjemaforekomstene. To
  * grunner, begge i `faste-data.js`:
@@ -42,6 +43,7 @@ const teamStorage = require('./team-storage');
 const { hentOmfangsalias } = require('./omfang');
 const terminer = require('./terminer');
 const hrStorage = require('./hr-storage');
+const landStorage = require('./land-storage');
 
 const IKKE_IMPLEMENTERT = new Set([
     'Avdelinger'
@@ -100,6 +102,8 @@ async function hentDropdownVerdier(datakilde, filterbegrep, filteroperasjon, fil
             return await _hentAnsatte(filterbegrep, filterverdi);
         case 'Enheter':
             return await _hentEnheter(filterbegrep, filterverdi);
+        case 'Land':
+            return await _hentLand();
         default:
             if (IKKE_IMPLEMENTERT.has(datakilde)) {
                 log(`oppslag: datakilde "${datakilde}" kommer med masterdata-modul (fase 5)`);
@@ -471,6 +475,20 @@ async function _hentEnheter(filterbegrep, filterverdi) {
             Tekst: e.KortBetegnelse && e.KortBetegnelse !== e.Navn ? `${e.Navn} (${e.KortBetegnelse})` : String(e.Navn || e.Objid),
             Verdi: String(e.Objid)
         }))
+        .sort((a, b) => a.Tekst.localeCompare(b.Tekst, 'nb'));
+}
+
+/**
+ * Landene, sortert på norsk: Østerrike og Åland sist, ikke under O og A.
+ *
+ * `Verdi` er NAVNET, ikke koden: skjemasvaret skal bare lagre landnavnet
+ * (besluttet 14.12.2026, docs/VURDERING-LAND.md). Navnene er unike — jobben
+ * nekter å skrive en liste der to land heter det samme (`ssb-land.js`).
+ * Koden står ved siden av, for den som trenger den senere.
+ */
+async function _hentLand() {
+    return (await landStorage.hentAlle())
+        .map(l => ({ Tekst: l.Navn, Verdi: l.Navn, Kode: l.Kode }))
         .sort((a, b) => a.Tekst.localeCompare(b.Tekst, 'nb'));
 }
 

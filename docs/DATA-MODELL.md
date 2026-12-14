@@ -72,6 +72,13 @@ egenskap). Overskrides den, feiler utsendingen med melding om hvilken mottaker
 og hvor stor verdien var — tidligere ble JSON-en kuttet, og da forsvant hele
 prefillen stille.
 
+### Land
+
+Landlista fra SSB (`lib/land-storage.js`), skrevet av landjobben.
+`PartitionKey` = `land`, `RowKey` = alfa-2-koden (`NO`), `Navn` = norsk navn,
+`G` = generasjonen (jobbens starttid). Ikke med i backupen: den bygges opp
+igjen fra SSB med «Kjør nå».
+
 ### Loggtabeller
 - **Hendelseslogg** (skjema-lifecycle-events): PK = `<yyyy-MM>`, RK = `<timestamp>-<id>`
 - **Jobblogg** (masterdata-refresh): PK = `<jobbtype>`, RK = `<timestamp>`
