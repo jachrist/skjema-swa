@@ -80,6 +80,7 @@ nav:
       - SECURITY.md
       - VURDERING-REPO-TILGANG.md
       - VURDERING-AZURE-DEVOPS.md
+      - VURDERING-SENTINEL.md
       - ARCHITECTURE.md
       - DATA-MODELL.md
       - API-OVERSIKT.md
@@ -121,6 +122,7 @@ nav:
       - VURDERING-ROLLEEIERE.md
       - FORSLAG-ROLLER-FRA-FS.md
       - FORSLAG-MASTERDATA.md
+      - VURDERING-LAND.md
       - VURDERING-FLYTER.md
       - FORSLAG-PREVIEW-MILJO.md
   - Om dokumentasjonen:
