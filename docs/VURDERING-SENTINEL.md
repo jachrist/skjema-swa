@@ -5,6 +5,10 @@ Cyberforsvaret ønsker å koble Application Insights for Skjema til sin Sentinel
 Dette dokumentet sier hvordan det kan gjøres, hva som må avklares med dem
 først, og hva dataene våre kan og ikke kan brukes til.
 
+Versjonen som er skrevet til Cyberforsvaret, uten henvisninger til repoet og
+med spørsmålene til dem først, er `SENTINEL-CYBERFORSVARET.md`. Endres
+vurderingen, endres den også.
+
 Det som står om Skjema, er lest ut av repoet 14.12.2026. Det som står om
 Azure, er ikke prøvd mot våre ressurser.
 
