@@ -378,6 +378,7 @@
         import { byggMdEditor } from './js/md-editor.js';
         import { parseMarkdown } from './js/felt-render.js';
         import { sendRolleImport, importForhandsvisningHtml, importResultatHtml, importFeilHtml } from './js/rolle-import-ui.js';
+        import { nyligFra } from './js/arbeidsdager.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -565,6 +566,7 @@
                         <div class="knapp-rad" id="todo-filtre">
                             <button class="knapp mini" data-filter="åpne" onclick="todoSettFilter('åpne')">Åpne</button>
                             <button class="knapp mini" data-filter="ferdige" onclick="todoSettFilter('ferdige')">Ferdige</button>
+                            <button class="knapp mini" data-filter="nylig" onclick="todoSettFilter('nylig')" title="Lukket i løpet av de to siste arbeidsdagene">Nylig lukket</button>
                             <button class="knapp mini" data-filter="alle" onclick="todoSettFilter('alle')">Alle</button>
                         </div>
                         <input type="text" id="todo-sok" placeholder="🔍 Søk i punktene…" oninput="todoSok()" style="flex: 1; min-width: 180px; width: auto;">
@@ -653,9 +655,15 @@
             }
 
             const q = todoState.sok.trim().toLowerCase();
+            // «Nylig lukket»: lukket i løpet av de to siste arbeidsdagene
+            // (js/arbeidsdager.js), i dag medregnet. `Ferdig` settes når
+            // punktet krysses av, og tømmes hvis det åpnes igjen.
+            const nyligGrense = nyligFra(new Date(), 2);
             const synlige = alle.filter(p => {
                 if (todoState.filter === 'åpne' && p.Status !== 'åpen') return false;
                 if (todoState.filter === 'ferdige' && p.Status !== 'ferdig') return false;
+                if (todoState.filter === 'nylig'
+                    && !(p.Status === 'ferdig' && p.Ferdig && new Date(p.Ferdig) >= nyligGrense)) return false;
                 if (q && !`${p.Nummer} ${p.Tekst} ${p.Kategori} ${p.Notat}`.toLowerCase().includes(q)) return false;
                 return true;
             });
@@ -664,12 +672,17 @@
             if (synlige.length === 0) {
                 el.innerHTML = `<div class="tom-melding">${alle.length === 0
                     ? 'Ingen punkter ennå. Legg til ett, eller importer den gamle lista nederst.'
+                    : todoState.filter === 'nylig'
+                    ? `Ingen punkter er lukket siden ${escHtml(nyligGrense.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }))}.`
                     : 'Ingen punkter matcher filteret.'}</div>`;
                 return;
             }
 
             const rekkefolge = [...new Set(synlige.map(p => p.Kategori))];
-            el.innerHTML = rekkefolge.map(k => `
+            const nyligInfo = todoState.filter === 'nylig'
+                ? `<div class="banner info">Lukket siden ${escHtml(nyligGrense.toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' }))} — de to siste arbeidsdagene.</div>`
+                : '';
+            el.innerHTML = nyligInfo + rekkefolge.map(k => `
                 <div class="todo-kat">${escHtml(k)}</div>
                 ${synlige.filter(p => p.Kategori === k).map(todoRad).join('')}
             `).join('');
