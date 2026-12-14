@@ -5,6 +5,20 @@
  *   - Beslutning = 0 (ikke behandlet ennå)
  *   - AvhengigAv-steget er behandlet (eller ingen avhengighet)
  *   - Vilkår er oppfylt (eller ingen vilkår)
+ *   - VenterTil er oppfylt (eller ingen VenterTil)
+ *
+ * Forskjellen på de to vilkårene (ønsket 14.12.2026):
+ *
+ *   Vilkår     avgjøres ÉN gang. Er det usant ved innsending eller etter en
+ *              beslutning, hoppes steget over for godt (skipStegSomIkkeSkalKjore).
+ *   VenterTil  VENTER. Er det usant, er steget hverken aktivt eller hoppet
+ *              over — det står og venter til vilkåret blir sant. Laget for
+ *              datoer: «kan utføres fra 14 dager før startdato» er
+ *              `startdato <= @idag + 14`, og blir sant av seg selv en morgen.
+ *
+ * Et VenterTil-steg som åpner seg av datoen, varsles av fristjobben
+ * (behandlingsfrist-jobb.js) neste morgen. Regelen er at et VenterTil-steg
+ * varsles nøyaktig når det får `AktivFra` — se `aapnetUtenVarsel`.
  *
  * En bruker er "behandler" for et steg hvis:
  *   - UPN finnes i steg.Personer, ELLER
@@ -139,7 +153,49 @@ function stegSomVentesPaa(steg, alleSteg) {
     return ut;
 }
 
-function beregnAktiveSteg(skjema) {
+/**
+ * Dagens dato i Norge, som ISO-dato. Serveren går på UTC; uten dette ville
+ * «i dag» vært i går fram til kl. 01 (02 om sommeren) norsk tid.
+ */
+function idagOslo(naa = Date.now()) {
+    // sv-SE skriver datoen som ÅÅÅÅ-MM-DD.
+    return new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date(naa));
+}
+
+/**
+ * Venter steget på `VenterTil`? Sant bare når steget HAR et VenterTil og det
+ * er usant nå. `ctx.idag` binder «i dag» (som i vilkar.js).
+ */
+function stegVenter(steg, skjema, ctx) {
+    if (!steg?.VenterTil) return false;
+    return !evaluerVilkar(steg.VenterTil, skjema?.Seksjoner, skjema?.Behandling, ctx || { idag: idagOslo() });
+}
+
+/**
+ * Et aktivt VenterTil-steg som ennå ikke har fått varsel. Et VenterTil-steg
+ * får `AktivFra` i samme øyeblikk som det varsles — ved innsending, etter en
+ * beslutning eller av fristjobben — så et slikt steg uten `AktivFra` har
+ * åpnet seg av datoen og ikke fått noe varsel ennå.
+ *
+ * Beslutningsruten regner det derfor ikke som «aktivt fra før», og
+ * fristjobben varsler det.
+ */
+function aapnetUtenVarsel(steg) {
+    return !!steg?.VenterTil && !steg.AktivFra;
+}
+
+/**
+ * Stegnumrene (som tekst) som er aktive OG har fått varsel. Beslutningsruten
+ * leser dette før beslutningen påføres, og varsler bare steg som ikke står
+ * her etterpå — se api/test/varsling-nye-steg.test.js.
+ */
+function aktiveOgVarslet(skjema, ctx) {
+    return new Set(beregnAktiveSteg(skjema, ctx).filter(s => !aapnetUtenVarsel(s)).map(s => String(s.Steg)));
+}
+
+function beregnAktiveSteg(skjema, ctx) {
     // En avsluttet sak har ingen aktive steg. Før 04.12.2026 var det alltid
     // sant av seg selv (status 5 krevde at alle steg var ferdige). En sak som
     // avsluttes «Ikke behandlet» (lib/innsenders-leder.js) har steg uten
@@ -147,11 +203,13 @@ function beregnAktiveSteg(skjema) {
     // kunnet avgjøres etter at saken var lukket.
     if (Number(skjema?.Skjema_status) === 5) return [];
     const behandling = skjema?.Behandling || [];
+    const dagsCtx = ctx || { idag: idagOslo() };
     const aktive = [];
     for (const steg of behandling) {
         if (stegErFerdig(steg)) continue;
         if (stegErBlokkertAvAvhengighet(steg, behandling)) continue;
-        if (steg.Vilkår && !evaluerVilkar(steg.Vilkår, skjema.Seksjoner, behandling)) continue;
+        if (steg.Vilkår && !evaluerVilkar(steg.Vilkår, skjema.Seksjoner, behandling, dagsCtx)) continue;
+        if (stegVenter(steg, skjema, dagsCtx)) continue;
         aktive.push(steg);
     }
     return aktive;
@@ -352,7 +410,7 @@ function skipStegSomIkkeSkalKjore(skjema) {
         for (const s of skjema.Behandling) {
             if (Number(s.Beslutning || 0) !== 0) continue;
             if (stegErBlokkertAvAvhengighet(s, skjema.Behandling)) continue;
-            if (s.Vilkår && !evaluerVilkar(s.Vilkår, skjema.Seksjoner, skjema.Behandling)) {
+            if (s.Vilkår && !evaluerVilkar(s.Vilkår, skjema.Seksjoner, skjema.Behandling, { idag: idagOslo() })) {
                 s.Beslutning = 5;
                 s.BehandletAv = 'system';
                 s.BehandletDato = new Date().toISOString();
@@ -469,6 +527,10 @@ module.exports = {
     erOmpussValg,
     harAvhengighet,
     beregnAktiveSteg,
+    stegVenter,
+    aapnetUtenVarsel,
+    aktiveOgVarslet,
+    idagOslo,
     brukerErBehandler,
     brukerErBehandlerAsync,
     beregnAlleKrav,

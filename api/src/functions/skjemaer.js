@@ -22,7 +22,7 @@ const { erKompaktFormat, komprimerSkjema } = require('../lib/skjema-kompakt');
 // fargen på utfallet — et avslag i «alle må avgjøre» skal være det samme
 // avslaget som vises i rødt.
 const { typeFor } = require('../lib/behandling-utfall');
-const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE, loggAvvistTilgang } = require('../lib/behandling');
+const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, aktiveOgVarslet, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE, loggAvvistTilgang } = require('../lib/behandling');
 const { startBakgrunnsjobb } = require('../lib/bakgrunn');
 const { listekolonner, svarForFelter, listeVisning } = require('../lib/listekolonne');
 const vilkar = require('../lib/vilkar');
@@ -201,8 +201,11 @@ async function lagreBeslutning(request, context) {
             // avga sin beslutning — også til den som nettopp hadde avgjort.
             // Steget er fortsatt aktivt til begge har levert, og varslingen
             // gikk på «aktive steg» uten å spørre om de var aktive fra før.
-            const aktiveFor = new Set(
-                beregnAktiveSteg(skjema).map(s => String(s.Steg)));
+            //
+            // 14.12.2026: et VenterTil-steg som har åpnet seg av datoen uten å
+            // ha fått varsel ennå (aapnetUtenVarsel), regnes IKKE som aktivt
+            // fra før. Det varsles da her, og får AktivFra av stemplingen.
+            const aktiveFor = aktiveOgVarslet(skjema);
 
             // Flow-callback får kun fullføre steg som faktisk har Flyt_url — så nøkkelen
             // ikke kan misbrukes til å avgjøre menneske-behandlede steg.

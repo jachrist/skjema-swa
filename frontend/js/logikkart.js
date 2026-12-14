@@ -287,9 +287,15 @@ export function byggLogikkart(def) {
             for (const v of (steg?.Beslutningsvalg || [])) {
                 node.merker.push({ tekst: kortTekst(v?.Tekst, 30) || `Valg ${v?.Nummer}`, klasse: `valg-${typeFor(v)}` });
             }
-            if (steg?.Vilkår) {
-                node.betingelse = `Kjøres hvis ${tekst(steg.Vilkår)}`;
-                for (const f of felterIVilkar(steg.Vilkår, finnFelt)) leggTilStyrer(f, id, `steg ${nr}`);
+            // Begge vilkårene står i samme merkelapp, hvert på sin linje:
+            // «Kjøres hvis» hopper over, «Kan utføres når» venter.
+            const betingelser = [];
+            if (steg?.Vilkår) betingelser.push(`Kjøres hvis ${tekst(steg.Vilkår)}`);
+            if (steg?.VenterTil) betingelser.push(`Kan utføres når ${tekst(steg.VenterTil)}`);
+            if (betingelser.length) node.betingelse = betingelser.join('\n');
+            for (const v of [steg?.Vilkår, steg?.VenterTil]) {
+                if (!v) continue;
+                for (const f of felterIVilkar(v, finnFelt)) leggTilStyrer(f, id, `steg ${nr}`);
             }
             stegNoder.set(nr, { node, steg });
         }

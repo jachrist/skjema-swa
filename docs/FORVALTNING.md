@@ -81,7 +81,7 @@ jobb med en app-setting uten deploy:
 | `oppslaglister` | 05:30 daglig | Oppdaterer oppslagslister fra skjemasvar |
 | `ubrukt-varsel` | 05:33 den 1. i måneden | Spør eierne om ubrukte skjematyper med M365-kobling |
 | `purre-utsendinger` | 06:00 daglig | Purrer på ubesvarte utsendinger |
-| `behandlingsfrist` | 06:15 daglig | Purrer eller avgjør steg med utløpt frist |
+| `behandlingsfrist` | 06:15 daglig | Purrer eller avgjør steg med utløpt frist, og varsler steg som har ventet på en dato (`VenterTil`) |
 | `sjekk-nokler` | 07:00 daglig | Varsler om hemmeligheter som nærmer seg utløp |
 
 To ting som må stå i dette kapittelet, fordi de har kostet tid:

@@ -773,6 +773,27 @@ async function kjor() {
         sjekk('diagnosen har ikke egen regex for stegreferanser', /behandling-\(\\d/.test(kilde), false);
     }
 
+    // ---------- dato på steget: Vilkår mot VenterTil (14.12.2026) ----------
+    {
+        const steg = (nr, ekstra = {}) => ({
+            Steg: nr, Stegnavn: `S${nr}`, Personer: ['sjef@fhs.no'], Varsling: ['epost'],
+            Beslutningsvalg: [{ Nummer: 1, Tekst: 'Ja' }], ...ekstra
+        });
+        const diag = (beh) => d.diagnoser({ Seksjoner: SEKSJONER, Behandling: beh }, { antallInnehavere: roller(3) });
+        const koder = (r) => r.funn.filter(f => /^steg\.(vilkar-dato|venter-)/.test(f.kode)).map(f => `${f.alvor}:${f.kode}`);
+        const DATO = { EllerAv: [{ OgAv: [{ Felt: 'felt-a', Operator: '<=', Verdi: { Felt: '@idag', PlussDager: 14 } }] }] };
+        const FELT = { EllerAv: [{ OgAv: [{ Felt: 'felt-a', Operator: '=', Verdi: 'x' }] }] };
+        const PÅ = (n) => ({ EllerAv: [{ OgAv: [{ Felt: `behandling-${n}`, Operator: '=', Verdi: '1' }] }] });
+
+        sjekk('dato i Kjøres kun hvis: gult', koder(await diag([steg(1, { Vilkår: DATO })])), ['advarsel:steg.vilkar-dato']);
+        sjekk('dato i VenterTil: ingen funn', koder(await diag([steg(1, { VenterTil: DATO })])), []);
+        sjekk('VenterTil bare på felt: gult', koder(await diag([steg(1, { VenterTil: FELT })])), ['advarsel:steg.venter-uten-dato']);
+        sjekk('VenterTil på et annet steg: ingen funn', koder(await diag([steg(1), steg(2, { VenterTil: PÅ(1) })])), []);
+        sjekk('VenterTil på seg selv: rødt', koder(await diag([steg(1), steg(2, { VenterTil: PÅ(2) })])), ['feil:steg.venter-seg-selv']);
+        sjekk('VenterTil på steg som ikke finnes: rødt', koder(await diag([steg(1, { VenterTil: PÅ(9) })])), ['feil:steg.venter-steg-mangler']);
+        sjekk('fast verdi på høyresiden er ikke en dato', koder(await diag([steg(1, { Vilkår: FELT })])), []);
+    }
+
 console.log(`\n${ok} OK, ${feil} feil`);
     process.exit(feil ? 1 : 0);
 }
