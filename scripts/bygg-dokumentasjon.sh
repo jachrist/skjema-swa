@@ -26,8 +26,9 @@ PYMDOWN_VERSJON="pymdown-extensions==12.3"
 
 # Dokumentene som skal bli PDF. Overleveringsdokumentet, og API-oversikten —
 # en evaluator spør «hva er eksponert, og hvem slipper til», og det svaret må
-# være komplett, ikke representativt.
-PDF_DOKUMENTER=(SIKKERHET-OG-ARKITEKTUR API-OVERSIKT)
+# være komplett, ikke representativt. Og Sentinel-notatet til
+# Cyberforsvaret, som deles utenfor huset.
+PDF_DOKUMENTER=(SIKKERHET-OG-ARKITEKTUR API-OVERSIKT SENTINEL-CYBERFORSVARET)
 
 STRICT=""
 MED_PDF=1
