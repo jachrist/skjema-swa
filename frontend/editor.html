@@ -1414,6 +1414,9 @@
                     byggDNFEditor(vSlot, steg.VenterTil, {
                         modus: 'vilkår',
                         feltOptions: samleReferanserForSteg(i),
+                        // Uten denne tilbyr editoren bare en fast verdi, og
+                        // «dagens dato ± dager» — hele poenget — kan ikke velges.
+                        høyresideFelt: true,
                         tittel: 'Steget kan utføres når',
                         onEndring: (ny) => { if (ny) steg.VenterTil = ny; else delete steg.VenterTil; }
                     });
