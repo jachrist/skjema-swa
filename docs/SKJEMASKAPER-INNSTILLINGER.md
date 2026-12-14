@@ -181,6 +181,7 @@ henter studentene i alle aktive terminer, som før.
 | Personer | Personer (navn for dem med rolle, ellers e-post) | Team, Rolle, EmneLarere, EmneHovedlarere, EmneStudenter |
 | Ansatte | Ansatte fra HR: navn og e-post. **Bare for innloggede** — i et åpent skjema eller via utsendingslenke er lista tom | Avdeling, Enhet (med alt under), SammeAvdeling |
 | Enheter | Organisasjonsenheter fra HR; verdien er enhetens Objid | Under |
+| Land | Alle land med norske navn, fra SSB. Svaret lagrer **landnavnet**. Åpen for alle, også i åpne skjemaer | — |
 | Emner | Emner fra FS | Termin, Campus, Student, Larer, Hovedlarer |
 | Studenter | Studenter fra FS | Emne, Klasse, Kull, Studieprogram |
 | Klasser | Aktive klasser fra FS | — |

@@ -18,6 +18,7 @@ require('./functions/sted');
 require('./functions/roller');
 require('./functions/refresh-fs');
 require('./functions/refresh-hr');
+require('./functions/land');
 require('./functions/varsling-diag');
 require('./functions/datauttrekk');
 require('./functions/pdf');

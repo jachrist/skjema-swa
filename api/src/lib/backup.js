@@ -71,7 +71,8 @@ const TABELLER = [
 // Bevisst utelatt: 'Teammedlemskap' er en cache som bygges opp igjen av
 // team-flytene, og er stor. 'Brukernavn' er også en cache — den fylles på nytt
 // ved innlogging, og et tapt navn blir bare e-postadressen til folk har logget
-// inn igjen. 'HelloTest' er testrester.
+// inn igjen. 'Land' er SSBs landliste, og hentes på nytt med «Kjør nå» på
+// landjobben. 'HelloTest' er testrester.
 
 /**
  * Tabeller som bor på den delte dev-kontoen, ikke i miljøets eget lager.

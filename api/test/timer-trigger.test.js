@@ -401,6 +401,11 @@ const INNGANGER = [
         radnokkel: "'Jobb-Refresh-HR'"
     },
     {
+        ider: ['land-ssb'], fn: 'land.js', jobbfil: 'land-jobb.js',
+        kall: 'kjorLandOppdatering', hendelse: 'land.oppdatert',
+        radnokkel: "'Jobb-Land'"
+    },
+    {
         ider: ['oppslaglister'], fn: 'oppslagsliste.js', jobbfil: 'oppslagsliste-jobb.js',
         kall: 'kjorOppslagslister', hendelse: 'oppslagsliste.oppdater',
         radnokkel: "'Jobb-Oppslaglister'"

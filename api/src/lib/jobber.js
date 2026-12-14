@@ -13,6 +13,7 @@
 const postnummerJobb = require('./postnummer-jobb');
 const refreshFsJobb = require('./refresh-fs-jobb');
 const refreshHrJobb = require('./refresh-hr-jobb');
+const landJobb = require('./land-jobb');
 const oppslaglisteJobb = require('./oppslagsliste-jobb');
 const nokkelsjekkJobb = require('./nokkelkalender-jobb');
 const teamSynkJobb = require('./team-synk-jobb');
@@ -69,6 +70,17 @@ const JOBBER = [
         // et par tusen rader.
         standardSchedule: '0 25 * * * *',
         scheduleVar: 'REFRESH_HR_SCHEDULE'
+    },
+    {
+        id: 'land-ssb',
+        navn: 'Landlista (SSB)',
+        beskrivelse: 'Henter SSBs landkoder (alfa-2) med norske navn og erstatter tabellen Land.',
+        rute: 'land/oppdater',
+        statusrad: { partisjon: landJobb.PK, rad: landJobb.RK },
+        // 04:45 UTC den 1. i måneden. Lista endrer seg et par ganger i
+        // tiåret; en gang i måneden er rikelig.
+        standardSchedule: '0 45 4 1 * *',
+        scheduleVar: 'LAND_SCHEDULE'
     },
     {
         id: 'oppslaglister',
@@ -237,6 +249,7 @@ function overstyring(jobb) {
         case 'POSTNUMRE_SCHEDULE': return process.env.POSTNUMRE_SCHEDULE;
         case 'REFRESH_FS_SCHEDULE': return process.env.REFRESH_FS_SCHEDULE;
         case 'REFRESH_HR_SCHEDULE': return process.env.REFRESH_HR_SCHEDULE;
+        case 'LAND_SCHEDULE': return process.env.LAND_SCHEDULE;
         case 'OPPSLAGLISTER_SCHEDULE': return process.env.OPPSLAGLISTER_SCHEDULE;
         case 'TEAM_SYNK_SCHEDULE': return process.env.TEAM_SYNK_SCHEDULE;
         case 'NOKKELSJEKK_SCHEDULE': return process.env.NOKKELSJEKK_SCHEDULE;
