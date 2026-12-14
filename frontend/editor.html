@@ -1406,6 +1406,18 @@
                         onEndring: (ny) => { if (ny) steg.Vilkår = ny; else delete steg.Vilkår; }
                     });
                 }
+                // VenterTil: samme editor og samme motor som valideringen,
+                // men steget VENTER i stedet for å hoppes over. Se
+                // api/src/lib/behandling.js.
+                const vSlot = document.querySelector(`.dnf-slot[data-slot="steg-venter-${i}"]`);
+                if (vSlot) {
+                    byggDNFEditor(vSlot, steg.VenterTil, {
+                        modus: 'vilkår',
+                        feltOptions: samleReferanserForSteg(i),
+                        tittel: 'Steget kan utføres når',
+                        onEndring: (ny) => { if (ny) steg.VenterTil = ny; else delete steg.VenterTil; }
+                    });
+                }
                 const tSlot = document.querySelector(`.tilgang-slot[data-slot="steg-tilgang-${i}"]`);
                 if (tSlot) {
                     // Steg-tilgang har flat Personer-liste historisk — presenter som {Personer, Roller, Team}
@@ -1680,6 +1692,13 @@
                 `}
 
                 <div class="dnf-slot" data-slot="steg-vilkar-${idx}"></div>
+                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">
+                    «Kjøres kun hvis» avgjøres én gang: er det usant, hoppes steget over.
+                    «Kan utføres når» venter: steget står og venter til vilkåret blir sant —
+                    for eksempel en dato i skjemaet sammenlignet med dagens dato ± dager.
+                    Behandlerne varsles den morgenen steget åpner seg.
+                </div>
+                <div class="dnf-slot" data-slot="steg-venter-${idx}"></div>
             `;
             return div;
         }

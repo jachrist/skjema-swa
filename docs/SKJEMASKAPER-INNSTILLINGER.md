@@ -241,6 +241,7 @@ Ingen steg = skjemaet avsluttes ved innsending.
 | **Varsling** (`Varsling`) | E-post · Teams-melding · Planner-oppgave · Teams-kanal (se 8.4) | Kanaler når steget blir aktivt. Standard: e-post |
 | **Avhengig av** (`AvhengigAv`) | Et steg med lavere nummer | Steget starter først når det andre er ferdig. Uten: parallelt |
 | **Steget kjøres kun hvis** (`Vilkår`) | Vilkår mot svar og tidligere stegs beslutninger | Ellers hoppes steget over. Et vilkår på et annet stegs beslutning krever **Avhengig av** det steget — ellers vurderes det ved innsending, før beslutningen finnes. «Sjekk oppsettet» varsler om det |
+| **Steget kan utføres når** (`VenterTil`) | Vilkår mot svar, dagens dato (± dager) og tidligere stegs beslutninger | Steget **venter** til vilkåret holder — det hoppes ikke over. Laget for datoer: «kan utføres fra 14 dager før startdato» er *Startdato ≤ dagens dato + 14 dager*. Behandlerne varsles den morgenen steget åpner seg (fristjobben, 06:15 UTC), og forventet behandlingstid regnes derfra. «Sjekk oppsettet» varsler om dagens dato i «Kjøres kun hvis», der den vurderes bare én gang |
 | **Ekstern PA-flyt** (`Flyt_url`, `Flyt_parametere`) | URL · notat | Satt: flyten kalles og avgjør steget i stedet for en behandler. Det vanlige oppsettet dempes |
 | Rekkefølge | Piler, slett | |
 
@@ -327,15 +328,16 @@ Gjelder også kopi på kvitteringen og mottakere av ferdigvarsling.
 
 ## 9. Vilkår
 
-Brukes av «Seksjon vises», «Felt vises», «Obligatorisk hvis», «Gyldig hvis»
-og «Steget kjøres kun hvis».
+Brukes av «Seksjon vises», «Felt vises», «Obligatorisk hvis», «Gyldig hvis»,
+«Steget kjøres kun hvis» og «Steget kan utføres når».
 
 - **Form:** én eller flere grupper. Innenfor en gruppe må **alle** betingelser
   holde (OG). Holder **én** gruppe, holder vilkåret (ELLER).
 - **Betingelse:** felt · operator · verdi.
 - **Operatorer:** `=`, `!=`, `<`, `<=`, `>`, `>=`, `tom`, `ikke_tom`, `inneholder`.
-- **Høyresiden** kan være en fast verdi eller et annet felt (sluttdato `>=`
-  startdato).
+- **Høyresiden** kan være en fast verdi, et annet felt (sluttdato `>=`
+  startdato) eller dagens dato — de to siste med ± et antall dager.
+  Dagens dato er norsk dato.
 - **I steg** kan venstresiden også være et tidligere stegs beslutning.
 
 Datakildefiltre (7.3) bruker de samme gruppene, men bare `=`, `!=` og

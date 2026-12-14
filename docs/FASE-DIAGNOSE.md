@@ -67,6 +67,10 @@ riktig, og sluttet å tro på lista.
 | `steg.vilkar-uten-avhengighet` | Vilkåret ser på et annet stegs beslutning, men steget venter ikke på det — direkte eller gjennom kjeden av `AvhengigAv`. Vilkåret vurderes da ved innsending, og steget hoppes over *(advarsel — et steg som selv hoppes over ved innsending ER avgjort, og et vilkår på det kan være meningen)* |
 | `steg.vilkar-seg-selv` | Vilkåret ser på stegets egen beslutning |
 | `steg.vilkar-steg-mangler` | Vilkåret ser på et steg som ikke finnes |
+| `steg.vilkar-dato` | «Kjøres kun hvis» bruker dagens dato, men vurderes bare én gang — steget hoppes over i stedet for å vente. Bruk «Kan utføres når» *(advarsel)* |
+| `steg.venter-seg-selv` | «Kan utføres når» ser på stegets egen beslutning — steget venter for alltid |
+| `steg.venter-steg-mangler` | «Kan utføres når» ser på et steg som ikke finnes — steget venter for alltid |
+| `steg.venter-uten-dato` | «Kan utføres når» ser bare på svar i skjemaet, som ikke endrer seg under behandling *(advarsel)* |
 | `rolle.tom` | Rollen gir ingen mottakere |
 | `rolle.feltref-mangler` | Dynamisk rolle peker på et felt som ikke finnes |
 | `rolle.dynamisk` | Rollen settes sammen av svar og kan ikke slås opp *(info)* |

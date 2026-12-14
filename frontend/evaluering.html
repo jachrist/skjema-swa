@@ -585,8 +585,16 @@
                     if (!avh || Number(avh.Beslutning || 0) === 0) return false;
                 }
                 if (steg.Vilkår && !evaluerVilkar(steg.Vilkår, skjema.Seksjoner, behandling)) return false;
+                if (venterPaaDato(steg)) return false;
                 return true;
             });
+        }
+
+        // Samme regel som stegVenter i api/src/lib/behandling.js: steget har
+        // et VenterTil som ikke er oppfylt ennå. Det er verken aktivt eller
+        // hoppet over — det åpner seg av seg selv når datoen nås.
+        function venterPaaDato(steg) {
+            return !!steg.VenterTil && !evaluerVilkar(steg.VenterTil, skjema.Seksjoner, skjema.Behandling || []);
         }
 
         function alleFerdig() {
@@ -1060,6 +1068,7 @@
         function tolkStatus(steg, erAktiv) {
             const b = Number(steg.Beslutning || 0);
             if (b === 0 && Number(skjema?.Skjema_status) === 5) return { tekst: 'Ikke behandlet', farge: '#8e8e93' };
+            if (b === 0 && !erAktiv && venterPaaDato(steg)) return { tekst: 'Venter på dato', farge: '#ff9500' };
             if (b === 0) return { tekst: erAktiv ? 'Aktivt — venter behandling' : 'Venter', farge: erAktiv ? '#0a84ff' : '#ff9500' };
             const u = samletUtfall(steg);
             return { tekst: u.tekst || `Beslutning ${b}`, farge: u.farge };

@@ -32,7 +32,7 @@ const { finnFeltViaRef, finnFeltViaId } = require('./placeholder');
 const feltperson = require('./feltperson');
 const { lederFor, LEDERE } = require('./innsenders-leder');
 const { harAvhengighet, fristFor, finnBeslutningsvalg, erOmpussValg, stegSomVentesPaa } = require('./behandling');
-const { samleRefererteFelter, stegnummerFraRef } = require('./vilkar');
+const { samleRefererteFelter, stegnummerFraRef, migrerTilDNF, IDAG_REF } = require('./vilkar');
 
 /** Feltreferanser i dynamiske roller og plassholdere: {2-3} eller {felt-id}. */
 const FELTREF = /\{([^}]+)\}/g;
@@ -540,6 +540,63 @@ function sjekkVilkarAvhengighet(steg, nr, alleSteg, alleNumre, funn) {
     }
 }
 
+/** Bruker vilkåret dagens dato (`@idag`) på høyresiden? */
+function brukerIdag(vilkar) {
+    const dnf = migrerTilDNF(vilkar);
+    return (dnf?.EllerAv || []).some(g => (g?.OgAv || []).some(b =>
+        b?.Verdi && typeof b.Verdi === 'object' && String(b.Verdi.Felt) === IDAG_REF));
+}
+
+/**
+ * Dato på steget: står den der den virker? (14.12.2026)
+ *
+ * `Vilkår` avgjøres én gang — ved innsending eller når steget slipper løs —
+ * og hopper over steget for godt hvis det er usant. Et vilkår på dagens dato
+ * der gjør nesten aldri det skjemaskaperen tror: «fra 14 dager før
+ * startdato» hopper over steget for alle saker som kommer tidligere. Det
+ * skjemaskaperen mener, er `VenterTil`.
+ *
+ * `VenterTil` venter, og blir sant av seg selv bare når noe endrer seg uten
+ * at noen gjør noe: datoen, eller beslutningen i et annet steg. Et VenterTil
+ * på stegets egen beslutning, eller på et steg som ikke finnes, blir aldri
+ * sant — saken blir stående. Uten noen av delene ser det bare på svar i
+ * skjemaet, som ikke endrer seg under behandling.
+ */
+function sjekkDatoPaaSteg(steg, nr, alleNumre, funn) {
+    if (steg?.Vilkår && brukerIdag(steg.Vilkår)) {
+        funn.push({
+            alvor: 'advarsel', kode: 'steg.vilkar-dato', sted: stedFor(steg, nr, 'Vilkår'),
+            melding: '«Kjøres kun hvis» bruker dagens dato, men vurderes bare én gang: er det usant, '
+                + 'hoppes steget over for godt. Skal steget vente til datoen, bruk «Kan utføres når».'
+        });
+    }
+    if (!steg?.VenterTil) return;
+    const sted = stedFor(steg, nr, 'VenterTil');
+    const stegRef = samleRefererteFelter(steg.VenterTil).map(stegnummerFraRef).filter(n => n !== null);
+    for (const mål of [...new Set(stegRef)].sort((a, b) => a - b)) {
+        if (mål === Number(nr)) {
+            funn.push({
+                alvor: 'feil', kode: 'steg.venter-seg-selv', sted,
+                melding: '«Kan utføres når» ser på stegets egen beslutning, som ikke finnes før '
+                    + 'steget er utført. Steget venter for alltid.'
+            });
+        } else if (!alleNumre.has(mål)) {
+            funn.push({
+                alvor: 'feil', kode: 'steg.venter-steg-mangler', sted,
+                melding: `«Kan utføres når» ser på steg ${mål}, som ikke finnes. Steget venter for alltid.`
+            });
+        }
+    }
+    if (!brukerIdag(steg.VenterTil) && stegRef.length === 0) {
+        funn.push({
+            alvor: 'advarsel', kode: 'steg.venter-uten-dato', sted,
+            melding: '«Kan utføres når» ser bare på svar i skjemaet, som ikke endrer seg under '
+                + 'behandling. Er det usant ved innsending, venter steget for alltid. Sammenlign '
+                + 'med dagens dato, eller bruk «Kjøres kun hvis».'
+        });
+    }
+}
+
 /**
  * Forventet behandlingstid: gjør den det skjemaskaperen tror?
  *
@@ -952,6 +1009,7 @@ async function diagnoser(def, { antallInnehavere = standardAntallInnehavere } = 
         sjekkFrist(s, nr, funn);
         sjekkAvhengighet(s, nr, alleStegNumre, funn);
         sjekkVilkarAvhengighet(s, nr, steg, alleStegNumre, funn);
+        sjekkDatoPaaSteg(s, nr, alleStegNumre, funn);
         sjekkPlanner(s, nr, kanaler.includes('planner'), funn);
         sjekkTeamskanal(s, nr, kanaler.includes('teamskanal'), funn);
 

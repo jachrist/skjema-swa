@@ -91,6 +91,20 @@ async function kjor() {
     sjekk('alle må avgjøre og frist vises', finn('steg-3').n.merker.map(x => x.tekst), ['Alle må avgjøre', 'Frist 14 dager']);
     sjekk('behandlerne vises', finn('steg-1').n.behandlere, ['Personvernombud']);
 
+    // VenterTil (14.12.2026): står som egen linje, og feltet styrer steget.
+    {
+        const def = JSON.parse(JSON.stringify(DEF));
+        def.Behandling[2].Vilkår = { EllerAv: [{ OgAv: [{ Felt: 'c5', Operator: 'ikke_tom' }] }] };
+        def.Behandling[2].VenterTil = { EllerAv: [{ OgAv: [{ Felt: 'c4', Operator: '<=', Verdi: { Felt: '@idag', PlussDager: -14 } }] }] };
+        const k = m.byggLogikkart(def);
+        const flat = [];
+        (function gaa(n) { flat.push(n); (n.barn || []).forEach(gaa); })(k);
+        const s3 = flat.find(n => n.id === 'steg-3');
+        sjekk('VenterTil vises under Kjøres hvis', s3.betingelse,
+            'Kjøres hvis «Fritt felt» er fylt ut\nKan utføres når «Land 5 < 7 & "x"» ≤ dagens dato − 14 dager');
+        sjekk('feltet i VenterTil styrer steget', flat.find(n => n.id === 'felt-1-04').styrer.map(x => x.id).includes('steg-3'), true);
+    }
+
     // ---------- typer ----------
     sjekk('enkeltvalg og flervalg skilles på Max_valg',
         [m.typeMerke({ Type: 'Flervalg-knapper' }).tekst, m.typeMerke({ Type: 'Flervalg-dropdown', Max_valg: 3 }).tekst,

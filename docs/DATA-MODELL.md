@@ -332,7 +332,7 @@ resten av steget. To felt føres underveis:
 
 | Felt | Settes |
 |---|---|
-| `AktivFra` | Når steget blir aktivt — ved innsending og ved beslutningen som frigjør det. Ompuss sletter det; ny innsending setter det på nytt |
+| `AktivFra` | Når steget blir aktivt — ved innsending og ved beslutningen som frigjør det, eller av fristjobben når et `VenterTil`-steg åpner seg av datoen. Ompuss sletter det; ny innsending setter det på nytt |
 | `SistPurret` | Ved hver purring. Ompuss sletter det |
 
 Saker sendt inn før fristen fantes, har ikke `AktivFra` og får ingen frist.
@@ -341,6 +341,35 @@ Reglene står i `lib/behandling.js` (`fristFor`, `stempleAktiveSteg`,
 `fristTiltak`). Jobben er `lib/behandlingsfrist-jobb.js`, kl. 06:15 UTC daglig,
 med «Kjør nå» i Jobber-fanen. Den kjører bare der plattformen har timere (dev
 og v3-prod) — v2 og pilot har ingen cron for den.
+
+## Steg som venter (`VenterTil`)
+
+Lagt til 14.12.2026. Et steg kan ha to vilkår, i samme DNF-form og med samme
+motor (`lib/vilkar.js`) som valideringen:
+
+| Felt | Usant betyr |
+|---|---|
+| `Vilkår` | Steget hoppes over for godt (`Beslutning: 5`, `BehandletAv: system`). Vurderes ved innsending og etter hver beslutning |
+| `VenterTil` | Steget **venter** — det er hverken aktivt eller hoppet over. Blir aktivt når vilkåret blir sant |
+
+`VenterTil` er laget for datoer: `{ Felt: "<startdato>", Operator: "<=",
+Verdi: { Felt: "@idag", PlussDager: 14 } }` er «kan utføres fra 14 dager før
+startdato». «I dag» er norsk dato (`idagOslo` i `lib/behandling.js`).
+
+**Varslingen.** Et `VenterTil`-steg varsles nøyaktig når det får `AktivFra`:
+
+- er vilkåret sant ved innsending eller når en beslutning frigjør steget,
+  skjer det der, som for alle andre steg
+- åpner steget seg av datoen, er det ingen beslutning som ser det.
+  Fristjobben (`lib/behandlingsfrist-jobb.js`, 06:15 UTC) finner aktive
+  `VenterTil`-steg uten `AktivFra` (`aapnetUtenVarsel`), varsler dem (e-post/Teams,
+  eller flyten for et `Flyt_url`-steg) og setter `AktivFra` på en fersk kopi
+- avgjøres et annet steg før jobben har kjørt, regnes det åpnede steget ikke
+  som «aktivt fra før» (`aktiveOgVarslet`), og varsles av beslutningen
+
+Et varsel som feiler, gir ingen `AktivFra`, og prøves igjen neste morgen. Et
+åpnet steg som mangler leder og ikke har andre behandlere, varsles ikke og
+rapporteres som feil i jobbens status.
 
 ## Behandlere i oppsummeringen (`_behandlere`)
 

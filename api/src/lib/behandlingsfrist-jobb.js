@@ -30,8 +30,28 @@
  *
  * Avgjøringen skriver ikke selv. Den går gjennom beslutningsruten, som leser
  * saken fersk og avviser et steg som alt er avgjort.
+ *
+ * ## Steg som venter på en dato (VenterTil)
+ *
+ * Ønsket 14.12.2026: et steg kan vente til et vilkår blir sant, typisk en
+ * dato i skjemaet sammenlignet med dagens dato. Ingen beslutning skjer den
+ * morgenen datoen nås, så ingen andre enn denne jobben ser at steget åpnet
+ * seg. Jobben varsler derfor steget (e-post/Teams, eller flyten for et
+ * Flyt_url-steg) og setter `AktivFra` — som starter fristen. Regelen for
+ * hvilke steg det gjelder, er `behandling.aapnetUtenVarsel`.
+ *
+ * `AktivFra` settes på en fersk kopi, som for purringen, og bare når
+ * varselet ikke feilet — et steg som ikke ble varslet, prøves igjen neste
+ * morgen. Et steg som mangler leder og ikke har andre behandlere, varsles
+ * ikke (det er ingen å varsle); det rapporteres som feil.
+ *
+ * Sakene leses i kompakt form og ekspanderes her mot definisjonen, så
+ * vilkårene kan lese svarene. Uten det ville et steg-vilkår på et felt
+ * aldri vært sant i jobben.
  */
 const behandling = require('./behandling');
+const { erKompaktFormat, ekspanderSkjema } = require('./skjema-kompakt');
+const { harAndreBehandlere } = require('./innsenders-leder');
 
 const PK = 'Meta';
 const RK = 'Jobb-Behandlingsfrist';
@@ -41,6 +61,7 @@ function standardDeps() {
         skjematyper: require('./skjema-storage'),
         saker: require('./skjema-forekomst-storage'),
         varsling: require('./varsling'),
+        eksternFlyt: require('./ekstern-flyt'),
         // Settes av functions/behandlingsfrist.js — beslutningsruten bor i
         // functions/skjemaer.js, og en lib skal ikke laste en funksjonsfil.
         avgjor: null
@@ -50,22 +71,29 @@ function standardDeps() {
 /**
  * Gå gjennom alle saker med frist. Kaster ikke — feil per sak samles.
  *
- * @returns {{ purret, avgjort, feil: {sak, steg, melding}[], sjekket }}
+ * @returns {{ purret, avgjort, aapnet, feil: {sak, steg, melding}[], sjekket }}
  */
 async function gjennomgaa({ naa = Date.now(), deps, log = () => {} }) {
-    const ut = { purret: [], avgjort: [], feil: [], sjekket: 0 };
+    const ut = { purret: [], avgjort: [], aapnet: [], feil: [], sjekket: 0 };
+    const ctx = { idag: behandling.idagOslo(naa) };
 
     for (const st of await deps.skjematyper.hentAlleSkjematyper()) {
         const def = st?.JSON;
-        // Fristen følger saken fra innsending, som resten av steget. Men en
-        // skjematype uten frist på noe steg i dag har ingen saker å se på —
-        // det sparer en gjennomgang av alle saker i alle typer hver natt.
-        if (!(def?.Behandling || []).some(s => behandling.fristFor(s))) continue;
+        // Fristen og VenterTil følger saken fra innsending, som resten av
+        // steget. Men en skjematype uten noen av dem på noe steg i dag har
+        // ingen saker å se på — det sparer en gjennomgang av alle saker i
+        // alle typer hver natt.
+        if (!(def?.Behandling || []).some(s => behandling.fristFor(s) || s.VenterTil)) continue;
 
-        for (const sak of await deps.saker.hentAlleSkjemaerForType(st.id, { fulltFormat: false })) {
-            if (Number(sak?.Skjema_status) !== 2) continue;
+        for (const lagret of await deps.saker.hentAlleSkjemaerForType(st.id, { fulltFormat: false })) {
+            if (Number(lagret?.Skjema_status) !== 2) continue;
             ut.sjekket++;
-            for (const steg of behandling.beregnAktiveSteg(sak)) {
+            const sak = erKompaktFormat(lagret) && def ? ekspanderSkjema(lagret, def) : lagret;
+
+            const aapnede = behandling.beregnAktiveSteg(sak, ctx).filter(behandling.aapnetUtenVarsel);
+            if (aapnede.length) await varsleAapnede({ st, def, sak, aapnede, naa, deps, log, ut });
+
+            for (const steg of behandling.beregnAktiveSteg(sak, ctx)) {
                 const t = behandling.fristTiltak(steg, naa);
                 if (!t) continue;
                 const hvor = { sak: `${st.id}/${sak.Skjema_id}`, steg: steg.Steg };
@@ -115,6 +143,51 @@ async function gjennomgaa({ naa = Date.now(), deps, log = () => {} }) {
 }
 
 /**
+ * Varsle VenterTil-steg som har åpnet seg, og sett `AktivFra` på dem som ble
+ * varslet. Se toppen av fila.
+ */
+async function varsleAapnede({ st, def, sak, aapnede, naa, deps, log, ut }) {
+    const varslet = [];
+    for (const steg of aapnede) {
+        const hvor = { sak: `${st.id}/${sak.Skjema_id}`, steg: steg.Steg };
+        try {
+            if (steg.LederMangler && !harAndreBehandlere(steg)) {
+                ut.feil.push({ ...hvor, melding: `steget åpnet seg, men mangler leder og har ingen andre behandlere (${steg.LederMangler})` });
+                continue;
+            }
+            const url = String(steg.Flyt_url || '').trim();
+            const svar = url
+                ? await deps.eksternFlyt.kallEksternFlyt(url, sak, steg, log)
+                : (await deps.varsling.sendVarslingAktiveSteg(sak, def, [steg], { log }))[0];
+            if (svar?.status === 'feil') {
+                ut.feil.push({ ...hvor, melding: `varselet feilet: ${svar.melding || ''}` });
+                continue;
+            }
+            varslet.push(steg.Steg);
+        } catch (e) {
+            ut.feil.push({ ...hvor, melding: String(e.message || e) });
+        }
+    }
+    if (!varslet.length) return;
+
+    // Les fersk, skriv bare AktivFra — samme grunn som for purringen.
+    const hvorSak = `${st.id}/${sak.Skjema_id}`;
+    try {
+        const fersk = await deps.saker.hentLagretSkjema(sak.Skjema_id, st.id);
+        let endret = false;
+        for (const nr of varslet) {
+            const s = (fersk?.Behandling || []).find(x => Number(x.Steg) === Number(nr));
+            if (s && !s.AktivFra && !behandling.stegErFerdig(s)) { s.AktivFra = new Date(naa).toISOString(); endret = true; }
+            ut.aapnet.push({ sak: hvorSak, steg: nr });
+            log(`behandlingsfrist: ${hvorSak} steg ${nr} åpnet seg (VenterTil) og er varslet`);
+        }
+        if (endret) await deps.saker.erstattJson(st.id, sak.Skjema_id, fersk);
+    } catch (e) {
+        for (const nr of varslet) ut.feil.push({ sak: hvorSak, steg: nr, melding: `varslet, men AktivFra ble ikke lagret: ${e.message}` });
+    }
+}
+
+/**
  * Kjør gjennomgangen og bokfør utfallet. Kaster aldri.
  *
  * `utfall`: `ok` (alt gikk, også når ingenting var forfalt), `delvis` (noen
@@ -159,14 +232,15 @@ async function kjorBehandlingsfrist({ kilde, log = () => {}, naa = Date.now(), d
         AntallSjekket: res.sjekket,
         AntallPurret: res.purret.length,
         AntallAvgjort: res.avgjort.length,
+        AntallAapnet: res.aapnet.length,
         AntallFeilet: res.feil.length,
         SistFeil: res.feil.map(f => `${f.sak} steg ${f.steg}: ${f.melding}`).join(' | ').slice(0, 500)
     });
     hendelser.logg({
         Type: 'behandling.frist', Aktor: kilde, ObjektType: 'jobb', ObjektId: RK,
-        Melding: `Fristjobben: ${res.purret.length} purret, ${res.avgjort.length} avgjort`
+        Melding: `Fristjobben: ${res.purret.length} purret, ${res.avgjort.length} avgjort, ${res.aapnet.length} åpnet`
             + (res.feil.length ? `, ${res.feil.length} feilet` : '') + ` (${res.sjekket} saker sjekket)`,
-        Detaljer: { purret: res.purret, avgjort: res.avgjort, feil: res.feil }
+        Detaljer: { purret: res.purret, avgjort: res.avgjort, aapnet: res.aapnet, feil: res.feil }
     });
     return { utfall, melding: null, resultat: res };
 }

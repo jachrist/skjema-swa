@@ -138,8 +138,8 @@ const JOBBER = [
     },
     {
         id: 'behandlingsfrist',
-        navn: 'Behandlingsfrister (purring og avgjøring)',
-        beskrivelse: 'Purrer behandlere ukentlig når forventet behandlingstid er ute, eller avgjør steget med valget i fristen.',
+        navn: 'Behandlingsfrister og datosteg (purring, avgjøring, åpning)',
+        beskrivelse: 'Purrer behandlere ukentlig når forventet behandlingstid er ute, eller avgjør steget med valget i fristen. Varsler steg som venter på en dato (VenterTil) den morgenen de åpner seg.',
         rute: 'behandlingsfrist/sjekk',
         statusrad: { partisjon: behandlingsfristJobb.PK, rad: behandlingsfristJobb.RK },
         // 06:15 UTC daglig — etter utsendingspurringen 06:00, før arbeidsdagen.
