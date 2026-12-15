@@ -1,5 +1,10 @@
 # Masseutsending styrt av skjematype-definisjonen
 
+> **Bygget 15.12.2026 som et behandlingssteg** — se «Utsendingssteget» under.
+> Blokka står på **steget**, ikke på skjematypen, og det trengs ingen flyt
+> og intet eget endepunkt. Delene om endepunktet `utsending/fra-skjema`
+> lenger ned er forarbeidet, og står for sammenhengens skyld.
+
 I dag finnes én masseutsending: **emneevaluering**. Den emneansvarlige fyller
 ut et avsender-skjema — velger emne fra FS, velger mottakere fra kadettene på
 emnet, setter utsendings-, purre- og avslutningsdato — og et behandlingssteg
@@ -51,9 +56,76 @@ Den hører i koden, av fire grunner:
 * Feilmeldingene blir brukbare. En flyt kan ikke si «felt 2-01 finnes ikke i
   avsender-skjemaet».
 
+## Utsendingssteget
+
+Bestillingen er et vanlig skjema. Et behandlingssteg med «Send ut et skjema»
+huket av i editoren (`Utsending` på steget) sender ut skjemaet når steget
+blir aktivt, og avgjøres av systemet med valget «Sendt ut». Saken går videre
+som etter enhver beslutning.
+
+```
+Bestillingsskjema (vanlig skjema, med emne, mottakere og datoer)
+   │  innsending
+   ├─ Steg 1  Godkjenning          valgfritt: en behandler godkjenner
+   └─ Steg 2  Send ut  (AvhengigAv: 1, Utsending: {…})
+              → batchen opprettes, steget avgjøres med «Sendt ut»
+```
+
+**Tre avgjørelser** (15.12.2026), og hvorfor:
+
+* **Ett bestillingsskjema per type utsending.** Målet står fast i
+  definisjonen. Den som bestiller, velger ikke hva som sendes ut — bare til
+  hvem og når.
+* **Utsendingen er et eget steg.** Da er godkjenning mulig, men ikke påkrevd:
+  legg et godkjenningssteg foran og la utsendingssteget være avhengig av det.
+* **Den som har tilgang til bestillingsskjemaet, kan bestille.** Kontrollen
+  ligger der koblingen lages: den som lagrer en skjematype med et
+  utsendingssteg, må **eie skjematypen som sendes ut**
+  (`nyeUtsendingsmaal` i `lagreSkjematype`). Bare nye mål sjekkes, så en
+  medeier kan endre resten av bestillingsskjemaet.
+
+**Når skjer hva:**
+
+| Når | Hva | Hvor |
+|---|---|---|
+| Lagring av skjematypen | Eier du målet? | `functions/skjematyper.js` |
+| «Sjekk oppsettet» | Felter finnes, mottakerfeltet er flervalg, målet finnes og tillater ekstern tilgang, forhåndsutfylte felter finnes i målet, steget har et valg, ingen «Kan utføres når» eller flyt | `skjematype-diagnose.js` (`sjekkUtsending`), `utsending-oppsett.js` (`sjekkOppsett`) |
+| Innsending | Lar utsendingen seg gjennomføre med disse svarene? Hvis ikke **avvises innsendingen** med alle feilene — ikke dager senere, etter godkjenningen | `utsending-steg.js` (`sjekkVedInnsending`) |
+| Steget blir aktivt | Batchen opprettes, og steget avgjøres av systemet | `utsending-steg.js` (`utforUtsendingssteg`) |
+
+**Batch-id-en er fast per sak og steg:** `steg-<skjematype>-<sak>-<steg>`.
+Kjøres steget på nytt, overskrives radene, og ingen får to lenker.
+
+**Feiler utsendingen likevel** (lagringen er nede), blir steget stående
+aktivt. Hendelsen `utsending.steg.feil` sier hvorfor, og en admin kjører det
+på nytt med `POST /api/utsending/steg` — `{ skjematypeId, skjemaId, steg }`.
+
+**Systemets beslutning** går gjennom den samme beslutningsruta som en
+behandlers (`lagreBeslutning`), med systemmarkøren som ikke kan komme over
+HTTP. Systemet får bare velge stegets utsendingsvalg — det første som ikke er
+et ompuss-valg — på et utsendingssteg. Hendelsen heter
+`skjema.beslutning.utsending`.
+
+**Behandlingen kommer fra serveren.** Før 15.12.2026 tok `lagreSkjema`
+klientens `Behandling` rett inn i saken. Med utsendingssteget ville det latt en
+innsender skrive sitt eget steg og sende e-post til hvem som helst; nå arves
+behandlingen fra skjematypen ved første lagring og endres bare av
+beslutningsruta.
+
+**Referansene** til bestillingsskjemaet (mottakerfelt, datoer, `fraFelt`,
+`{…}` i en tekst) lagres av editoren som feltets stabile **Id**, som i
+vilkårene, og tåler at feltene renummereres. Nøklene i `Prefilled` peker på
+**målskjemaet** og er alltid posisjoner (`1-02`), fordi mottakersiden leser
+posisjonen. Endres målskjemaet, sier «Sjekk oppsettet» fra om en nøkkel ikke
+lenger finnes.
+
+**Emneevalueringen** går fortsatt gjennom flyten. Den flyttes til et
+utsendingssteg når dette er prøvd i dev.
+
 ## `Utsending`-blokka
 
-Legges i **avsender**-skjematypens definisjon.
+Legges på **behandlingssteget** som sender ut (opprinnelig tenkt på
+avsender-skjematypen). Editoren skriver den; formen er:
 
 ```jsonc
 "Utsending": {
@@ -115,15 +187,20 @@ masseutsending rører hverken flyt eller kode.
 
 ## Status
 
-**Bygget og testet:** `api/src/lib/utsending-oppsett.js` — kartleggingen som
-ren funksjon, med `api/test/utsending-oppsett.test.js` (45 sjekker).
+**Bygget og testet (15.12.2026):**
 
-**Ikke bygget:** endepunktet. Det krever at batch-opprettingen trekkes ut av
-`utsendingOpprett`-handleren i `functions/utsending.js`, der den ligger inline
-i dag. Det er en egen avgjørelse — handleren er i drift, og en refaktorering
-der bør gjøres med åpne øyne og ikke som bieffekt.
+* `api/src/lib/utsending-oppsett.js` — kartleggingen og `sjekkOppsett`
+* `api/src/lib/utsending-opprett.js` — batch-opprettingen, trukket ut av
+  `utsendingOpprett`-handleren, som nå kaller den
+* `api/src/lib/utsending-steg.js` — steget: sjekk ved innsending, utførelse
+* `frontend/js/utsending-steg.js` og panelet i `editor.html`
+* testene `utsending-oppsett`, `utsending-opprett`, `utsending-steg` (api og
+  frontend) og utsendingsdelen av `skjematype-diagnose`
 
-## To ting som må avklares før endepunktet bygges
+**Ikke bygget:** endepunktet `utsending/fra-skjema` under. Steget gjør
+jobben, og det trengs ikke.
+
+## To spørsmål fra forarbeidet
 
 **Skal `prefilled` kunne variere per mottaker?** Mekanismen i
 `POST /api/utsending` støtter det; `byggUtsending` gir i dag samme verdier til
@@ -131,10 +208,9 @@ alle. Ingen kjent sak trenger per mottaker, og formen for «denne verdien kommer
 fra mottakerraden» er en reell forgrening i designet. Tas når et tilfelle
 dukker opp.
 
-**Hvem skal få lov?** `POST /api/utsending` godtar admin eller flyt-nøkkel.
-Går kartleggingen gjennom et behandlingssteg, er det stegets behandler som i
-praksis utløser utsendingen. Den autorisasjonen bør være eksplisitt, ikke
-arvet fra at flyten har nøkkelen.
+**Hvem skal få lov?** Besvart 15.12.2026: den som har tilgang til
+bestillingsskjemaet, og koblingen til målet krever eierskap til det — se
+«Utsendingssteget».
 
 ## En felle som er verdt å kjenne
 

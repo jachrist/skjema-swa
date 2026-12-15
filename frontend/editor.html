@@ -578,6 +578,18 @@
             background: rgba(10, 132, 255, 0.04);
         }
         .flyt-boks input, .flyt-boks textarea { font-family: 'SF Mono', Menlo, monospace; font-size: 12px; }
+        .utsending-boks {
+            padding: 10px 12px;
+            border: 1px dashed var(--border-color);
+            border-radius: 8px;
+        }
+        .utsending-boks.aktiv { border-color: var(--accent); background: rgba(10, 132, 255, 0.04); }
+        .utsending-boks .utsending-rad { display: grid; grid-template-columns: 170px 1fr; gap: 6px 10px; align-items: center; margin-top: 8px; }
+        .utsending-boks .utsending-rad > span { font-size: 12px; }
+        .utsending-boks .prefill-rad { display: grid; grid-template-columns: minmax(140px, 1fr) 170px minmax(140px, 1fr); gap: 6px; align-items: center; margin-top: 4px; font-size: 12px; }
+        @media (max-width: 640px) {
+            .utsending-boks .utsending-rad, .utsending-boks .prefill-rad { grid-template-columns: 1fr; }
+        }
         .steg-vanlig.dempet {
             opacity: 0.4;
             pointer-events: none;
@@ -668,6 +680,8 @@
         import { offentligAdresse, lastOffentligAdresse } from './js/offentlig-adresse.js';
         import { formatStorrelse } from './js/storrelse.js';
         import { analyserMedVenting, nyJobbId } from './js/ai-analyse.js';
+        import { erUtsendingssteg, FLERVALGSTYPER, DATOER as UTSENDINGSDATOER, PREFILL_MODUS, prefillModus, prefillVerdi,
+            maalFelter, slaPaUtsending, slaAvUtsending, harBehandleroppsett } from './js/utsending-steg.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -1536,7 +1550,11 @@
             `;}).join('');
 
             const flytAktiv = !!(steg.Flyt_url || '').trim();
-            const flytHtml = `
+            // Et utsendingssteg har ingen behandlere, frist, varsling eller
+            // flyt — det avgjøres av systemet. Delene skjules, og
+            // slaPaUtsending har alt tømt dem.
+            const utsendingAktiv = erUtsendingssteg(steg);
+            const flytHtml = utsendingAktiv ? '' : `
                 <div class="rad flyt-boks">
                     <label>Ekstern PA-flyt <small>(om satt, kalles i stedet for at behandler tar beslutning)</small></label>
                     <input type="url" placeholder="https://prod-XX.westeurope.logic.azure.com/workflows/..."
@@ -1623,9 +1641,11 @@
                     <button class="knapp mini danger" onclick="slettSteg(${idx})">Slett steg</button>
                 </div>
 
+                ${utsendingHtml(steg, idx)}
+
                 ${flytHtml}
 
-                <div class="steg-vanlig ${flytAktiv ? 'dempet' : ''}" ${flytAktiv ? 'title="Skjult fordi ekstern flyt er aktiv"' : ''}>
+                <div class="steg-vanlig ${flytAktiv ? 'dempet' : ''}" ${flytAktiv ? 'title="Skjult fordi ekstern flyt er aktiv"' : ''} ${utsendingAktiv ? 'hidden' : ''}>
                     <div class="rad">
                         <label>Behandlere</label>
                         <div class="tilgang-slot" data-slot="steg-tilgang-${idx}"></div>
@@ -1695,13 +1715,18 @@
                 `}
 
                 <div class="dnf-slot" data-slot="steg-vilkar-${idx}"></div>
+                ${utsendingAktiv ? `
+                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">
+                    «Kjøres kun hvis» avgjøres én gang: er det usant, hoppes steget over, og ingenting sendes ut.
+                    Skal utsendingen vente, settes utsendingsdatoen i bestillingen — «Kan utføres når» brukes ikke her.
+                </div>` : `
                 <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;">
                     «Kjøres kun hvis» avgjøres én gang: er det usant, hoppes steget over.
                     «Kan utføres når» venter: steget står og venter til vilkåret blir sant —
                     for eksempel en dato i skjemaet sammenlignet med dagens dato ± dager.
                     Behandlerne varsles den morgenen steget åpner seg.
                 </div>
-                <div class="dnf-slot" data-slot="steg-venter-${idx}"></div>
+                <div class="dnf-slot" data-slot="steg-venter-${idx}"></div>`}
             `;
             return div;
         }
@@ -2365,6 +2390,158 @@
         window.setStegFristValg = (idx, v) => {
             const steg = data.Behandling[idx];
             if (steg.Frist) steg.Frist.Valg = Number(v);
+        };
+
+        /**
+         * Utsendingssteget: «Send ut et skjema». Reglene bor i
+         * js/utsending-steg.js og api/src/lib/utsending-steg.js; her er bare
+         * feltene.
+         *
+         * Skjemaene som kan sendes ut, er de brukeren eier — lagringsruta
+         * krever det (skjematyper.js), og lista sier det samme på forhånd.
+         * Definisjonen av det valgte skjemaet hentes for forhåndsutfyllingen.
+         * Begge lastes når et utsendingssteg vises første gang.
+         */
+        let utsendingTyper = null;           // null = ikke hentet, [] = hentet
+        const maalDefCache = new Map();      // id → definisjon | null (feilet) ; mangler = ikke hentet
+        function lastUtsendingTyper() {
+            if (utsendingTyper !== null) return;
+            utsendingTyper = [];
+            api.get('/api/skjematyper')
+                .then(alle => { utsendingTyper = (alle || []).filter(t => t.ErEier); rendrerBehandling(); })
+                .catch(e => console.warn('utsending: kunne ikke hente skjematypene:', e.message));
+        }
+        function lastMaalDef(id) {
+            if (maalDefCache.has(id)) return;
+            maalDefCache.set(id, undefined);
+            api.get(`/api/skjematyper/${encodeURIComponent(id)}?rå=1`)
+                .then(def => { maalDefCache.set(id, def || null); rendrerBehandling(); })
+                .catch(() => { maalDefCache.set(id, null); rendrerBehandling(); });
+        }
+
+        function utsendingHtml(steg, idx) {
+            const på = erUtsendingssteg(steg);
+            const topp = `
+                <div class="rad utsending-boks ${på ? 'aktiv' : ''}">
+                    <label class="checkbox-rad" style="margin: 0;">
+                        <input type="checkbox" ${på ? 'checked' : ''} onchange="setStegUtsending(${idx}, this.checked)">
+                        <strong>Send ut et skjema</strong>&nbsp;(masseutsending)
+                    </label>
+                    <small style="display: block; margin: 2px 0 0 2px;">
+                        Når steget blir aktivt, sendes skjemaet under ut til mottakerne i bestillingen, og steget avgjøres med «Sendt ut».
+                        Steget har ingen behandlere. Skal utsendingen godkjennes først, legg et godkjenningssteg foran og velg det under «Avhengig av».
+                    </small>`;
+            if (!på) return topp + '</div>';
+
+            lastUtsendingTyper();
+            const u = steg.Utsending;
+            const maalId = String(u.Målskjematype_id || '');
+            const egenId = String(data.Skjematype_id || eksisterendeId || '');
+            const typer = (utsendingTyper || []).filter(t => String(t.Skjematype_id) !== egenId);
+            const typeOptions = typer.map(t =>
+                `<option value="${escapeHtml(String(t.Skjematype_id))}" ${String(t.Skjematype_id) === maalId ? 'selected' : ''}>`
+                + `${escapeHtml(t.Skjema_navn || String(t.Skjematype_id))} (${escapeHtml(String(t.Skjematype_id))})</option>`).join('');
+            const ukjentMaal = maalId && !typer.some(t => String(t.Skjematype_id) === maalId)
+                ? `<option value="${escapeHtml(maalId)}" selected>${escapeHtml(maalId)} (ikke blant skjemaene du eier)</option>` : '';
+
+            // Feltene i bestillingsskjemaet. Referansen er feltets Id, som i
+            // vilkårene, så den tåler at feltene renummereres.
+            const felter = samleAlleFelter();
+            const feltOptions = (passer, valgt) => '<option value="">(ingen)</option>' + felter
+                .filter(f => passer(f) || f.ref === valgt)
+                .map(f => `<option value="${escapeHtml(f.ref)}" ${f.ref === valgt ? 'selected' : ''}>${escapeHtml(f.tekst)}</option>`).join('');
+            const mottakerOptions = feltOptions(f => FLERVALGSTYPER.has(f.type), String(u.Mottakerfelt || ''));
+            const datoRader = UTSENDINGSDATOER.map(([navn, etikett, hint], di) => `
+                    <span>${escapeHtml(etikett)} <small>(${escapeHtml(hint)})</small></span>
+                    <select onchange="setUtsendingDato(${idx}, ${di}, this.value)">${feltOptions(f => f.type === 'Dato', String(u.Datoer?.[navn] || ''))}</select>`).join('');
+
+            let prefillHtml = '<small style="color: var(--text-secondary);">Velg skjemaet som skal sendes ut først.</small>';
+            if (maalId) {
+                const def = maalDefCache.get(maalId);
+                if (!maalDefCache.has(maalId) || def === undefined) {
+                    lastMaalDef(maalId);
+                    prefillHtml = '<small style="color: var(--text-secondary);">Henter feltene …</small>';
+                } else if (def === null) {
+                    prefillHtml = '<small style="color: var(--danger, #c53030);">Fant ikke skjemaet, eller du har ikke tilgang til definisjonen.</small>';
+                } else {
+                    const P = u.Prefilled || {};
+                    const rader = maalFelter(def).map((mf, pi) => {
+                        const v = P[mf.nokkel];
+                        const modus = prefillModus(v);
+                        const modusOptions = PREFILL_MODUS.map(([m, t]) =>
+                            `<option value="${m}" ${m === modus ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+                        const verdiHtml = modus === 'fraFelt'
+                            ? `<select onchange="setUtsendingPrefillVerdi(${idx}, ${pi}, this.value)">${feltOptions(() => true, prefillVerdi(v))}</select>`
+                            : modus
+                                ? `<input type="text" value="${escapeHtml(prefillVerdi(v))}" placeholder="${modus === 'emnebeskrivelse' ? 'f.eks. 26H|{1-01}' : 'f.eks. Evaluering av {1-01}'}"
+                                    oninput="setUtsendingPrefillVerdi(${idx}, ${pi}, this.value)">`
+                                : '<span></span>';
+                        return `<div class="prefill-rad"><span>${escapeHtml(mf.tekst)}</span>
+                            <select onchange="setUtsendingPrefillModus(${idx}, ${pi}, this.value)">${modusOptions}</select>${verdiHtml}</div>`;
+                    }).join('');
+                    prefillHtml = (def.EksternTilgang === true ? '' : `
+                        <div style="color: var(--danger, #c53030); font-size: 12px; margin-bottom: 6px;">
+                            Skjemaet tillater ikke ekstern tilgang, og kan ikke sendes ut med lenke. Slå på «Ekstern innsender» på det skjemaet.
+                        </div>`) + (rader || '<small>Skjemaet har ingen felter.</small>');
+                }
+            }
+
+            return topp + `
+                    <div class="utsending-rad">
+                        <span>Skjema som sendes ut</span>
+                        <select onchange="setUtsendingMaal(${idx}, this.value)">
+                            <option value="">(velg skjema)</option>${ukjentMaal}${typeOptions}
+                        </select>
+                        <span>Mottakere <small>(flervalgsfelt i bestillingen)</small></span>
+                        <select onchange="setUtsendingMottaker(${idx}, this.value)">${mottakerOptions}</select>
+                        ${datoRader}
+                        <span>Purretekst <small>(valgfri)</small></span>
+                        <textarea style="min-height: 40px;" oninput="setUtsendingPurretekst(${idx}, this.value)">${escapeHtml(u.Purretekst || '')}</textarea>
+                    </div>
+                    <label style="margin-top: 10px;">Forhåndsutfylling <small>(låst for mottakeren — {felt} i en tekst settes inn fra bestillingen)</small></label>
+                    ${prefillHtml}
+                </div>`;
+        }
+        window.setStegUtsending = (idx, på) => {
+            const steg = data.Behandling[idx];
+            if (på && harBehandleroppsett(steg)
+                && !confirm('Et utsendingssteg avgjøres av systemet. Behandlere, frist, flyt og «Kan utføres når» på dette steget fjernes. Fortsette?')) {
+                rendrerBehandling();
+                return;
+            }
+            if (på) slaPaUtsending(steg); else slaAvUtsending(steg);
+            rendrerBehandling();
+        };
+        window.setUtsendingMaal = (idx, v) => {
+            const u = data.Behandling[idx].Utsending;
+            if (String(u.Målskjematype_id || '') !== v) u.Prefilled = {};   // nøklene gjaldt det forrige skjemaet
+            u.Målskjematype_id = v;
+            rendrerBehandling();
+        };
+        window.setUtsendingMottaker = (idx, v) => { data.Behandling[idx].Utsending.Mottakerfelt = v; };
+        window.setUtsendingDato = (idx, di, v) => {
+            const u = data.Behandling[idx].Utsending;
+            const navn = UTSENDINGSDATOER[di][0];
+            u.Datoer = u.Datoer || {};
+            if (v) u.Datoer[navn] = v; else delete u.Datoer[navn];
+        };
+        window.setUtsendingPurretekst = (idx, v) => { data.Behandling[idx].Utsending.Purretekst = String(v || ''); };
+        const prefillNokkel = (u, pi) => maalFelter(maalDefCache.get(String(u.Målskjematype_id || '')))[pi]?.nokkel;
+        window.setUtsendingPrefillModus = (idx, pi, modus) => {
+            const u = data.Behandling[idx].Utsending;
+            const nokkel = prefillNokkel(u, pi);
+            if (!nokkel) return;
+            u.Prefilled = u.Prefilled || {};
+            if (!modus) delete u.Prefilled[nokkel];
+            else u.Prefilled[nokkel] = { [modus]: modus === 'fraFelt' ? '' : prefillVerdi(u.Prefilled[nokkel]) };
+            rendrerBehandling();
+        };
+        window.setUtsendingPrefillVerdi = (idx, pi, v) => {
+            const u = data.Behandling[idx].Utsending;
+            const nokkel = prefillNokkel(u, pi);
+            if (!nokkel) return;
+            u.Prefilled = u.Prefilled || {};
+            u.Prefilled[nokkel] = { [prefillModus(u.Prefilled[nokkel]) || 'tekst']: String(v ?? '') };
         };
 
         window.setStegAvhengig = (idx, v) => {

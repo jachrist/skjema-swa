@@ -60,6 +60,14 @@ const GODTATT_GRUPPER = [
         uttrykk: ['fristHtml(steg, idx)']
     },
     {
+        fil: 'frontend/editor.html',
+        grunn: 'Utsendingsblokka på et behandlingssteg, bygd av utsendingHtml() i samme fil. Lest 15.12.2026: '
+            + 'skjemanavn, id-er, feltreferanser, feltetiketter, purretekst og forhåndsutfyllinger går gjennom '
+            + 'escapeHtml; verdiene i modusvalget er konstanter fra js/utsending-steg.js; idx, di og pi er indekser, '
+            + 'og er det eneste som står i on*-handlerne. Ingen andre verdier settes inn.',
+        uttrykk: ['utsendingHtml(steg, idx)']
+    },
+    {
         fil: 'frontend/admin.html',
         grunn: 'Tellere og varigheter fra vårt eget API, rendret i admin-panelet. '
             + 'Ingen av dem bærer tekst fra lagring; alle er tall API-et selv har regnet ut. '

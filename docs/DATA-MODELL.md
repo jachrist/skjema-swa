@@ -371,6 +371,36 @@ Et varsel som feiler, gir ingen `AktivFra`, og prøves igjen neste morgen. Et
 åpnet steg som mangler leder og ikke har andre behandlere, varsles ikke og
 rapporteres som feil i jobbens status.
 
+## Steg som sender ut et skjema (`Utsending`)
+
+Lagt til 15.12.2026. Et steg med `Utsending` (et objekt) sender ut et skjema
+til mottakerne i saken når steget blir aktivt, og avgjøres av systemet
+(`BehandletAv: system`) med sitt første valg som ikke er et ompuss-valg.
+Bakgrunn og regler: `docs/FASE-MASSEUTSENDING.md`.
+
+```jsonc
+"Utsending": {
+  "Målskjematype_id": "71",                 // skjematypen som sendes ut
+  "Mottakerfelt": "<Id>",                   // flervalgsfelt i saken
+  "Datoer": { "utsendingsdato": "<Id>", "purredato": "<Id>", "avslutningsdato": "<Id>" },
+  "Prefilled": { "1-02": { "fraFelt": "<Id>" }, "1-01": { "tekst": "Evaluering av {<Id>}" } },
+  "Purretekst": ""
+}
+```
+
+| Felt | Peker på | Form |
+|---|---|---|
+| `Mottakerfelt`, `Datoer.*`, `fraFelt`, `{…}` | Saken (bestillingen) | Feltets `Id` fra editoren, eller posisjon `S-FF` |
+| Nøklene i `Prefilled` | Skjemaet som sendes ut | Alltid posisjon `S-FF` — mottakersiden leser bare den |
+
+Steget har ingen behandlere, frist, varsling, `VenterTil` eller `Flyt_url`;
+editoren fjerner dem, og diagnosen melder dem. Batch-id-en er
+`steg-<skjematype>-<sak>-<steg>`, så en ny kjøring overskriver radene.
+
+**`Behandling` i en sak eies av serveren** fra samme dato: den arves fra
+skjematypen ved første lagring og endres bare av beslutningsruta.
+`lagreSkjema` ser bort fra klientens kopi.
+
 ## Behandlere i oppsummeringen (`_behandlere`)
 
 `GET /api/skjemaer/{type}/{id}` beriker svaret med ett oppslag per steg:
