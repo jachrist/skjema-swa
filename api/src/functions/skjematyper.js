@@ -24,6 +24,7 @@ const pakke = require('../lib/skjematype-pakke');
 const { miljonavn } = require('../lib/plattform');
 const gevinstSjekk = require('../lib/gevinst-sjekk');
 const forekomstStorage = require('../lib/skjema-forekomst-storage');
+const utsendingSteg = require('../lib/utsending-steg');
 const svarReparasjon = require('../lib/svar-reparasjon');
 const svargrense = require('../lib/svargrense');
 const diagnose = require('../lib/skjematype-diagnose');
@@ -615,10 +616,22 @@ app.http('lagreSkjematype', {
             // sammenligne med. Selve reparasjonen skjer etter lagring, og bare
             // hvis klienten har bedt om den.
             let flyttinger = [];
+            let forrigeDef = null;
             if (!erNy) {
                 const forrige = await skjemaStorage.hentSkjematype(body.Skjematype_id);
+                forrigeDef = forrige?.JSON || null;
                 if (forrige?.JSON) {
                     flyttinger = svarReparasjon.byggFlyttekart(forrige.JSON, body).flyttinger;
+                }
+            }
+
+            // Et utsendingssteg sender ut en ANNEN skjematype. Den som kobler
+            // dem, må eie den også — se nyeUtsendingsmaal i utsending-steg.js.
+            for (const maalId of utsendingSteg.nyeUtsendingsmaal(forrigeDef, body)) {
+                if (!(await harEierPåType(maalId, upn, request))) {
+                    return { status: 403, jsonBody: { status: 'avvist',
+                        melding: `Et steg sender ut skjematype ${maalId}, og du er ikke eier av den. `
+                            + 'Bare eieren av skjemaet som sendes ut, eller admin, kan koble et bestillingsskjema til det.' } };
                 }
             }
 

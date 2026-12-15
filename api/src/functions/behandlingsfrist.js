@@ -18,7 +18,6 @@
 const { app } = require('@azure/functions');
 const { hentInnloggetUpn, erAdmin } = require('../lib/auth');
 const jobb = require('../lib/behandlingsfrist-jobb');
-const { SYSTEMBESLUTNING } = require('../lib/behandling');
 const { stotterTimere } = require('../lib/plattform');
 const { jobbForId, jobbSchedule, meldTimer } = require('../lib/jobber');
 
@@ -29,18 +28,12 @@ function autorisert(request) {
     return { ok: false };
 }
 
-/** Beslutningen, kalt som systemet. */
+/**
+ * Beslutningen, kalt som systemet. Bor i functions/skjemaer.js, der
+ * utsendingssteget bruker den samme.
+ */
 function avgjorSomSystem(context) {
-    return async ({ skjematypeId, skjemaId, steg, beslutning, kommentar }) => {
-        const { lagreBeslutning } = require('./skjemaer');
-        const request = {
-            [SYSTEMBESLUTNING]: true,
-            params: { skjematypeId: String(skjematypeId), skjemaId: String(skjemaId) },
-            headers: { get: () => null },
-            json: async () => ({ steg, beslutning, kommentar })
-        };
-        return await lagreBeslutning(request, context);
-    };
+    return require('./skjemaer').avgjorSomSystem(context);
 }
 
 app.http('behandlingsfristSjekk', {

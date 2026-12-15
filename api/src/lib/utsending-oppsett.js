@@ -33,14 +33,22 @@
  * `Verdi = e-postadressen`. Et mottakerfelt lagrer altså adresser direkte, og
  * kartleggingen trenger ingen oppslag.
  */
-const { finnAlleSvarForFeltRef, finnFeltViaRef, FLERVALGSTYPER } = require('./placeholder');
+const { finnFeltViaRef, finnFeltViaId, alleSvarIFelt, FLERVALGSTYPER } = require('./placeholder');
+const { UUID_RE } = require('./vilkar');
 const { normaliserDato } = require('./utsending-storage');
 
 /** Feltreferansen «2-01» → { sek: '2', felt: '01' }. */
 const FELTREF = /^(\d+)[-.](\d{1,2})$/;
 
+/**
+ * En referanse til et felt på avsender-skjemaet: posisjonen «2-01», eller
+ * feltets stabile Id. Editoren lagrer Id-en (som i vilkårene), så oppsettet
+ * tåler at feltene renummereres; oppsett skrevet for hånd bruker posisjonen.
+ */
 function delFeltref(ref) {
-    const m = FELTREF.exec(String(ref || '').trim());
+    const t = String(ref || '').trim();
+    if (UUID_RE.test(t)) return { id: t };
+    const m = FELTREF.exec(t);
     if (!m) return null;
     return { sek: m[1], felt: m[2].padStart(2, '0') };
 }
@@ -49,7 +57,19 @@ function delFeltref(ref) {
 function feltet(skjema, ref) {
     const d = delFeltref(ref);
     if (!d) return null;
-    return finnFeltViaRef(skjema?.Seksjoner || [], d.sek, d.felt);
+    const seksjoner = skjema?.Seksjoner || [];
+    return d.id ? finnFeltViaId(seksjoner, d.id) : finnFeltViaRef(seksjoner, d.sek, d.felt);
+}
+
+/**
+ * Referansen slik et menneske kan lese den i en feilmelding. En Id sier ingen
+ * noe; feltets spørsmålstekst gjør.
+ */
+function visRef(skjema, ref) {
+    const d = delFeltref(ref);
+    if (!d?.id) return String(ref);
+    const tekst = String(feltet(skjema, ref)?.Tekst?.Verdi || '').trim().split('\n')[0].slice(0, 60);
+    return tekst ? `«${tekst}»` : String(ref);
 }
 
 /**
@@ -62,7 +82,7 @@ function feltet(skjema, ref) {
 function svarene(skjema, ref) {
     const d = delFeltref(ref);
     if (!d) return null;
-    return finnAlleSvarForFeltRef(skjema?.Seksjoner || [], d.sek, d.felt)
+    return alleSvarIFelt(feltet(skjema, ref))
         .map(v => String(v ?? '').trim())
         .filter(Boolean);
 }
@@ -82,7 +102,7 @@ function settInnReferanser(mal, skjema, feil, hvor) {
             return hele;
         }
         if (v.length === 0) {
-            feil.push(`${hvor}: feltet ${ref} er ubesvart, så referansen kan ikke settes inn`);
+            feil.push(`${hvor}: feltet ${visRef(skjema, ref)} er ubesvart, så referansen kan ikke settes inn`);
             return hele;
         }
         return v[0];
@@ -176,16 +196,16 @@ function byggUtsending(oppsett, skjema) {
             feil.push(`Utsending.Mottakerfelt "${mf}" er ikke en feltreferanse (ventet f.eks. "2-01")`);
         } else if (!f) {
             // «Finnes ikke» og «er ubesvart» sender deg to helt ulike steder.
-            feil.push(`Utsending.Mottakerfelt ${mf} finnes ikke i avsender-skjemaet`);
+            feil.push(`Utsending.Mottakerfelt ${visRef(skjema, mf)} finnes ikke i avsender-skjemaet`);
         } else if (!FLERVALGSTYPER.has(String(f.Type || ''))) {
             // Den dyreste feilen i hele kartleggingen, og den er taus:
             // `alleSvarIFelt` leser bare FØRSTE svar på et felt som ikke er
             // flervalg. Utsendingen ville gått til én av to hundre, og både
             // kallet og svaret ville sett helt normale ut.
-            feil.push(`Mottakerfeltet ${mf} har typen "${f.Type || '(ingen)'}", som bare gir ÉTT svar. `
+            feil.push(`Mottakerfeltet ${visRef(skjema, mf)} har typen "${f.Type || '(ingen)'}", som bare gir ÉTT svar. `
                 + `Mottakerfeltet må være ${[...FLERVALGSTYPER].join(' eller ')} — ellers går utsendingen til bare den første.`);
         } else if (v.length === 0) {
-            feil.push(`Mottakerfeltet ${mf} er ubesvart — ingen å sende til`);
+            feil.push(`Mottakerfeltet ${visRef(skjema, mf)} er ubesvart — ingen å sende til`);
         } else {
             // Samme adresse to ganger gir to lenker til samme person, og den
             // andre gjør den første ubrukelig. Feltet er et flervalgsfelt, og
@@ -216,7 +236,7 @@ function byggUtsending(oppsett, skjema) {
         // oppdages en ugyldig dato først etter at flyten har kalt oss.
         const n = normaliserDato(v[0], { slutten: navn === 'avslutningsdato' });
         if (n === null) {
-            feil.push(`${navn}: "${v[0]}" i felt ${ref} er ikke en gyldig dato`);
+            feil.push(`${navn}: "${v[0]}" i felt ${visRef(skjema, ref)} er ikke en gyldig dato`);
             datoer[navn] = '';
         } else {
             datoer[navn] = n;
@@ -237,7 +257,9 @@ function byggUtsending(oppsett, skjema) {
     // en reell forgrening i designet. Den tas når et tilfelle dukker opp.
     const prefilled = {};
     for (const [malFelt, verdi] of Object.entries(oppsett.Prefilled || {})) {
-        if (!delFeltref(malFelt)) {
+        // Nøkkelen peker på MÅLskjemaet, og mottakersiden (index.html) leser
+        // bare posisjonen. En Id her ville blitt stille oversett.
+        if (!FELTREF.test(String(malFelt).trim())) {
             feil.push(`Prefilled-nøkkelen "${malFelt}" er ikke en feltreferanse i målskjemaet (ventet f.eks. "1-01")`);
             continue;
         }
@@ -264,4 +286,64 @@ function byggUtsending(oppsett, skjema) {
     };
 }
 
-module.exports = { byggUtsending, OPPSLAGSTYPER, DATONAVN };
+/**
+ * Er oppsettet riktig bygget, før noen har fylt ut noe?
+ *
+ * For diagnosen og editoren: det som kan avgjøres av definisjonen alene.
+ * Samme hjelpere som `byggUtsending` — «hvilket felt er dette» og «gir det
+ * flere svar» har ett svar i hele modulen. Det som avhenger av svarene
+ * (ubesvart, datoer i feil rekkefølge), sjekkes ved innsending.
+ *
+ * @param {object} oppsett  stegets `Utsending`-blokk
+ * @param {object} def      skjematypen bestillingen fylles ut i
+ * @returns {string[]}      feilene; tom liste når oppsettet holder
+ */
+function sjekkOppsett(oppsett, def) {
+    const feil = [];
+    if (!oppsett || typeof oppsett !== 'object') return ['Steget har ingen Utsending-blokk'];
+    if (!String(oppsett.Målskjematype_id || '').trim()) feil.push('Velg skjemaet som skal sendes ut.');
+
+    const finnes = (ref, hva) => {
+        if (delFeltref(ref) === null) { feil.push(`${hva}: "${ref}" er ikke en feltreferanse`); return null; }
+        const f = feltet(def, ref);
+        if (!f) feil.push(`${hva}: feltet ${visRef(def, ref)} finnes ikke i skjemaet`);
+        return f;
+    };
+
+    const mf = String(oppsett.Mottakerfelt || '').trim();
+    if (!mf) {
+        feil.push('Velg feltet som holder mottakerne.');
+    } else {
+        const f = finnes(mf, 'Mottakere');
+        if (f && !FLERVALGSTYPER.has(String(f.Type || ''))) {
+            feil.push(`Mottakerfeltet ${visRef(def, mf)} har typen "${f.Type || '(ingen)'}", som bare gir ÉTT svar. `
+                + `Det må være ${[...FLERVALGSTYPER].join(' eller ')}.`);
+        }
+    }
+    for (const navn of DATONAVN) {
+        const ref = oppsett.Datoer?.[navn];
+        if (ref) finnes(ref, navn);
+    }
+    for (const [malFelt, verdi] of Object.entries(oppsett.Prefilled || {})) {
+        if (!FELTREF.test(String(malFelt).trim())) {
+            feil.push(`Forhåndsutfylling: "${malFelt}" er ikke et felt i skjemaet som sendes ut`);
+            continue;
+        }
+        if (verdi && typeof verdi === 'object' && typeof verdi.fraFelt === 'string') {
+            finnes(verdi.fraFelt, `Forhåndsutfylling av ${malFelt}`);
+            continue;
+        }
+        const mal = typeof verdi === 'string' ? verdi
+            : (verdi && typeof verdi === 'object')
+                ? [verdi.tekst, ...OPPSLAGSTYPER.map(t => verdi[t])].find(v => typeof v === 'string')
+                : undefined;
+        if (mal === undefined) {
+            feil.push(`Forhåndsutfylling av ${malFelt}: ukjent form. Bruk fraFelt, tekst eller en av: ${OPPSLAGSTYPER.join(', ')}`);
+            continue;
+        }
+        for (const [, ref] of mal.matchAll(/\{([^}]+)\}/g)) finnes(ref, `Forhåndsutfylling av ${malFelt}`);
+    }
+    return feil;
+}
+
+module.exports = { byggUtsending, sjekkOppsett, OPPSLAGSTYPER, DATONAVN };

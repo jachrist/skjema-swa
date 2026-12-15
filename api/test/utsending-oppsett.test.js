@@ -213,5 +213,62 @@ const OPPSETT = {
     sjekk('men nøklene finnes', [Array.isArray(uten.feil), Array.isArray(uten.advarsler)], [true, true]);
 }
 
+// ---------- Id-referanser, slik editoren lagrer dem ----------
+// Editoren skriver feltets stabile Id (som i vilkårene), så oppsettet tåler
+// at feltene renummereres. Posisjonen virker fortsatt for oppsett skrevet
+// for hånd.
+{
+    const ID_MOTTAKERE = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
+    const ID_EMNE = 'f-7ayo1o14-mwndgmjv';
+    const ID_DATO = 'a1b2c3d4-0000-4000-8000-000000000001';
+    const s = { Skjema_id: '9', Seksjoner: [{ Seksjon_nummer: 1, Felter: [
+        { Nummer: 1, Id: ID_EMNE, Type: 'Tekst', Tekst: { Verdi: 'Emnekode' }, Svar: ['CBU1503'] },
+        { Nummer: 2, Id: ID_MOTTAKERE, Type: 'Flervalg-dropdown', Tekst: { Verdi: 'Studenter som skal svare' }, Svar: ['a@x.no', 'b@x.no'] },
+        { Nummer: 3, Id: ID_DATO, Type: 'Dato', Tekst: { Verdi: 'Send ut' }, Svar: ['2027-03-01'] }
+    ] }] };
+    const r = uo.byggUtsending({
+        Målskjematype_id: '71', Mottakerfelt: ID_MOTTAKERE,
+        Datoer: { utsendingsdato: ID_DATO },
+        Prefilled: { '1-01': { fraFelt: ID_EMNE }, '1-02': { tekst: `Evaluering av {${ID_EMNE}}` } }
+    }, s);
+    sjekk('Id-referanser: ingen feil', r.feil, []);
+    sjekk('mottakerne fra Id-feltet', r.kropp?.mottakere.map(m => m.mottaker), ['a@x.no', 'b@x.no']);
+    sjekk('datoen fra Id-feltet', String(r.kropp?.utsendingsdato || '').slice(0, 10), '2027-03-01');
+    sjekk('fraFelt og {Id} i tekst', r.kropp?.mottakere[0].prefilled, { '1-01': ['CBU1503'], '1-02': ['Evaluering av CBU1503'] });
+
+    // Feilmeldingen viser spørsmålet, ikke Id-en — den leses av innsenderen.
+    const tom = JSON.parse(JSON.stringify(s));
+    tom.Seksjoner[0].Felter[1].Svar = [];
+    const rt = uo.byggUtsending({ Målskjematype_id: '71', Mottakerfelt: ID_MOTTAKERE }, tom);
+    nevner('ubesvart Id-felt vises med spørsmålet', rt, /Mottakerfeltet «Studenter som skal svare» er ubesvart/);
+    const enkelt = JSON.parse(JSON.stringify(s));
+    enkelt.Seksjoner[0].Felter[1].Type = 'Tekst';
+    nevner('feil type sjekkes også for Id-felt', uo.byggUtsending({ Målskjematype_id: '71', Mottakerfelt: ID_MOTTAKERE }, enkelt), /bare gir ÉTT svar/);
+
+    // Nøklene peker på MÅLskjemaet, og mottakersiden leser bare posisjonen.
+    const idNokkel = uo.byggUtsending({ Målskjematype_id: '71', Mottakerfelt: ID_MOTTAKERE,
+        Prefilled: { [ID_EMNE]: { tekst: 'x' } } }, s);
+    nevner('en Id som Prefilled-nøkkel avvises', idNokkel, /Prefilled-nøkkelen .* er ikke en feltreferanse i målskjemaet/);
+}
+
+// ---------- sjekkOppsett: det som kan avgjøres av definisjonen ----------
+{
+    const ID = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
+    const def = { Seksjoner: [{ Seksjon_nummer: 1, Felter: [
+        { Nummer: 1, Id: ID, Type: 'Tekst', Tekst: { Verdi: 'Emne' } },
+        { Nummer: 2, Type: 'Flervalg-knapper' }
+    ] }] };
+    const ok_ = { Målskjematype_id: '7', Mottakerfelt: '1-02' };
+    const sj = (ekstra) => uo.sjekkOppsett({ ...ok_, ...ekstra }, def);
+    sjekk('gyldig: ingen feil', sj({ Prefilled: { '1-01': { fraFelt: ID }, '1-02': { tekst: `Om {${ID}}` }, '1-03': { emnebeskrivelse: '26H|{1-01}' }, '1-04': 'fast' } }), []);
+    sjekk('fraFelt som ikke finnes', sj({ Prefilled: { '1-01': { fraFelt: '2-01' } } }), ['Forhåndsutfylling av 1-01: feltet 2-01 finnes ikke i skjemaet']);
+    sjekk('referanse i tekst som ikke finnes', sj({ Prefilled: { '1-01': { tekst: 'Om {3-04}' } } }), ['Forhåndsutfylling av 1-01: feltet 3-04 finnes ikke i skjemaet']);
+    sjekk('referanse i oppslag som ikke finnes', sj({ Prefilled: { '1-01': { emnebeskrivelse: '26H|{3-04}' } } }).length, 1);
+    sjekk('ukjent form', /ukjent form/.test(sj({ Prefilled: { '1-01': { foo: 'x' } } })[0] || ''), true);
+    sjekk('Id som nøkkel i målet', /ikke et felt i skjemaet som sendes ut/.test(sj({ Prefilled: { [ID]: 'x' } })[0] || ''), true);
+    sjekk('mangler mål og mottakerfelt', uo.sjekkOppsett({}, def), ['Velg skjemaet som skal sendes ut.', 'Velg feltet som holder mottakerne.']);
+    sjekk('mottakerfelt som ikke er en referanse', sj({ Mottakerfelt: 'tull' }), ['Mottakere: "tull" er ikke en feltreferanse']);
+}
+
 console.log(`\n${ok} OK, ${feil} feil`);
 process.exit(feil ? 1 : 0);

@@ -794,6 +794,49 @@ async function kjor() {
         sjekk('fast verdi på høyresiden er ikke en dato', koder(await diag([steg(1, { Vilkår: FELT })])), []);
     }
 
+    // ---------- utsendingssteget ----------
+    // Et steg som sender ut et skjema (lib/utsending-steg.js). Ingen
+    // behandlere — det skal IKKE gi «ingen behandlere», men alt som gjør at
+    // bestillingen ville blitt avvist eller steget blitt stående, skal fram.
+    {
+        const BEST = [{ Seksjon_nummer: 1, Felter: [
+            { Nummer: 1, Id: '3f2504e0-4f89-11d3-9a0c-0305e82c3301', Type: 'Tekst', Tekst: { Verdi: 'Emnekode' } },
+            { Nummer: 2, Id: 'a1b2c3d4-0000-4000-8000-000000000002', Type: 'Flervalg-dropdown', Tekst: { Verdi: 'Studenter' } },
+            { Nummer: 3, Type: 'Dato', Tekst: { Verdi: 'Send ut' } }
+        ] }];
+        const TYPER = {
+            '71': { navn: 'Emneevaluering', JSON: { EksternTilgang: true, Seksjoner: [{ Seksjon_nummer: 1, Felter: [{ Nummer: 1 }, { Nummer: 2 }] }] } },
+            '72': { navn: 'Intern', JSON: { Seksjoner: [] } }
+        };
+        const UT = { Målskjematype_id: '71', Mottakerfelt: 'a1b2c3d4-0000-4000-8000-000000000002',
+            Datoer: { utsendingsdato: '1-03' }, Prefilled: { '1-01': { fraFelt: '3f2504e0-4f89-11d3-9a0c-0305e82c3301' } } };
+        const us = (ekstra = {}, ut = {}) => ({ Steg: 2, Stegnavn: 'Send ut', AvhengigAv: 1, Personer: [], Roller: [], Team: [],
+            Beslutningsvalg: [{ Nummer: 1, Tekst: 'Sendt ut' }], Utsending: { ...UT, ...ut }, ...ekstra });
+        const godkj = { Steg: 1, Personer: ['a@x.no'], Beslutningsvalg: [{ Nummer: 1, Tekst: 'OK' }] };
+        const oppslag = [];
+        const diag = (s, typer = TYPER) => d.diagnoser({ Seksjoner: BEST, Behandling: [godkj, s] },
+            { antallInnehavere: roller(3), hentSkjematype: async (id) => { oppslag.push(id); return typer[id] || null; } });
+        const k = (r) => r.funn.filter(f => /^Steg 2/.test(f.sted)).map(f => `${f.alvor}:${f.kode}`).sort();
+
+        sjekk('riktig oppsett: ingen funn, og ikke «ingen behandlere»', k(await diag(us())), []);
+        sjekk('målet slås opp', oppslag, ['71']);
+        sjekk('uten valg: rødt', k(await diag(us({ Beslutningsvalg: [{ Nummer: 1, Tekst: 'Fiks', Handling: 'ompuss' }] }))), ['feil:steg.utsending-valg']);
+        sjekk('med VenterTil: rødt', k(await diag(us({ VenterTil: { EllerAv: [] } }))), ['feil:steg.utsending-venter']);
+        sjekk('med flyt: rødt', k(await diag(us({ Flyt_url: 'https://x' }))), ['feil:steg.utsending-flyt']);
+        sjekk('med behandlere: gult', k(await diag(us({ Personer: ['b@x.no'] }))), ['advarsel:steg.utsending-ubrukt']);
+        sjekk('med frist: gult', k(await diag(us({ Frist: { Dager: 3 } }))), ['advarsel:steg.utsending-ubrukt']);
+        sjekk('mottakerfelt som bare gir ett svar: rødt', k(await diag(us({}, { Mottakerfelt: '1-01' }))), ['feil:steg.utsending-oppsett']);
+        sjekk('datofelt som ikke finnes: rødt', k(await diag(us({}, { Datoer: { purredato: '1-09' } }))), ['feil:steg.utsending-oppsett']);
+        sjekk('mål som ikke finnes: rødt', k(await diag(us({}, { Målskjematype_id: '99' }))), ['feil:steg.utsending-maal-mangler']);
+        sjekk('mål uten ekstern tilgang: rødt', k(await diag(us({}, { Målskjematype_id: '72', Prefilled: {} }))), ['feil:steg.utsending-maal-ekstern']);
+        sjekk('forhåndsutfylling av felt som ikke finnes i målet: rødt',
+            k(await diag(us({}, { Prefilled: { '1-07': { tekst: 'x' } } }))), ['feil:steg.utsending-prefill-felt']);
+        const nede = await d.diagnoser({ Seksjoner: BEST, Behandling: [godkj, us()] },
+            { antallInnehavere: roller(3), hentSkjematype: async () => { throw new Error('tabellen svarer ikke'); } });
+        sjekk('oppslaget feiler: gult, ikke en krasj', k(nede), ['advarsel:steg.utsending-maal-ukjent']);
+        sjekk('avhengigheten sjekkes fortsatt', k(await diag(us({ AvhengigAv: 9 }))), ['feil:steg.avhengig-mangler']);
+    }
+
 console.log(`\n${ok} OK, ${feil} feil`);
     process.exit(feil ? 1 : 0);
 }
