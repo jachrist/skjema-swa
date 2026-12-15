@@ -369,6 +369,8 @@ module.exports = {
     erDNFFormat, erLegacyFormat, migrerTilDNF,
     evaluerVilkar, evaluerBetingelse, hentSvar,
     IDAG_REF,
+    // utsending-oppsett.js godtar Id-referanser som vilkårene
+    UUID_RE,
     samleRefererteFelter, stegnummerFraRef,
     alleFelterUtfylt,
     forsteBrudd,

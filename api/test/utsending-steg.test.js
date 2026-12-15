@@ -151,10 +151,11 @@ const us = require('../src/lib/utsending-steg');
 
     // ---------- 4. hele veien gjennom den ekte beslutningsruten ----------
     let ruten, avgjorSomSystem;
+    const handlere = {};
     {
         const ekteLoad = Module._load;
         Module._load = function (fil, ...r) {
-            if (fil === '@azure/functions') return { app: { http() {}, timer() {} } };
+            if (fil === '@azure/functions') return { app: { http(navn, def) { handlere[navn] = def; }, timer() {} } };
             return ekteLoad.call(this, fil, ...r);
         };
         try { ({ lagreBeslutning: ruten, avgjorSomSystem } = require('../src/functions/skjemaer')); }
@@ -202,6 +203,43 @@ const us = require('../src/lib/utsending-steg');
         const iSjekk = rute.indexOf('utsendingSteg.nyeUtsendingsmaal(');
         const iLagre = rute.indexOf('await skjemaStorage.lagreSkjematype(body)');
         sjekk('og sjekker FØR lagringen', iSjekk > -1 && iSjekk < iLagre, true);
+    }
+
+    // ---------- 7. Behandlingen kommer aldri fra klienten ----------
+    // Før 15.12.2026 gikk `...body` rett inn i saken. Med utsendingssteget
+    // ville en innsender kunnet skrive sitt eget steg og sende e-post til
+    // hvem som helst, så hullet tettes her og prøves med den ekte ruta.
+    {
+        const principal = Buffer.from(JSON.stringify({ userDetails: 'inn@x.no', userRoles: ['authenticated', 'admin'] })).toString('base64');
+        const lagre = (body) => handlere.lagreSkjema.handler({
+            params: {}, query: { get: () => null },
+            headers: { get: (n) => (n.toLowerCase() === 'x-ms-client-principal' ? principal : null) },
+            json: async () => body
+        }, { log: () => {} });
+        const FRA_TYPEN = [{ Steg: 1, Stegnavn: 'Godkjenning', Personer: ['god@x.no'], Beslutningsvalg: [{ Nummer: 1, Tekst: 'OK' }] }];
+        const TUKLET = [{ Steg: 1, Personer: ['meg@x.no'], Beslutningsvalg: VALG,
+            Utsending: { ...UTSENDING, Purretekst: 'Klikk her' } }];
+        TYPER['70'] = { JSON: { Behandling: FRA_TYPEN } };
+        let lagretSom = null;
+        forekomst.lagreSkjema = async (sk) => { lagretSom = JSON.parse(JSON.stringify(sk)); };
+        forekomst.tellSvarFraBruker = async () => 0;
+        forekomst.tellInnsendinger = async () => 0;
+
+        forekomst.hentSkjema = async () => null;
+        // Med Skjema_id og ingen lagret sak: ny sak, uten å trekke et nummer.
+        const r1 = await lagre({ Skjematype_id: '70', Skjema_id: '499', Skjema_status: 1, Seksjoner: [], Behandling: TUKLET });
+        if (!lagretSom) console.log('      ny sak ble ikke lagret:', JSON.stringify(r1));
+        sjekk('ny sak: behandlingen fra skjematypen, ikke fra klienten',
+            (lagretSom?.Behandling || []).map(st => [st.Personer, !!st.Utsending]), [[['god@x.no'], false]]);
+
+        lagretSom = null;
+        const eksisterende = { Skjema_id: '500', Skjematype_id: '70', Skjema_status: 1, Innsender_Epost: 'inn@x.no',
+            Seksjoner: [], Behandling: [{ ...FRA_TYPEN[0], Beslutning: 0 }] };
+        forekomst.hentSkjema = async () => JSON.parse(JSON.stringify(eksisterende));
+        await lagre({ Skjematype_id: '70', Skjema_id: '500', Skjema_status: 1, Seksjoner: [], Behandling: TUKLET });
+        sjekk('lagret sak: behandlingen som den sto',
+            (lagretSom?.Behandling || []).map(st => [st.Personer, !!st.Utsending]), [[['god@x.no'], false]]);
+        TYPER['70'] = { JSON: { Behandling: [] } };
     }
 
     // ---------- innsendingen sjekker før den lagrer ----------

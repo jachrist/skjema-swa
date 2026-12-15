@@ -33,6 +33,8 @@ const feltperson = require('./feltperson');
 const { lederFor, LEDERE } = require('./innsenders-leder');
 const { harAvhengighet, fristFor, finnBeslutningsvalg, erOmpussValg, stegSomVentesPaa } = require('./behandling');
 const { samleRefererteFelter, stegnummerFraRef, migrerTilDNF, IDAG_REF } = require('./vilkar');
+const { erUtsendingssteg, utsendingsvalg } = require('./utsending-steg');
+const { sjekkOppsett } = require('./utsending-oppsett');
 
 /** Feltreferanser i dynamiske roller og plassholdere: {2-3} eller {felt-id}. */
 const FELTREF = /\{([^}]+)\}/g;
@@ -628,6 +630,70 @@ function sjekkFrist(steg, nr, funn) {
     }
 }
 
+/**
+ * Utsendingssteget (lib/utsending-steg.js): sender ut et skjema og avgjøres
+ * av systemet. Det som kan avgjøres av definisjonen, sies her — ikke når
+ * den første bestillingen avvises.
+ *
+ * `hentSkjematype` er injisert som `antallInnehavere`, så reglene kan prøves
+ * uten lagringskonto.
+ */
+async function sjekkUtsending(steg, nr, funn, def, hentSkjematype) {
+    const sted = stedFor(steg, nr, 'Utsending');
+    const ut = (alvor, kode, melding) => funn.push({ alvor, kode, sted, melding });
+
+    if (utsendingsvalg(steg) === null) {
+        ut('feil', 'steg.utsending-valg', 'Steget har ingen beslutningsvalg å avslutte med (et ompuss-valg teller ikke). '
+            + 'Bestillingen avvises ved innsending.');
+    }
+    // Datojobben åpner et ventende steg ved å VARSLE behandlerne. Et
+    // utsendingssteg har ingen, og ville blitt stående. Vil du vente med
+    // utsendingen, er det utsendingsdatoen som skal settes.
+    if (steg?.VenterTil) {
+        ut('feil', 'steg.utsending-venter', '«Kan utføres når» virker ikke på et utsendingssteg — steget ville blitt stående. '
+            + 'Bruk utsendingsdatoen i bestillingen i stedet.');
+    }
+    if ((steg?.Flyt_url || '').trim()) {
+        ut('feil', 'steg.utsending-flyt', 'Steget har både en ekstern flyt og en utsending. Bare utsendingen kjøres; fjern flyten.');
+    }
+    const ubrukt = [
+        (steg?.Personer || []).length || (steg?.Roller || []).length || (steg?.Team || []).length
+            || steg?.InnsenderBehandler === true || steg?.InnsendersLeder ? 'behandlere' : '',
+        steg?.Frist ? 'forventet behandlingstid' : ''
+    ].filter(Boolean);
+    if (ubrukt.length) {
+        ut('advarsel', 'steg.utsending-ubrukt', `Steget avgjøres av systemet, så ${ubrukt.join(' og ')} brukes ikke.`);
+    }
+
+    for (const f of sjekkOppsett(steg.Utsending, def)) ut('feil', 'steg.utsending-oppsett', f);
+
+    const maalId = String(steg.Utsending?.Målskjematype_id || '').trim();
+    if (!maalId) return;
+    let maal = null;
+    try {
+        maal = await hentSkjematype(maalId);
+    } catch (e) {
+        ut('advarsel', 'steg.utsending-maal-ukjent', `Kunne ikke slå opp skjematype ${maalId}: ${e.message}`);
+        return;
+    }
+    if (!maal) {
+        ut('feil', 'steg.utsending-maal-mangler', `Skjematype ${maalId}, som skal sendes ut, finnes ikke.`);
+        return;
+    }
+    const navn = `«${maal.navn || maal.JSON?.Skjema_navn || maalId}»`;
+    if (maal.JSON?.EksternTilgang !== true) {
+        ut('feil', 'steg.utsending-maal-ekstern', `${navn} tillater ikke ekstern tilgang, og kan ikke sendes ut med lenke. `
+            + 'Slå på «Ekstern innsender» på den skjematypen.');
+    }
+    for (const malFelt of Object.keys(steg.Utsending?.Prefilled || {})) {
+        const m = /^(\d+)[-.](\d{1,2})$/.exec(String(malFelt).trim());
+        if (m && !finnFeltViaRef(maal.JSON?.Seksjoner || [], m[1], m[2])) {
+            ut('feil', 'steg.utsending-prefill-felt', `Forhåndsutfyllingen peker på felt ${malFelt}, som ikke finnes i ${navn}. `
+                + 'Er skjemaet endret etter at utsendingen ble satt opp?');
+        }
+    }
+}
+
 /** Har steget i det hele tatt noen som kan behandle det? */
 function sjekkMottakere(steg, nr, funn, def) {
     const innsender = steg?.InnsenderBehandler === true;
@@ -990,7 +1056,10 @@ function beskrivReferanse(ref) {
  * Funnene sorteres med feil først. En liste der en advarsel står over en feil
  * leses ovenfra, og da er det advarselen som får oppmerksomheten.
  */
-async function diagnoser(def, { antallInnehavere = standardAntallInnehavere } = {}) {
+async function diagnoser(def, {
+    antallInnehavere = standardAntallInnehavere,
+    hentSkjematype = (id) => require('./skjema-storage').hentSkjematype(id)
+} = {}) {
     const funn = [];
     const seksjoner = def?.Seksjoner || [];
 
@@ -1004,6 +1073,14 @@ async function diagnoser(def, { antallInnehavere = standardAntallInnehavere } = 
         const s = steg[i];
         const nr = s?.Steg ?? (i + 1);
         const kanaler = aktiveKanaler(s);
+
+        if (erUtsendingssteg(s)) {
+            // Ingen behandlere, ingen frist, ingen varsling — se sjekkUtsending.
+            await sjekkUtsending(s, nr, funn, def, hentSkjematype);
+            sjekkAvhengighet(s, nr, alleStegNumre, funn);
+            sjekkVilkarAvhengighet(s, nr, steg, alleStegNumre, funn);
+            continue;
+        }
 
         sjekkMottakere(s, nr, funn, def);
         sjekkFrist(s, nr, funn);

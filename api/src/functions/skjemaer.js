@@ -975,6 +975,14 @@ app.http('lagreSkjema', {
                 Skjema_status: body.Skjema_status || eksisterende?.Skjema_status || 2
             };
 
+            // Behandlingen eies av serveren: arvet fra skjematypen ved første
+            // lagring, deretter endret bare av beslutningsruta. Klientens kopi
+            // brukes aldri. Før 15.12.2026 gikk `...body` rett gjennom, og en
+            // innsender kunne sette sine egne behandlere og flyt-URL-er — og
+            // med utsendingssteget, sende e-post til hvem som helst.
+            if (Array.isArray(eksisterende?.Behandling)) skjemaData.Behandling = eksisterende.Behandling;
+            else delete skjemaData.Behandling;
+
             // ---- Svargrense: hvor mange ganger kan én person svare? ----
             //
             // Sjekkes HER og ikke bare i grensesnittet. Et skjult skjema er
@@ -1122,7 +1130,7 @@ app.http('lagreSkjema', {
                     }
                 }
             }
-            if (behandlingArvet && !Array.isArray(skjemaData.Behandling)) {
+            if (behandlingArvet) {
                 skjemaData.Behandling = behandlingArvet;
             }
 
