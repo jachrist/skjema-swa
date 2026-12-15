@@ -12,7 +12,7 @@ Tilgangen avgjøres i to lag, og tabellene under viser begge:
 * **Handleren** avgjør resten. Hvert endepunkt har minst én vakt her; se
   `docs/SIKKERHET-OG-ARKITEKTUR.md` for hva hver vakt innebærer.
 
-152 endepunkter, hvorav 32 er anonyme i gatewayen.
+153 endepunkter, hvorav 32 er anonyme i gatewayen.
 
 ## Anonyme i gatewayen
 
@@ -46,7 +46,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/skjemaer/{skjematypeId}/{skjemaId}/videresend` | POST | innlogget |
 | `/api/skjemaer/{skjematypeId}/import` | POST | admin, innlogget, eier |
 | `/api/systemlogo` | GET | _åpent med vilje:_ Systemets logo og tittel. Vises før innlogging. |
-| `/api/utsending` | POST | admin, innlogget, flytnøkkel, utsendingstoken |
+| `/api/utsending` | POST | admin, innlogget, flytnøkkel |
 | `/api/utsending/valider` | GET | utsendingstoken |
 | `/api/vedlegg-fil/{skjematypeId}/{skjemaId}/{filnavn}` | GET | innlogget, otp, utsendingstoken, sak-lenke |
 | `/api/vedlegg-fil/{skjematypeId}/{skjemaId}/{filnavn}` | DELETE | innlogget, otp, utsendingstoken, sak-lenke |
@@ -173,6 +173,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/utsending/for-meg` | POST | authenticated | innlogget, utsendingstoken |
 | `/api/utsending/purre` | POST | authenticated | admin, innlogget |
 | `/api/utsending/send-forfalte` | POST | authenticated | admin, innlogget |
+| `/api/utsending/steg` | POST | authenticated | admin, innlogget |
 | `/api/varsling/diag` | GET | authenticated | admin, innlogget |
 | `/api/varsling/diag/{skjematypeId}/{skjemaId}` | GET | authenticated | admin, innlogget |
 | `/api/varsling/graph-test` | POST | authenticated | admin, innlogget |

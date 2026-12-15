@@ -44,6 +44,8 @@ const brukernavn = require('../lib/brukernavn-storage');
 const dialogTilgang = require('../lib/dialog-tilgang');
 const { harOtpToken, velgAuthvei, autentiserEkstern, eksternInnsenderUpn, autentiserSak } = require('../lib/ekstern-auth');
 const prefill = require('../lib/utsending-prefill');
+const utsendingSteg = require('../lib/utsending-steg');
+const { baseUrl } = require('../lib/utsending-jobb');
 const svargrense = require('../lib/svargrense');
 const periode = require('../lib/periode');
 const sakToken = require('../lib/sak-token');
@@ -159,6 +161,40 @@ app.http('komprimerSkjema', {
  * så neste steg, skip-logikk, avslutning, kryptering og varsling blir det
  * samme uansett hvem som avgjorde.
  */
+/**
+ * Beslutningsruten, kalt som systemet. Brukt av fristjobben
+ * (functions/behandlingsfrist.js) og utsendingssteget. Merket
+ * `SYSTEMBESLUTNING` kan ikke komme over HTTP.
+ */
+function avgjorSomSystem(context) {
+    return async ({ skjematypeId, skjemaId, steg, beslutning, kommentar }) => {
+        const request = {
+            [SYSTEMBESLUTNING]: true,
+            params: { skjematypeId: String(skjematypeId), skjemaId: String(skjemaId) },
+            headers: { get: () => null },
+            json: async () => ({ steg, beslutning, kommentar })
+        };
+        return await lagreBeslutning(request, context);
+    };
+}
+
+/**
+ * Utfør utsendingssteg som nettopp ble aktive — ett om gangen, fordi hvert
+ * av dem avgjøres gjennom beslutningsruten, som leser saken fersk.
+ */
+async function kjorUtsendingssteg(skjema, steg, request, context) {
+    const log = (m) => context.log(m);
+    // Lenkene i svaret brukes ikke her; utsendingsjobben bygger sine egne.
+    // Mangler både SWA_URL og en vert (et systemkall), er det ikke en feil.
+    let basisUrl = '';
+    try { basisUrl = baseUrl(request); } catch (_) { /* se over */ }
+    const ut = [];
+    for (const s of steg) {
+        ut.push(await utsendingSteg.utforUtsendingssteg({ skjema, steg: s, avgjor: avgjorSomSystem(context), basisUrl, log }));
+    }
+    return ut;
+}
+
 async function lagreBeslutning(request, context) {
         // Systemet: nattjobben for forventet behandlingstid. Merket kan ikke
         // komme over HTTP — se SYSTEMBESLUTNING.
@@ -213,9 +249,16 @@ async function lagreBeslutning(request, context) {
                 // Fristjobben avgjør bare med valget skjemaskaperen har pekt
                 // ut i stegets egen frist. Står noe annet i kallet, er det en
                 // feil i jobben, ikke noe å gjennomføre.
+                //
+                // Utsendingssteget (15.12.2026) avgjøres av systemet når
+                // utsendingen er opprettet, med stegets første valg som ikke
+                // er en ompuss — se lib/utsending-steg.js.
                 const frist = fristFor(stegObj);
-                if (!frist || frist.vedUtlop !== 'avgjor' || frist.valg !== beslutning) {
-                    return { status: 403, jsonBody: { status: 'avvist', melding: 'Systemet kan bare avgjøre med stegets fristvalg' } };
+                const fristOk = !!frist && frist.vedUtlop === 'avgjor' && frist.valg === beslutning;
+                const utsendingOk = utsendingSteg.erUtsendingssteg(stegObj)
+                    && utsendingSteg.utsendingsvalg(stegObj) === beslutning;
+                if (!fristOk && !utsendingOk) {
+                    return { status: 403, jsonBody: { status: 'avvist', melding: 'Systemet kan bare avgjøre med stegets fristvalg eller utsendingsvalg' } };
                 }
             } else if (erFlowCallback) {
                 if (!(stegObj.Flyt_url || '').trim()) {
@@ -423,13 +466,14 @@ async function lagreBeslutning(request, context) {
             }
 
             await forekomstStorage.lagreSkjema(skjema, false);
+            const systemkilde = utsendingSteg.erUtsendingssteg(stegObj) ? 'utsending' : 'frist';
             context.log(`beslutning: ${upn || 'ekstern-flyt'} satte steg ${stegNr}=${beslutning} på skjema ${skjemaId}`);
             hendelser.logg({
-                Type: erSystem ? 'skjema.beslutning.frist' : (erFlowCallback ? 'skjema.beslutning.ekstern-flyt' : 'skjema.beslutning'),
+                Type: erSystem ? `skjema.beslutning.${systemkilde}` : (erFlowCallback ? 'skjema.beslutning.ekstern-flyt' : 'skjema.beslutning'),
                 Aktor: upn || 'ekstern-flyt',
                 ObjektType: 'skjema', ObjektId: skjemaId,
                 Melding: `Steg ${stegNr}: beslutning ${beslutning}${valgtValg?.Tekst ? ' (' + valgtValg.Tekst + ')' : ''}${erFlowCallback ? ' (via ekstern-flyt)' : ''}`,
-                Detaljer: { skjematypeId, steg: stegNr, beslutning, tekst: valgtValg?.Tekst || '', nyStatus: skjema.Skjema_status, kilde: erSystem ? 'frist' : (erFlowCallback ? 'ekstern-flyt' : 'bruker') }
+                Detaljer: { skjematypeId, steg: stegNr, beslutning, tekst: valgtValg?.Tekst || '', nyStatus: skjema.Skjema_status, kilde: erSystem ? systemkilde : (erFlowCallback ? 'ekstern-flyt' : 'bruker') }
             });
 
             // Varsling — kalles etter lagring, og ventes på der
@@ -465,8 +509,10 @@ async function lagreBeslutning(request, context) {
                 // har pekt ut. Feltreferanser løses opp mot klartekst-utgaven.
                 varslinger.push(varsling.sendFerdigVarsling(skjemaKlartekst, skjematype, varslOpts));
             } else {
-                const flytSteg = nyeAktive.filter(s => (s.Flyt_url || '').trim());
-                const vanligeSteg = nyeAktive.filter(s => !(s.Flyt_url || '').trim());
+                // Utsendingssteg har ingen behandlere å varsle. De utføres
+                // under, etter varslingene.
+                const flytSteg = nyeAktive.filter(s => !utsendingSteg.erUtsendingssteg(s) && (s.Flyt_url || '').trim());
+                const vanligeSteg = nyeAktive.filter(s => !utsendingSteg.erUtsendingssteg(s) && !(s.Flyt_url || '').trim());
                 varslinger.push(varsling.sendVarslingAktiveSteg(skjemaKlartekst, skjematype, vanligeSteg, varslOpts));
                 for (const s of flytSteg) varslinger.push(kallEksternFlyt(s.Flyt_url, skjemaKlartekst, s, log));
             }
@@ -482,6 +528,13 @@ async function lagreBeslutning(request, context) {
                 () => varsling.loggVarslingsutfall(varslinger, log, 'beslutning'),
                 { log, navn: 'varsling (beslutning)' }
             );
+            const nyeUtsendinger = alleFerdig ? [] : nyeAktive.filter(utsendingSteg.erUtsendingssteg);
+            if (nyeUtsendinger.length) {
+                await startBakgrunnsjobb(
+                    () => kjorUtsendingssteg(skjemaKlartekst, nyeUtsendinger, request, context),
+                    { log, navn: 'utsendingssteg (beslutning)' }
+                );
+            }
 
             return {
                 jsonBody: {
@@ -1220,6 +1273,26 @@ app.http('lagreSkjema', {
                 stempleAktiveSteg(skjemaData);
             }
 
+            // Et bestillingsskjema (et steg med `Utsending`) skal ikke kunne
+            // sendes inn når utsendingen ikke lar seg gjennomføre. Den som
+            // bestiller, får vite det nå — ikke når et godkjenningssteg er
+            // passert. Etter skip-logikken: et steg som hoppes over, sjekkes
+            // ikke. Ingenting er lagret ennå.
+            if (erInnsending && Number(skjemaData.Skjema_status) === 2) {
+                const utsendingsfeil = await utsendingSteg.sjekkVedInnsending(skjemaData);
+                if (utsendingsfeil.length > 0) {
+                    context.log(`utsendingssteg: avviste innsending av ${skjemaId} — ${utsendingsfeil.join('; ')}`);
+                    return {
+                        status: 400,
+                        jsonBody: {
+                            status: 'feil',
+                            melding: `Utsendingen kan ikke gjennomføres: ${utsendingsfeil.join(' · ')}`,
+                            feil: utsendingsfeil
+                        }
+                    };
+                }
+            }
+
             // Rollelista for klassesjefer vedlikeholdes manuelt — fang opp steg
             // som ellers ville blitt stående uten behandler. Etter skip-logikken,
             // så steg som uansett ikke skal kjøre ikke gir falsk alarm.
@@ -1351,7 +1424,10 @@ app.http('lagreSkjema', {
             if (gikkTilBehandling || bleFerdigVedInnsending) {
                 const st = await skjemaStorage.hentSkjematype(skjematypeId);
                 const skjematype = st?.JSON || {};
-                const aktive = beregnAktiveSteg(skjemaKlartekst);
+                const alleAktive = beregnAktiveSteg(skjemaKlartekst);
+                // Utsendingssteg varsles ikke — de utføres etter varslingene.
+                const utsendinger = alleAktive.filter(utsendingSteg.erUtsendingssteg);
+                const aktive = alleAktive.filter(s => !utsendingSteg.erUtsendingssteg(s));
                 const varslOpts = { log: (m) => context.log(m), request };
 
                 // Splitt aktive: eksterne flyt-steg vs vanlige (som får varsling)
@@ -1384,6 +1460,12 @@ app.http('lagreSkjema', {
                     () => varsling.loggVarslingsutfall(varslinger, log, 'innsending'),
                     { log, navn: 'varsling (innsending)' }
                 );
+                if (utsendinger.length) {
+                    await startBakgrunnsjobb(
+                        () => kjorUtsendingssteg(skjemaKlartekst, utsendinger, request, context),
+                        { log, navn: 'utsendingssteg (innsending)' }
+                    );
+                }
             } else {
                 // DEN TAUSE TREDJE SAKEN. Et lagret skjema som ikke gikk til
                 // behandling varsler ingen — og sa det ikke. «Jeg lagret, og
@@ -1745,4 +1827,4 @@ app.http('hentSkjema', {
 // `lagreBeslutning` eksporteres for fristjobben (functions/behandlingsfrist.js),
 // som avgjør et steg når forventet behandlingstid er ute — gjennom den SAMME
 // beslutningen som en behandler treffer.
-module.exports = { _harOtpToken: harOtpToken, _velgAuthvei: velgAuthvei, lagreBeslutning };
+module.exports = { _harOtpToken: harOtpToken, _velgAuthvei: velgAuthvei, lagreBeslutning, avgjorSomSystem, kjorUtsendingssteg };

@@ -52,12 +52,13 @@ const crypto = require('crypto');
 const { hentInnloggetUpn, erAdmin, harFlytNokkel } = require('../lib/auth');
 const utsendingStorage = require('../lib/utsending-storage');
 const utsendingToken = require('../lib/utsending-token');
-const hendelser = require('../lib/hendelser-storage');
 const skjemaStorage = require('../lib/skjema-storage');
 const { hentOgSettFasteData } = require('../lib/faste-data');
 const { fyllInnsenderdata } = require('../lib/innsenderdata');
 const { hentDropdownVerdier } = require('../lib/oppslag');
+const hendelser = require('../lib/hendelser-storage');
 const prefill = require('../lib/utsending-prefill');
+const utsendingOpprett = require('../lib/utsending-opprett');
 
 // Mottakerbyggingen, flyt-kallet og `baseUrl` lå her til 17.10.2026. De bor
 // nå i `lib/utsending-jobb.js`, sammen med de to døgnjobbene som bruker dem —
@@ -110,149 +111,66 @@ app.http('utsendingOpprett', {
 
         try {
             const body = await request.json();
-            const skjematypeId = String(body.skjematypeId || '').trim();
-            const batchId = String(body.batchId || '').trim() || `batch-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`;
-            const senderSkjemaId = String(body.senderSkjemaId || '').trim();
-            const kanalHint = String(body.kanalHint || 'epost').trim();
-            const purretekst = String(body.purretekst || '').trim();
-            const mottakere = Array.isArray(body.mottakere) ? body.mottakere : [];
             const opprettetAv = upn || 'flyt';
 
-            if (!skjematypeId) return { status: 400, jsonBody: { status: 'feil', melding: 'Mangler skjematypeId' } };
+            // Reglene og skrivingen bor i lib/utsending-opprett.js, sammen med
+            // utsendingssteget som bruker de samme (15.12.2026).
+            const { feil, data } = await utsendingOpprett.validerBestilling(body);
+            if (feil) return { status: 400, jsonBody: { status: 'feil', ...feil } };
 
-            // Skjematypen må tillate ekstern innsending. Lenka vi utsteder gir
-            // tilgang uten Entra-pålogging, og det er et valg eieren av
-            // skjematypen skal ha tatt bevisst.
-            //
-            // Sjekken ligger her og ikke ved utsendingen: her er det én
-            // skjematype å ta stilling til, og svaret gjelder hele batchen.
-            // Ved utsendingen ville hver mottaker måttet klassifiseres som
-            // intern eller ekstern — et spørsmål uten et ærlig svar.
-            //
-            // «for-meg» er ikke omfattet: der utsteder en innlogget bruker en
-            // lenke til seg selv, og har allerede tilgangen lenka gir.
-            const st = await skjemaStorage.hentSkjematype(skjematypeId);
-            const eksternOk = utsendingStorage.sjekkEksternUtsending(st?.JSON);
-            if (!eksternOk.ok) {
-                return { status: 400, jsonBody: { status: 'feil', melding: eksternOk.melding } };
-            }
-
-            if (mottakere.length === 0) return { status: 400, jsonBody: { status: 'feil', melding: 'Mangler mottakere' } };
-            if (mottakere.length > 500) return { status: 400, jsonBody: { status: 'feil', melding: 'Maks 500 mottakere per batch' } };
-
-            // Datoene styrer når lenka går ut, når det purres og når den
-            // stenges. En skrivefeil her ville ellers blitt lagret som «ingen
-            // dato», og batchen ville oppført seg som om planen aldri fantes.
-            const datoer = {};
-            for (const [navn, slutten] of [['utsendingsdato', false], ['purredato', false], ['avslutningsdato', true]]) {
-                const normalisert = utsendingStorage.normaliserDato(body[navn], { slutten });
-                if (normalisert === null) {
-                    return { status: 400, jsonBody: { status: 'feil', melding: `${navn} "${body[navn]}" er ikke en gyldig dato. Bruk "2026-09-01" eller full ISO-tid.` } };
-                }
-                datoer[navn] = normalisert;
-            }
-            if (datoer.avslutningsdato && datoer.utsendingsdato && datoer.avslutningsdato < datoer.utsendingsdato) {
-                return { status: 400, jsonBody: { status: 'feil', melding: 'avslutningsdato er før utsendingsdato — lenka ville vært stengt før den ble sendt' } };
-            }
-            if (datoer.avslutningsdato && datoer.purredato && datoer.avslutningsdato < datoer.purredato) {
-                return { status: 400, jsonBody: { status: 'feil', melding: 'avslutningsdato er før purredato — purringen ville aldri gått ut' } };
-            }
-            if (datoer.purredato && datoer.utsendingsdato && datoer.purredato < datoer.utsendingsdato) {
-                return { status: 400, jsonBody: { status: 'feil', melding: 'purredato er før utsendingsdato — det ville blitt purret før lenka gikk ut' } };
-            }
-
-            const b = baseUrl(request);
-            const lenker = [];
-
-            // Oppslags-referanser (f.eks. { emnebeskrivelse: "26H|CBU1503-1" })
-            // valideres FØR noe skrives. En skrivefeil i emnekoden skal stoppe
-            // utsendingen her, ikke gi et tomt felt hos alle mottakerne.
-            const oppslagsCache = new Map();
-            for (const rå of mottakere) {
-                if (!rå?.prefilled || typeof rå.prefilled !== 'object') continue;
-                const feil = await prefill.validerOppslag(rå.prefilled, oppslagsCache);
-                if (feil.length > 0) {
-                    return {
-                        status: 400,
-                        jsonBody: {
-                            status: 'feil',
-                            melding: `Ugyldig prefilled-oppslag for ${rå.mottaker || '(uten mottaker)'}: ${feil.join('; ')}`
-                        }
-                    };
-                }
-            }
-
-            // En mottaker uten brukbart `mottaker`-felt ble tidligere hoppet
-            // stille over, og kalleren fikk 200 med tom lenke-liste. Den
-            // vanligste årsaken er at lista er pakket i en ekstra array —
-            // lett å få til i Power Automate, og umulig å se på svaret.
-            const avviste = [];
-            for (const [i, rå] of mottakere.entries()) {
-                if (Array.isArray(rå)) {
-                    avviste.push(`mottakere[${i}] er en liste, ikke et objekt — er mottakerlista pakket i en ekstra array?`);
-                    continue;
-                }
-                if (!rå || typeof rå !== 'object') {
-                    avviste.push(`mottakere[${i}] er ${rå === null ? 'null' : typeof rå}, forventet objekt med { mottaker }`);
-                    continue;
-                }
-                if (!String(rå.mottaker || '').trim()) {
-                    avviste.push(`mottakere[${i}] mangler feltet "mottaker"`);
-                    continue;
-                }
-            }
-            if (avviste.length > 0) {
-                return {
-                    status: 400,
-                    jsonBody: {
-                        status: 'feil',
-                        melding: `Ingen lenker opprettet — ${avviste.length} av ${mottakere.length} mottakere er ugyldige`,
-                        avviste: avviste.slice(0, 20)
-                    }
-                };
-            }
-
-            for (const rå of mottakere) {
-                const mottaker = String(rå?.mottaker || '').trim().toLowerCase();
-                if (!mottaker) continue;
-                const prefilled = rå?.prefilled && typeof rå.prefilled === 'object' ? rå.prefilled : null;
-                const jti = crypto.randomBytes(8).toString('hex');
-                const token = utsendingToken.utsted({ batchId, mottaker, skjematypeId, jti });
-                await utsendingStorage.opprett({
-                    batchId, mottaker, skjematypeId, jti, prefilled,
-                    kanalHint, senderSkjemaId, opprettetAv, purretekst,
-                    ...datoer
-                });
-                lenker.push({
-                    mottaker,
-                    url: `${b}/index.html?utsending=${encodeURIComponent(token)}`,
-                    utloper: utsendingToken.valider(token).utloper
-                });
-            }
-
-            hendelser.logg({
-                Type: 'utsending.opprett', Aktor: opprettetAv,
-                ObjektType: 'utsending', ObjektId: batchId,
-                Melding: `Opprettet ${lenker.length} utsendings-lenker for skjematype ${skjematypeId}`,
-                Detaljer: { batchId, skjematypeId, antall: lenker.length, kanalHint, senderSkjemaId }
-            });
-
-            // sendesAvAppen sier hvem som har ansvaret for å få lenka ut.
-            // Er utsendingsdato satt, gjør cron-jobben det — da skal ikke
-            // kalleren sende i tillegg, ellers får mottakeren to e-poster.
-            return {
-                jsonBody: {
-                    status: 'ok', batchId, lenker,
-                    sendesAvAppen: !!datoer.utsendingsdato,
-                    planlagt: {
-                        utsendingsdato: datoer.utsendingsdato || null,
-                        purredato: datoer.purredato || null,
-                        avslutningsdato: datoer.avslutningsdato || null
-                    }
-                }
-            };
+            const svar = await utsendingOpprett.opprettBatch(data, { opprettetAv, basisUrl: baseUrl(request) });
+            return { jsonBody: { status: 'ok', ...svar } };
         } catch (e) {
             context.log('utsending POST FEIL:', e.message, e.stack);
+            return { status: 500, jsonBody: { status: 'feil', melding: e.message } };
+        }
+    }
+});
+
+/**
+ * POST /api/utsending/steg
+ * Auth: admin. Body: { skjematypeId, skjemaId, steg }
+ *
+ * Kjør et utsendingssteg på nytt, når det sto igjen aktivt fordi utsendingen
+ * feilet (hendelsen `utsending.steg.feil` sier hvorfor). Steget må være
+ * aktivt — et steg som er utført, kjøres ikke en gang til. Se
+ * lib/utsending-steg.js.
+ */
+app.http('utsendingStegPaaNytt', {
+    methods: ['POST'],
+    authLevel: 'anonymous',
+    route: 'utsending/steg',
+    handler: async (request, context) => {
+        const upn = hentInnloggetUpn(request);
+        if (!upn || !erAdmin(request)) return { status: 403, jsonBody: { status: 'avvist', melding: 'Krever admin' } };
+        try {
+            const body = await request.json();
+            const skjematypeId = String(body?.skjematypeId || '').trim();
+            const skjemaId = String(body?.skjemaId || '').trim();
+            const stegNr = Number(body?.steg);
+            if (!skjematypeId || !skjemaId || !stegNr) {
+                return { status: 400, jsonBody: { status: 'feil', melding: 'Mangler skjematypeId, skjemaId eller steg' } };
+            }
+            const forekomst = require('../lib/skjema-forekomst-storage');
+            const { beregnAktiveSteg } = require('../lib/behandling');
+            const utsendingSteg = require('../lib/utsending-steg');
+            const skjema = await forekomst.hentSkjema(skjemaId, skjematypeId);
+            if (!skjema) return { status: 404, jsonBody: { status: 'feil', melding: 'Fant ikke saken' } };
+            const steg = beregnAktiveSteg(skjema).find(x => Number(x.Steg) === stegNr);
+            if (!steg) return { status: 409, jsonBody: { status: 'feil', melding: `Steg ${stegNr} er ikke aktivt i saken` } };
+            if (!utsendingSteg.erUtsendingssteg(steg)) {
+                return { status: 409, jsonBody: { status: 'feil', melding: `Steg ${stegNr} er ikke et utsendingssteg` } };
+            }
+            const { kjorUtsendingssteg } = require('./skjemaer');
+            const [res] = await kjorUtsendingssteg(skjema, [steg], request, context);
+            hendelser.logg({
+                Type: 'utsending.steg.paa-nytt', Aktor: upn, ObjektType: 'skjema', ObjektId: skjemaId,
+                Melding: `Kjørte steg ${stegNr} på nytt: ${res.ok ? `${res.antall} mottakere` : res.feil.join('; ')}`.slice(0, 500),
+                Detaljer: { skjematypeId, steg: stegNr, ...res }
+            });
+            return { status: res.ok ? 200 : 422, jsonBody: { status: res.ok ? 'ok' : 'feil', ...res } };
+        } catch (e) {
+            context.log('utsending/steg FEIL:', e.message);
             return { status: 500, jsonBody: { status: 'feil', melding: e.message } };
         }
     }

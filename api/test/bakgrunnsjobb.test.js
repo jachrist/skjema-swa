@@ -208,7 +208,7 @@ sjekk('gjelderHer slår opp miljøet som det står',
         'postnumre.js': ['kjorBringOppdatering'],
         'refresh-fs.js': ['kjorRefreshFs'],
         'backup.js': ['kjorBackupJobb', 'kjorEksternBackup', 'kjorVerifisering'],
-        'skjemaer.js': ['loggVarslingsutfall', 'loggVarslingsutfall', 'sendBehandlerVarsling']
+        'skjemaer.js': ['loggVarslingsutfall', 'loggVarslingsutfall', 'sendBehandlerVarsling', 'kjorUtsendingssteg', 'kjorUtsendingssteg']
     };
     for (const [fil, navn] of Object.entries(forventet)) {
         const kilde = les('api', 'src', 'functions', fil);
