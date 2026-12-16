@@ -717,9 +717,10 @@
          *
          * Batch-ID-en er fast per sak og steg (`batchIdFor` i
          * js/utsending-steg.js, tvilling av backend sin), så den kan vises
-         * uten å spørre noen. Lenkene går til admin-sider og vises bare for
-         * admin; feilen fra en mislykket utsending står i hendelsesloggen,
-         * som bare admin kan lese.
+         * uten å spørre noen. «Følg utsendingen» (utsending.html) vises for
+         * bestilleren og admin; de andre lenkene går til admin-sider og vises
+         * bare for admin. Feilen fra en mislykket utsending står i
+         * hendelsesloggen, som bare admin kan lese.
          *
          * Alt settes med textContent — meldingen i hendelsen kan sitere
          * feltverdier fra saken.
@@ -734,6 +735,10 @@
             const el = document.createElement('div');
             el.style.cssText = 'width: 100%; font-size: 12px; color: var(--text-secondary); margin-top: 4px;';
             const admin = !!bruker?.userRoles?.includes('admin');
+            // Bestilleren er innsenderen av saken (lib/utsending-bestiller.js).
+            // Serveren sjekker det samme; her avgjøres bare om lenka vises.
+            const bestiller = !!bruker?.userDetails && String(skjema.Innsender_Epost || '').toLowerCase()
+                === String(bruker.userDetails).toLowerCase();
             const lenke = (tekst, href) => {
                 const a = document.createElement('a');
                 a.href = href;
@@ -747,6 +752,10 @@
                 const kode = document.createElement('code');
                 kode.textContent = batchId;
                 el.appendChild(kode);
+                if (admin || bestiller) {
+                    el.append(' · ');
+                    el.appendChild(lenke('Følg utsendingen', `/utsending.html?batch=${encodeURIComponent(batchId)}`));
+                }
                 if (admin) {
                     el.append(' · ');
                     el.appendChild(lenke('Se batch-status', `/admin.html?batch=${encodeURIComponent(batchId)}#utsendinger`));

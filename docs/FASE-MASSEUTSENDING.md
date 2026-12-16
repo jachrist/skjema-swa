@@ -89,8 +89,8 @@ Bestillingsskjema (vanlig skjema, med emne, mottakere og datoer)
 | Når | Hva | Hvor |
 |---|---|---|
 | Lagring av skjematypen | Eier du målet? | `functions/skjematyper.js` |
-| «Sjekk oppsettet» | Felter finnes, mottakerfeltet er flervalg, målet finnes og tillater ekstern tilgang, forhåndsutfylte felter finnes i målet, steget har et valg, ingen «Kan utføres når» eller flyt | `skjematype-diagnose.js` (`sjekkUtsending`), `utsending-oppsett.js` (`sjekkOppsett`) |
-| Innsending | Lar utsendingen seg gjennomføre med disse svarene? Hvis ikke **avvises innsendingen** med alle feilene — ikke dager senere, etter godkjenningen | `utsending-steg.js` (`sjekkVedInnsending`) |
+| «Sjekk oppsettet» | Felter finnes, mottakerfeltet er flervalg, målet finnes (gult hvis det ikke tillater ekstern tilgang), forhåndsutfylte felter finnes i målet, steget har et valg, ingen «Kan utføres når» eller flyt | `skjematype-diagnose.js` (`sjekkUtsending`), `utsending-oppsett.js` (`sjekkOppsett`) |
+| Innsending | Lar utsendingen seg gjennomføre med disse svarene — også: er noen mottakere eksterne, og tillater målet det? Hvis ikke **avvises innsendingen** med alle feilene — ikke dager senere, etter godkjenningen | `utsending-steg.js` (`sjekkVedInnsending`) |
 | Steget blir aktivt | Batchen opprettes, og steget avgjøres av systemet | `utsending-steg.js` (`utforUtsendingssteg`) |
 
 **Batch-id-en er fast per sak og steg:** `steg-<skjematype>-<sak>-<steg>`.
@@ -102,6 +102,47 @@ Batch-status* med id-en fylt ut, og hjelpeteksten der beskriver formen. Står
 steget ubesvart, vises «ikke sendt ut ennå», og for admin den siste
 `utsending.steg.feil` for steget, med lenke til hendelsene for saken. Før
 dette sto id-en bare i stegets kommentar og i hendelsesloggen.
+
+**Bestilleren følger utsendingen selv (16.12.2026).** Under steget i saken
+står «Følg utsendingen» for innsenderen av saken og for admin. Den åpner
+`utsending.html?batch=…` — samme tabell som Batch-status i admin
+(`frontend/js/utsending-status.js`), med to knapper:
+
+* **Send nå** flytter utsendingsdatoen fram til nå for dem som venter
+  (`fremskynd` i `utsending-storage.js`), og kjører utsendingsjobben for
+  batchen.
+* **Purr dem som ikke har svart** purrer batchen med en gang: alle som har
+  fått lenka, ikke har svart, ikke er stengt ute av fristen og ikke er purret
+  de siste 20 timene (`listPurrbareIBatch`). Purredatoen og aldersgrensen er
+  timerens; den planlagte purringen går som før, også etter en manuell.
+  Admin-knappen «Trigg purring nå» med en batch-ID gjør det samme.
+
+Tilgangen avgjøres av `lib/utsending-bestiller.js`: admin, eller innsenderen
+av saken i radenes `OpprettetAv = steg:<skjematype>/<sak>/<steg>` — ikke av
+batch-id-en, som kan velges fritt ved `POST /api/utsending`. Alle radene må
+ha samme kilde. En som ikke har tilgang, får 404, som for en batch som ikke
+finnes. Bestilleren ser om hver mottaker har svart og når, ikke svar-id-en.
+
+**Innloggede og eksterne mottakere i samme batch (16.12.2026).** Ved
+opprettelsen klassifiseres hver mottaker (`lib/utsending-mottakertype.js`):
+står adressen i `HrAnsatte` (ansatte) eller `EmneStudenter` (studenter), får
+raden `Innlogging: true`. Alle andre er eksterne, som før. HR og FS lastes én
+gang per batch, og et feilet oppslag stopper bestillingen i stedet for å
+gjøre alle til eksterne.
+
+| | Innlogget mottaker | Ekstern mottaker |
+|---|---|---|
+| Lenka | Krever innlogging **som mottakeren** (`innloggetMottaker` i `utsending-token.js`). En videresendt lenke gir 403 | Tokenet er nok |
+| Svaret | En vanlig innsending: navn slås opp, Innsenderdata fylles, lederen finnes, kvittering og «Mine skjema» | Som før: takkemelding, sak-token |
+| Merket på saken | `Utsending_BatchId` og `Utsending_Innlogget: true` | `Utsending_BatchId` |
+| E-posten | Sier at man logger inn med jobb- eller studentkontoen | Som før |
+
+**Ekstern tilgang på målet trengs bare for eksterne mottakere.** En batch med
+bare ansatte og studenter går til et skjema uten den. Har batchen eksterne
+mottakere og målet ikke tillater det, avvises bestillingen ved innsending med
+antall og de første adressene. «Sjekk oppsettet» viser det derfor som gult,
+ikke rødt. Hvem som er ekstern, avgjøres av `erEksternInnsender` i
+`lib/innsendertype.js` — regelen sto i fire eksemplarer før.
 
 **Feiler utsendingen likevel** (lagringen er nede), blir steget stående
 aktivt. Hendelsen `utsending.steg.feil` sier hvorfor, og en admin kjører det
@@ -203,6 +244,11 @@ masseutsending rører hverken flyt eller kode.
 * `frontend/js/utsending-steg.js` og panelet i `editor.html`
 * testene `utsending-oppsett`, `utsending-opprett`, `utsending-steg` (api og
   frontend) og utsendingsdelen av `skjematype-diagnose`
+* bestillerens side og innloggede mottakere (16.12.2026):
+  `api/src/lib/utsending-bestiller.js`, `utsending-mottakertype.js`,
+  `innsendertype.js`, `frontend/utsending.html`, `frontend/js/utsending-status.js`,
+  og testene `utsending-bestiller`, `utsending-innlogget` (api) og
+  `utsending-status` (frontend)
 * batch-id-en og feilen i saksvisningen, lenkene til admin: `batchIdFor` i
   `frontend/js/utsending-steg.js` (tvilling, 16.12.2026) og testen
   `frontend/test/utsendingslinje.test.js`

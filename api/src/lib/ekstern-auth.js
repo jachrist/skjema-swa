@@ -86,16 +86,9 @@ function autentiserSak(request, skjematypeId, skjemaId, skjema) {
     return { ok: true, mottaker: v.mottaker };
 }
 
-/**
- * Sendte en ekstern denne saken — altså noen som ikke kan logge inn?
- *
- * Avgjør om lenker om saken skal bære et sak-token. Merkene settes av
- * lagreSkjema: `EksternInnsender` ved OTP, `Utsending_BatchId` ved en
- * utsendingslenke.
- */
-function erEksternInnsender(skjema) {
-    return skjema?.EksternInnsender === true || !!skjema?.Utsending_BatchId;
-}
+// Avgjør om lenker om saken skal bære et sak-token. Regelen bor i
+// lib/innsendertype.js og eksporteres videre herfra for varsling.js.
+const { erEksternInnsender } = require('./innsendertype');
 
 module.exports = {
     harOtpToken, velgAuthvei, autentiserEkstern, eksternInnsenderUpn,

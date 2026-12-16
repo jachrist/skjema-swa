@@ -828,7 +828,9 @@ async function kjor() {
         sjekk('mottakerfelt som bare gir ett svar: rødt', k(await diag(us({}, { Mottakerfelt: '1-01' }))), ['feil:steg.utsending-oppsett']);
         sjekk('datofelt som ikke finnes: rødt', k(await diag(us({}, { Datoer: { purredato: '1-09' } }))), ['feil:steg.utsending-oppsett']);
         sjekk('mål som ikke finnes: rødt', k(await diag(us({}, { Målskjematype_id: '99' }))), ['feil:steg.utsending-maal-mangler']);
-        sjekk('mål uten ekstern tilgang: rødt', k(await diag(us({}, { Målskjematype_id: '72', Prefilled: {} }))), ['feil:steg.utsending-maal-ekstern']);
+        // Gult fra 16.12.2026: ansatte og studenter logger inn, og det er
+        // mottakerne i hver bestilling som avgjør (lib/utsending-opprett.js).
+        sjekk('mål uten ekstern tilgang: gult', k(await diag(us({}, { Målskjematype_id: '72', Prefilled: {} }))), ['advarsel:steg.utsending-maal-ekstern']);
         sjekk('forhåndsutfylling av felt som ikke finnes i målet: rødt',
             k(await diag(us({}, { Prefilled: { '1-07': { tekst: 'x' } } }))), ['feil:steg.utsending-prefill-felt']);
         const nede = await d.diagnoser({ Seksjoner: BEST, Behandling: [godkj, us()] },

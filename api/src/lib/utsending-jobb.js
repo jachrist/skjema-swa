@@ -123,6 +123,9 @@ async function byggUtsendingsposter(kandidater, basisUrl, log, navn, { tekstOver
             purretekst: tekstOverstyring || k.Purretekst || '',
             avslutningsdato: k.Avslutningsdato || '',
             kanal: k.KanalHint || 'epost',
+            // Mottakeren må logge inn (lib/utsending-mottakertype.js). Flyten
+            // kan bruke det i teksten; Graph-malen gjør det.
+            innlogging: k.Innlogging === true,
             dagerSiden: Math.floor((nå - new Date(referanse).getTime()) / (24 * 3600 * 1000))
         };
     });
@@ -426,7 +429,14 @@ async function kjorSendForfalte({ kilde, batchFilter = '', request = null, log =
  *
  * Kom kallet ALDRI fram, markeres ingenting.
  */
-async function kjorPurring({ kilde, batchFilter = '', tekstOverstyring = '', request = null, log = () => {} } = {}) {
+/*
+ * `manuell` (16.12.2026): purr batchen NÅ, på oppfordring. Planen
+ * (purredatoen, aldersgrensen) er timerens; her gjelder bare grunnkravene i
+ * `listPurrbareIBatch`. Krever `batchFilter` — en manuell purring av alt
+ * ville sendt til hver ubesvarte mottaker i hele systemet.
+ */
+async function kjorPurring({ kilde, batchFilter = '', tekstOverstyring = '', manuell = false, request = null, log = () => {} } = {}) {
+    if (manuell && !batchFilter) return { utfall: 'feil', melding: 'Manuell purring krever en batch' };
     const startTid = new Date().toISOString();
     const settStatus = bokfoerer(PURRE_PK, PURRE_RK);
     await settStatus({ Status: 'kjører', Startet: startTid, Kilde: kilde, SistFeil: '' });
@@ -446,10 +456,12 @@ async function kjorPurring({ kilde, batchFilter = '', tekstOverstyring = '', req
         const maksDager = Number(process.env.PURRE_MAKS_DAGER || 14);
         const minDagerMellom = Number(process.env.PURRE_MIN_DAGER_MELLOM || 3);
 
-        let kandidater = await utsendingStorage.listUbesvarte({
-            maksDagerSidenOpprettet: maksDager,
-            minDagerSidenPurring: minDagerMellom
-        });
+        let kandidater = manuell
+            ? await utsendingStorage.listPurrbareIBatch(batchFilter)
+            : await utsendingStorage.listUbesvarte({
+                maksDagerSidenOpprettet: maksDager,
+                minDagerSidenPurring: minDagerMellom
+            });
         if (batchFilter) kandidater = kandidater.filter(k => k.BatchId === batchFilter);
 
         if (kandidater.length === 0) {

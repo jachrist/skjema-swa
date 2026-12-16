@@ -71,10 +71,10 @@ const document = { createElement: lagEl };
 
 // ---------- funksjonene fra visning.html, med den ekte batchIdFor ----------
 const kode = klipp(visning, 'function utsendingslinje(', 'function tolkStatus(');
-function lag({ roller = [], avsluttet = false, hendelser = [] } = {}) {
+function lag({ roller = [], avsluttet = false, hendelser = [], upn = 'noen@x.no' } = {}) {
     const kall = [];
     const api = { get: (url) => { kall.push(url); return Promise.resolve(hendelser); } };
-    const bruker = { userRoles: roller };
+    const bruker = { userRoles: roller, userDetails: upn };
     const skjemaAvsluttet = avsluttet;
     const formaterDato = (iso) => `dato(${iso})`;
     const modul = {};
@@ -85,7 +85,7 @@ function lag({ roller = [], avsluttet = false, hendelser = [] } = {}) {
 }
 const vent = () => new Promise(r => setImmediate(r));
 
-const SAK = { Skjematype_id: '12', Skjema_id: 'abc-1' };
+const SAK = { Skjematype_id: '12', Skjema_id: 'abc-1', Innsender_Epost: 'Bestiller@X.no' };
 const STEG = (b) => ({ Steg: 3, Stegnavn: 'Send ut', Beslutning: b, Utsending: { Målskjematype_id: '7' } });
 const BATCH = backendSteg.batchIdFor(SAK, STEG(1));
 
@@ -99,8 +99,19 @@ const BATCH = backendSteg.batchIdFor(SAK, STEG(1));
 
         const a = lag({ roller: ['authenticated', 'admin'] });
         const ela = a.utsendingslinje(SAK, STEG(1));
-        sjekk('admin får lenke til Batch-status med batch-ID-en', ela.lenker(),
-            [{ tekst: 'Se batch-status', href: `/admin.html?batch=${encodeURIComponent(BATCH)}#utsendinger` }]);
+        sjekk('admin får lenke til utsendingssiden og til Batch-status', ela.lenker(), [
+            { tekst: 'Følg utsendingen', href: `/utsending.html?batch=${encodeURIComponent(BATCH)}` },
+            { tekst: 'Se batch-status', href: `/admin.html?batch=${encodeURIComponent(BATCH)}#utsendinger` }]);
+
+        // Bestilleren er innsenderen av saken — samme regel som
+        // lib/utsending-bestiller.js, som sjekker det på nytt.
+        const b = lag({ upn: 'bestiller@x.no' });
+        sjekk('bestilleren (innsenderen, uansett store bokstaver) får bare utsendingssiden',
+            b.utsendingslinje(SAK, STEG(1)).lenker(),
+            [{ tekst: 'Følg utsendingen', href: `/utsending.html?batch=${encodeURIComponent(BATCH)}` }]);
+        sjekk('en annen innlogget får ingen lenke', lag({ upn: 'annen@x.no' }).utsendingslinje(SAK, STEG(1)).lenker(), []);
+        sjekk('uten innlogging ingen lenke, selv med tom innsender',
+            lag({ upn: '' }).utsendingslinje({ ...SAK, Innsender_Epost: '' }, STEG(1)).lenker(), []);
         sjekk('avgjort steg spør ikke hendelsesloggen', a.kall, []);
 
         sjekk('hoppet over (5) gir ingen linje', lag().utsendingslinje(SAK, STEG(5)), null);
@@ -150,6 +161,12 @@ const BATCH = backendSteg.batchIdFor(SAK, STEG(1));
         const ren = utenKommentarer(admin);
         for (const l of lenker) {
             const u = new URL(l.href, 'http://x');
+            if (u.pathname === '/utsending.html') {
+                sjekk('utsending.html leser parameteren lenken setter', [...u.searchParams.keys()], ['batch']);
+                sjekk('… og det er den utsending.html leser',
+                    /new URLSearchParams\(location\.search\)\.get\('batch'\)/.test(utenKommentarer(fs.readFileSync(path.join(rot, 'frontend', 'utsending.html'), 'utf8'))), true);
+                continue;
+            }
             const fane = u.hash.slice(1);
             const rendrer = { utsendinger: 'function rendrUtsendinger(', hendelser: 'function rendrHendelser(' }[fane];
             sjekk(`fanen ${fane} finnes i admin.html`, !!rendrer && ren.includes(rendrer), true);

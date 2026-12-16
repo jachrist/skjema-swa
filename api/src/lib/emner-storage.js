@@ -284,6 +284,24 @@ async function hentEmneverdierForStudent(upn) {
     });
 }
 
+/**
+ * UPN-ene til alle som tar et emne — RowKey i `EmneStudenter`, små bokstaver.
+ * Leser bare RowKey. Brukt av lib/utsending-mottakertype.js til å avgjøre om
+ * en mottaker kan logge inn: én lesing per batch, ikke ett oppslag per
+ * mottaker (et RowKey-filter går på tvers av partisjonene og leser hele
+ * tabellen hver gang).
+ */
+async function hentStudentUpner() {
+    return cachetLesing('studenter:upner', async () => {
+        const t = await tabell(TABELL_STUDENTER);
+        const ut = new Set();
+        for await (const row of t.listEntities({ queryOptions: { select: ['RowKey'] } })) {
+            ut.add(String(row.rowKey || '').toLowerCase());
+        }
+        return ut;
+    });
+}
+
 async function hentAlleStudenter() {
     const t = await tabell(TABELL_STUDENTER);
     const result = [];
@@ -405,6 +423,7 @@ async function hentAlleStudieprogrammer() {
 }
 
 module.exports = {
+    hentStudentUpner,
     TABELL_EMNER,
     TABELL_STUDENTER,
     TABELL_FILTERSTUDENT,

@@ -74,6 +74,10 @@ let varsletSteg = [];
 varsling.sendVarslingAktiveSteg = async (_s, _t, steg) => { varsletSteg.push(...steg.map(x => x.Steg)); return []; };
 varsling.loggVarslingsutfall = async () => [];
 
+// HR og FS: én ansatt og én student. Alle andre er eksterne.
+const mottakertype = require('../src/lib/utsending-mottakertype');
+mottakertype.KILDER.ansatte = async () => new Set(['ansatt@fhs.no']);
+mottakertype.KILDER.studenter = async () => new Set(['student@fhs.no']);
 const us = require('../src/lib/utsending-steg');
 
 (async () => {

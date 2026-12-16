@@ -17,7 +17,9 @@ planlagt — se `docs/FASE-OTP.md`.
 >
 > 1. Anonym utfylling via `?ekstern=1`, verifisert med OTP — beskrevet her.
 > 2. Om skjematypen kan masseutsendes. `POST /api/utsending` avviser en batch
->    for en skjematype uten flagget.
+>    for en skjematype uten flagget — fra 16.12.2026 bare når noen av
+>    mottakerne er eksterne. Ansatte og studenter logger inn, og trenger det
+>    ikke (`docs/FASE-MASSEUTSENDING.md`).
 >
 > Felles for begge er at de gir tilgang uten Entra-pålogging, og det er det
 > valget flagget representerer. Se `docs/FASE-UTSENDING-SAMMENSLAING.md`.

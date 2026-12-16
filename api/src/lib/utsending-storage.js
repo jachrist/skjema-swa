@@ -10,7 +10,9 @@
  *   SvarSkjemaId (tom hvis ubesvart), SvarTid (ISO),
  *   SistPurret (ISO), SenderSkjemaId, OpprettetAv,
  *   Purretekst (valgfri tilleggstekst som følger med til purre-flyten),
- *   Utsendingsdato, Purredato, Avslutningsdato, Sendt (alle ISO, alle valgfrie)
+ *   Utsendingsdato, Purredato, Avslutningsdato, Sendt (alle ISO, alle valgfrie),
+ *   Innlogging (bool: mottakeren er ansatt og må logge inn for å svare —
+ *               se lib/utsending-mottakertype.js; false på rader fra før)
  *
  * De tre datoene styrer livsløpet til lenka:
  *
@@ -54,14 +56,16 @@ const PURRETEKST_MAKS = 1000;
  * av samme flagg: `EksternTilgang` på skjematypen.
  *
  * Sjekken hører hjemme ved OPPRETTELSEN av batchen, ikke ved utsendingen.
- * Der er det én skjematype å ta stilling til, og svaret gjelder hele batchen —
- * mot at utsendingen ville måttet klassifisere hver enkelt mottaker som intern
- * eller ekstern, en oppgave uten et ærlig svar (domenet varierer mellom
- * miljøene, og teamcachen er en cache).
  *
- * Konsekvensen er verdt å merke seg: finnes batchen, har skjematypen tillatt
- * ekstern innsending. Utsendings- og purreflyten kan derfor alltid sende ut av
- * organisasjonen uten å spørre om noe mer.
+ * Fra 16.12.2026 gjelder den bare når batchen har eksterne mottakere.
+ * Ansatte og studenter klassifiseres ved opprettelsen
+ * (lib/utsending-mottakertype.js), får `Innlogging` på raden og må logge inn
+ * som seg selv for å svare. En batch med bare dem trenger ikke ekstern
+ * tilgang.
+ *
+ * Konsekvensen: finnes en rad UTEN `Innlogging`, har skjematypen tillatt
+ * ekstern innsending da batchen ble laget. Utsendings- og purreflyten kan
+ * derfor alltid sende ut av organisasjonen uten å spørre om noe mer.
  */
 function sjekkEksternUtsending(skjematypeJson) {
     if (!skjematypeJson) {
@@ -108,7 +112,7 @@ function normaliserDato(verdi, { slutten = false } = {}) {
     return d.toISOString();
 }
 
-async function opprett({ batchId, mottaker, skjematypeId, jti, prefilled, kanalHint, senderSkjemaId, opprettetAv, purretekst, utsendingsdato, purredato, avslutningsdato, ikkePurr = false }) {
+async function opprett({ batchId, mottaker, skjematypeId, jti, prefilled, kanalHint, senderSkjemaId, opprettetAv, purretekst, utsendingsdato, purredato, avslutningsdato, ikkePurr = false, innlogging = false }) {
     const t = await tabell();
     const prefilledJson = prefilled ? JSON.stringify(prefilled) : '';
     if (prefilledJson.length > PREFILLED_MAKS) {
@@ -137,7 +141,8 @@ async function opprett({ batchId, mottaker, skjematypeId, jti, prefilled, kanalH
         Sendt: '',
         // Lenker som ikke er utsendinger: «for-meg» fra editoren og
         // gevinstlenkene admin lager. De skal ikke purres — se purresperre().
-        IkkePurr: !!ikkePurr
+        IkkePurr: !!ikkePurr,
+        Innlogging: innlogging === true
     }, 'Replace');
 }
 
@@ -161,12 +166,14 @@ async function hent(batchId, mottaker) {
     }
 }
 
+// Datofeltene og mottakertypen følger hver rad ut, uansett hvilken liste.
 function datofelter(e) {
     return {
         Utsendingsdato: e.Utsendingsdato || '',
         Purredato: e.Purredato || '',
         Avslutningsdato: e.Avslutningsdato || '',
-        Sendt: e.Sendt || ''
+        Sendt: e.Sendt || '',
+        Innlogging: e.Innlogging === true
     };
 }
 
@@ -282,7 +289,9 @@ async function listUbesvarte({ maksDagerSidenOpprettet = 14, minDagerSidenPurrin
 
         if (e.Purredato) {
             if (e.Purredato > nåIso) continue;                  // for tidlig
-            if (e.SistPurret) continue;                         // allerede purret én gang
+            // Allerede purret på eller etter datoen. En manuell purring FØR
+            // den (bestillersiden, 16.12.2026) skal ikke spise den planlagte.
+            if (e.SistPurret && e.SistPurret >= e.Purredato) continue;
         } else {
             if (effektivUtsendingsdato(e) < aldersgrense) continue;   // for gammelt, gi opp
             if (e.SistPurret && e.SistPurret > purreGrense) continue; // purret nylig
@@ -329,6 +338,72 @@ async function listForfalteUtsendinger() {
     return ut;
 }
 
+/** Er lenka faktisk gått ut? Sendt av appen, eller sendt av kalleren selv (ingen dato). */
+function erSendt(e) {
+    return !!e.Sendt || !e.Utsendingsdato;
+}
+
+/**
+ * Hvor lenge en manuell purring må vente på forrige purring. Knappen står
+ * hos bestilleren, og et dobbeltklikk eller en utålmodig dag skal ikke gi
+ * mottakerne tre e-poster.
+ */
+const MANUELL_PURRING_MIN_TIMER = 20;
+
+/**
+ * Ubesvarte i ÉN batch som kan purres nå, på oppfordring (admin eller
+ * bestilleren via «Purr nå»). Planen gjelder ikke: purredatoen og
+ * aldersgrensen er for timeren. Resten står: ikke besvart, ikke en
+ * for-meg-lenke, lenka er faktisk sendt, fristen ikke ute, og ingen purring
+ * de siste MANUELL_PURRING_MIN_TIMER timene.
+ */
+async function listPurrbareIBatch(batchId, { nå = Date.now() } = {}) {
+    const t = await tabell();
+    const nåIso = new Date(nå).toISOString();
+    const grense = new Date(nå - MANUELL_PURRING_MIN_TIMER * 3600 * 1000).toISOString();
+    const ut = [];
+    const filter = odata`PartitionKey eq ${String(batchId)}`;
+    for await (const e of t.listEntities({ queryOptions: { filter } })) {
+        if (e.SvarSkjemaId) continue;
+        if (purresperre(e)) continue;
+        if (!erSendt(e)) continue;
+        if (erAvsluttet(e, nåIso)) continue;
+        if (e.SistPurret && e.SistPurret > grense) continue;
+        ut.push({
+            BatchId: e.partitionKey, Mottaker: e.rowKey,
+            SkjematypeId: e.SkjematypeId, Jti: e.Jti, Opprettet: e.Opprettet,
+            KanalHint: e.KanalHint,
+            SenderSkjemaId: e.SenderSkjemaId || '', OpprettetAv: e.OpprettetAv || '',
+            Purretekst: e.Purretekst || '',
+            ...datofelter(e)
+        });
+    }
+    return ut;
+}
+
+/**
+ * «Send nå»: flytt utsendingsdatoen fram til nå for radene i batchen som
+ * venter på en senere dato. Sender ingenting selv — det gjør utsendingsjobben
+ * etterpå, med de vanlige reglene. Rader uten dato er sendt av kalleren og
+ * røres ikke.
+ *
+ * @returns {Promise<number>} antall rader som ble flyttet
+ */
+async function fremskynd(batchId, { nå = Date.now() } = {}) {
+    const t = await tabell();
+    const nåIso = new Date(nå).toISOString();
+    let antall = 0;
+    const filter = odata`PartitionKey eq ${String(batchId)}`;
+    for await (const e of t.listEntities({ queryOptions: { filter } })) {
+        if (e.SvarSkjemaId || e.Sendt || !e.Utsendingsdato) continue;
+        if (e.Utsendingsdato <= nåIso) continue;
+        if (erAvsluttet(e, nåIso)) continue;
+        await t.updateEntity({ partitionKey: e.partitionKey, rowKey: e.rowKey, Utsendingsdato: nåIso }, 'Merge');
+        antall++;
+    }
+    return antall;
+}
+
 /** Merk at lenka er sendt. Settes bare når flyten faktisk tok imot den. */
 async function markerSendt(batchId, mottaker) {
     const t = await tabell();
@@ -345,6 +420,7 @@ function tryParseJson(s) { try { return JSON.parse(s); } catch { return null; } 
 
 module.exports = {
     opprett, hent, markerBesvart, markerPurret, markerSendt,
-    listBatch, listUbesvarte, listForfalteUtsendinger,
-    normaliserDato, erAvsluttet, sjekkEksternUtsending, purresperre
+    listBatch, listUbesvarte, listForfalteUtsendinger, listPurrbareIBatch, fremskynd,
+    normaliserDato, erAvsluttet, erSendt, sjekkEksternUtsending, purresperre,
+    MANUELL_PURRING_MIN_TIMER
 };

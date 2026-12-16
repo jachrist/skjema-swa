@@ -43,6 +43,7 @@ const utsendingStorage = require('../lib/utsending-storage');
 const brukernavn = require('../lib/brukernavn-storage');
 const dialogTilgang = require('../lib/dialog-tilgang');
 const { harOtpToken, velgAuthvei, autentiserEkstern, eksternInnsenderUpn, autentiserSak } = require('../lib/ekstern-auth');
+const { erEksternInnsender } = require('../lib/innsendertype');
 const prefill = require('../lib/utsending-prefill');
 const utsendingSteg = require('../lib/utsending-steg');
 const { baseUrl } = require('../lib/utsending-jobb');
@@ -877,6 +878,10 @@ app.http('lagreSkjema', {
                 if (!post || post.Jti !== v.jti) {
                     return { status: 401, jsonBody: { status: 'feil', melding: 'Utsending ikke funnet eller token erstattet' } };
                 }
+                // En ansatt eller student svarer som seg selv — samme regel som
+                // valider-ruta (lib/utsending-token.js).
+                const inne = utsendingToken.innloggetMottaker(post, upn);
+                if (!inne.ok) return { status: inne.status, jsonBody: { status: 'feil', kreverInnlogging: true, melding: inne.melding } };
                 if (post.SvarSkjemaId) {
                     return { status: 409, jsonBody: { status: 'feil', melding: 'Denne lenken er allerede besvart' } };
                 }
@@ -890,7 +895,10 @@ app.http('lagreSkjema', {
                         }
                     };
                 }
-                utsendingAuth = { batchId: v.batchId, mottaker: v.mottaker, prefilled: post.Prefilled || null };
+                utsendingAuth = {
+                    batchId: v.batchId, mottaker: v.mottaker, prefilled: post.Prefilled || null,
+                    innlogget: post.Innlogging === true
+                };
             } else if (velgAuthvei(request, upn) === 'sak') {
                 // Lenka fra beslutningsvarselet ved ompuss: innsenderen retter
                 // sin EGEN sak. Tokenet gir ingen ny innsending — uten
@@ -1090,15 +1098,19 @@ app.http('lagreSkjema', {
             // Eksterne innsendere (OTP/utsending) er ikke innlogget og får
             // ingenting her. Det er riktig — vi kjenner bare e-posten eller
             // mobilnummeret deres. byggKontekst faller da tilbake til den.
+            // En innlogget utsendingsmottaker er ingen ekstern: hen er logget
+            // inn som mottakeren (sjekket over), og navnet slås opp som for
+            // enhver annen innlogget innsender.
+            const somEkstern = !!eksternAuth || !!sakAuth || (!!utsendingAuth && !utsendingAuth.innlogget);
             let navnFunn = { navn: '', kilde: null };
-            if (!eksternAuth && !utsendingAuth && !sakAuth) {
+            if (!somEkstern) {
                 try { navnFunn = await brukernavn.losNavn(request, innsenderId); }
                 catch (_) { /* best-effort — et manglende navn skal ikke stoppe lagring */ }
             }
             // Settes ubetinget: `...body` over har allerede lagt inn det klienten
             // eventuelt sendte, og den verdien skal ikke overleve.
             skjemaData.Innsender_Navn = eksisterende?.Innsender_Navn || navnFunn.navn || '';
-            if (!skjemaData.Innsender_Navn && !eksternAuth && !utsendingAuth && !sakAuth) {
+            if (!skjemaData.Innsender_Navn && !somEkstern) {
                 // Innlogget, men uten navn noe sted. Da står det på oppsettet,
                 // ikke på brukeren, og det skal være mulig å se i loggen.
                 context.log(`skjemaer: fant ikke navn for ${innsenderId} — Innsender_Navn blir stående tom`);
@@ -1107,6 +1119,11 @@ app.http('lagreSkjema', {
                 skjemaData.EksternInnsender = true;
                 skjemaData.Innsender_Kanal = eksternAuth.kanal;
             }
+            // Merket som skiller en innlogget utsendingsmottaker fra en ekstern
+            // (lib/innsendertype.js). Settes av serveren hver gang: `...body`
+            // over kan ha lagt inn det klienten sendte.
+            if (utsendingAuth?.innlogget || eksisterende?.Utsending_Innlogget === true) skjemaData.Utsending_Innlogget = true;
+            else delete skjemaData.Utsending_Innlogget;
             if (utsendingAuth) {
                 skjemaData.Utsending_BatchId = utsendingAuth.batchId;
                 // Overstyr prefilled felter — bruker skal ikke kunne endre dem.
@@ -1141,7 +1158,7 @@ app.http('lagreSkjema', {
             if (Array.isArray(body.Seksjoner) && [1, 2].includes(Number(skjemaData.Skjema_status))) {
                 try {
                     const stDef = (await skjemaStorage.hentSkjematype(skjematypeId))?.JSON;
-                    const ekstern = skjemaData.EksternInnsender === true || !!skjemaData.Utsending_BatchId;
+                    const ekstern = erEksternInnsender(skjemaData);
                     const frosset = await innsenderdata.frysInnsenderdata(skjemaData, stDef,
                         ekstern ? null : String(skjemaData.Innsender_Epost || ''));
                     for (const f of frosset) context.log(`innsenderdata: ${f.felt} ${f.opplysning} → ${f.antall} verdi(er)`);

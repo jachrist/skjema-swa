@@ -2480,8 +2480,9 @@
                             <select onchange="setUtsendingPrefillModus(${idx}, ${pi}, this.value)">${modusOptions}</select>${verdiHtml}</div>`;
                     }).join('');
                     prefillHtml = (def.EksternTilgang === true ? '' : `
-                        <div style="color: var(--danger, #c53030); font-size: 12px; margin-bottom: 6px;">
-                            Skjemaet tillater ikke ekstern tilgang, og kan ikke sendes ut med lenke. Slå på «Ekstern innsender» på det skjemaet.
+                        <div style="color: var(--warning, #b7791f); font-size: 12px; margin-bottom: 6px;">
+                            Skjemaet tillater ikke ekstern tilgang. Det kan sendes til ansatte og studenter, som logger inn;
+                            en bestilling med andre mottakere avvises. Slå på «Ekstern innsender» på det skjemaet hvis eksterne skal svare.
                         </div>`) + (rader || '<small>Skjemaet har ingen felter.</small>');
                 }
             }

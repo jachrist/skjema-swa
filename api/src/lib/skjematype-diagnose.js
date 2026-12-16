@@ -681,9 +681,14 @@ async function sjekkUtsending(steg, nr, funn, def, hentSkjematype) {
         return;
     }
     const navn = `«${maal.navn || maal.JSON?.Skjema_navn || maalId}»`;
+    // Gul, ikke rød, fra 16.12.2026: ansatte og studenter logger inn og
+    // trenger ikke ekstern tilgang (lib/utsending-mottakertype.js). Det er
+    // mottakerne i hver bestilling som avgjør, og en bestilling med eksterne
+    // mottakere avvises ved innsending (lib/utsending-opprett.js).
     if (maal.JSON?.EksternTilgang !== true) {
-        ut('feil', 'steg.utsending-maal-ekstern', `${navn} tillater ikke ekstern tilgang, og kan ikke sendes ut med lenke. `
-            + 'Slå på «Ekstern innsender» på den skjematypen.');
+        ut('advarsel', 'steg.utsending-maal-ekstern', `${navn} tillater ikke ekstern tilgang. Den kan sendes til ansatte `
+            + 'og studenter, som logger inn; en bestilling med andre mottakere avvises ved innsending. '
+            + 'Skal eksterne kunne svare, slå på «Ekstern innsender» på den skjematypen.');
     }
     for (const malFelt of Object.keys(steg.Utsending?.Prefilled || {})) {
         const m = /^(\d+)[-.](\d{1,2})$/.exec(String(malFelt).trim());

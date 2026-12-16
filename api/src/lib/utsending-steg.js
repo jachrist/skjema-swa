@@ -24,7 +24,8 @@
  *
  *   VED INNSENDING (`sjekkVedInnsending`)  Lar utsendingen seg ikke
  *     gjennomføre — mottakerfeltet er tomt, datoene står i feil rekkefølge,
- *     skjemaet som skal ut tillater ikke ekstern tilgang — avvises
+ *     noen mottakere er eksterne og skjemaet som skal ut tillater ikke
+ *     ekstern tilgang — avvises
  *     innsendingen med alle feilene. Den som bestiller, får vite det med én
  *     gang, ikke når et godkjenningssteg er passert dager senere.
  *

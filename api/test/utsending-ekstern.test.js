@@ -8,14 +8,10 @@
  * ekstern mottaker som for en ansatt. Det er samme tillit som ekstern
  * innsender, og styres av samme flagg.
  *
- * Sjekken hører hjemme ved OPPRETTELSEN. Der er det én skjematype å ta
- * stilling til, og svaret gjelder hele batchen. Ved utsendingen ville hver
- * mottaker måttet klassifiseres som intern eller ekstern — og en blandet
- * batch, for eksempel et spørreskjema til forelesere, er helt vanlig.
- *
- * Konsekvensen testene holder fast ved: finnes batchen, har skjematypen
- * tillatt ekstern innsending. Purreflyten kan derfor alltid sende ut av
- * organisasjonen uten å spørre om noe mer.
+ * Sjekken hører hjemme ved OPPRETTELSEN. Fra 16.12.2026 brukes den bare
+ * når batchen har eksterne mottakere — ansatte og studenter logger inn
+ * (lib/utsending-mottakertype.js). Den blandede batchen testes i
+ * utsending-opprett.test.js og utsending-innlogget.test.js.
  *
  * Kjøres med:  node api/test/utsending-ekstern.test.js
  */
