@@ -6,7 +6,8 @@
  *                                                          `Utsending`-blokk
  *
  * Lå inline i ruta til 15.12.2026. Utsendingssteget skal treffe NØYAKTIG de
- * samme reglene — ekstern tilgang på skjematypen, datoenes rekkefølge,
+ * samme reglene — ekstern tilgang på skjematypen (når noen mottakere er
+ * eksterne, se lib/utsending-mottakertype.js), datoenes rekkefølge,
  * oppslag som må finnes, maks 500 mottakere — og to kopier av dem ville
  * svart ulikt innen et kvartal.
  *
@@ -23,6 +24,7 @@ const utsendingToken = require('./utsending-token');
 const skjemaStorage = require('./skjema-storage');
 const prefill = require('./utsending-prefill');
 const hendelser = require('./hendelser-storage');
+const mottakertype = require('./utsending-mottakertype');
 
 const MAKS_MOTTAKERE = 500;
 const DATOER = [['utsendingsdato', false], ['purredato', false], ['avslutningsdato', true]];
@@ -45,17 +47,10 @@ async function validerBestilling(body) {
 
     if (!skjematypeId) return nei('Mangler skjematypeId');
 
-    // Skjematypen må tillate ekstern innsending. Lenka vi utsteder gir
-    // tilgang uten Entra-pålogging, og det er et valg eieren av
-    // skjematypen skal ha tatt bevisst.
-    //
-    // Sjekken ligger her og ikke ved utsendingen: her er det én
-    // skjematype å ta stilling til, og svaret gjelder hele batchen.
-    // Ved utsendingen ville hver mottaker måttet klassifiseres som
-    // intern eller ekstern — et spørsmål uten et ærlig svar.
+    // Ekstern tilgang sjekkes nederst, når mottakerne er klassifisert: den
+    // trengs bare når noen av dem svarer uten innlogging.
     const st = await skjemaStorage.hentSkjematype(skjematypeId);
-    const eksternOk = utsendingStorage.sjekkEksternUtsending(st?.JSON);
-    if (!eksternOk.ok) return nei(eksternOk.melding);
+    if (!st?.JSON) return nei('Fant ikke skjematypen');
 
     if (mottakere.length === 0) return nei('Mangler mottakere');
     if (mottakere.length > MAKS_MOTTAKERE) return nei(`Maks ${MAKS_MOTTAKERE} mottakere per batch`);
@@ -107,9 +102,29 @@ async function validerBestilling(body) {
             { avviste: avviste.slice(0, 20) });
     }
 
+    // Hvem logger inn, og hvem svarer via lenka alene? (16.12.2026, se
+    // lib/utsending-mottakertype.js.) Ekstern tilgang på skjematypen trengs
+    // bare for de siste: lenka gir dem tilgang uten innlogging, og det er
+    // et valg eieren av skjematypen skal ha tatt bevisst. En innlogget
+    // mottaker må logge inn som seg selv for å svare.
+    const klasser = await mottakertype.klassifiser(mottakere.map(m => m.mottaker));
+    const merket = mottakere.map(m => ({
+        ...m, innlogging: klasser.get(String(m.mottaker).trim().toLowerCase()) === true
+    }));
+    const eksterne = merket.filter(m => !m.innlogging);
+    if (eksterne.length > 0) {
+        const eksternOk = utsendingStorage.sjekkEksternUtsending(st.JSON);
+        if (!eksternOk.ok) {
+            const eksempler = eksterne.slice(0, 5).map(m => String(m.mottaker).trim().toLowerCase());
+            return nei(`${eksternOk.melding} ${eksterne.length} av ${mottakere.length} mottakere finnes `
+                + `verken blant de ansatte (HR) eller studentene (FS), og ville svart uten innlogging: `
+                + `${eksempler.join(', ')}${eksterne.length > eksempler.length ? ' …' : ''}`);
+        }
+    }
+
     return {
         feil: null,
-        data: { skjematypeId, batchId, senderSkjemaId, kanalHint, purretekst, mottakere, datoer }
+        data: { skjematypeId, batchId, senderSkjemaId, kanalHint, purretekst, mottakere: merket, datoer }
     };
 }
 
@@ -132,10 +147,12 @@ async function opprettBatch(data, { opprettetAv, basisUrl }) {
         await utsendingStorage.opprett({
             batchId, mottaker, skjematypeId, jti, prefilled,
             kanalHint, senderSkjemaId, opprettetAv, purretekst,
+            innlogging: rå.innlogging === true,
             ...datoer
         });
         lenker.push({
             mottaker,
+            innlogging: rå.innlogging === true,
             url: `${basisUrl}/index.html?utsending=${encodeURIComponent(token)}`,
             utloper: utsendingToken.valider(token).utloper
         });
@@ -145,7 +162,8 @@ async function opprettBatch(data, { opprettetAv, basisUrl }) {
         Type: 'utsending.opprett', Aktor: opprettetAv,
         ObjektType: 'utsending', ObjektId: batchId,
         Melding: `Opprettet ${lenker.length} utsendings-lenker for skjematype ${skjematypeId}`,
-        Detaljer: { batchId, skjematypeId, antall: lenker.length, kanalHint, senderSkjemaId }
+        Detaljer: { batchId, skjematypeId, antall: lenker.length, kanalHint, senderSkjemaId,
+            innlogget: lenker.filter(l => l.innlogging).length }
     });
 
     // sendesAvAppen sier hvem som har ansvaret for å få lenka ut.

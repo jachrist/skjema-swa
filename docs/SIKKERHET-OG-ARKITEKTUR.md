@@ -260,6 +260,12 @@ En slik lenke gir tilgang **uten Entra-pålogging**. Den som har lenken, er
 mottakeren. 90 dager er lenge, og valget er bevisst (studenter skal ha tid),
 men det er en avveining en evaluator bør se på.
 
+Unntaket er mottakere som står i HR (ansatte) eller FS (studenter), fra
+16.12.2026. Raden deres har `Innlogging`, og lenka virker bare for den som er
+logget inn **som mottakeren** (`innloggetMottaker` i `lib/utsending-token.js`).
+For dem er tokenet ikke legitimasjonen alene, og en videresendt lenke gir 403.
+Se `docs/FASE-MASSEUTSENDING.md`.
+
 ### 4.4 Maskin-til-maskin: to delte nøkler
 
 | Nøkkel | Header | Brukes av |

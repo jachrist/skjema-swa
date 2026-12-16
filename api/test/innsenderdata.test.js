@@ -118,7 +118,13 @@ const avh = (over = {}) => ({
     const st = les('api', 'src', 'functions', 'skjematyper.js');
     sjekk('GET: fylles med den innlogget', /fyllInnsenderdata\(berikaSkjema, upn\)/.test(st), true);
     sjekk('publikum: fylles uten bruker', /fyllInnsenderdata\(berikaSkjema, null\)/.test(st), true);
-    sjekk('utsending: fylles uten bruker', /fyllInnsenderdata\(skjematype, null\)/.test(les('api', 'src', 'functions', 'utsending.js')), true);
+    // Utsendingslenka: uten bruker for en ekstern mottaker, med mottakeren
+    // selv for en innlogget (16.12.2026). `upn` er bare satt når raden krever
+    // innlogging OG den innloggede er mottakeren — se innloggetMottaker().
+    const ut = les('api', 'src', 'functions', 'utsending.js');
+    sjekk('utsending: fylles med upn-en innloggetMottaker ga', /fyllInnsenderdata\(skjematype, upn\)/.test(ut), true);
+    sjekk('utsending: upn er null for en ekstern rad',
+        /const upn = post\.Innlogging === true \? innlogget\.upn : null;/.test(ut), true);
     const sk = les('api', 'src', 'functions', 'skjemaer.js');
     const iFrys = sk.indexOf('innsenderdata.frysInnsenderdata(skjemaData');
     sjekk('lagring: frysingen finnes', iFrys > 0, true);

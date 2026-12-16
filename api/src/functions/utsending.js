@@ -32,9 +32,14 @@
  *   POST /api/utsending/send-forfalte
  *     Auth: admin. Sender lenker med forfalt
  *     utsendingsdato. Se handleren nederst.
+ *     Med `batchId`: admin ELLER bestilleren av batchen
+ *     (lib/utsending-bestiller.js). `fremskynd: true` flytter først
+ *     utsendingsdatoen fram til nå — «Send nå».
  *
  *   POST /api/utsending/purre
  *     Auth: admin. Purrer ubesvarte lenker.
+ *     Med `batchId`: admin eller bestilleren, og purringen er manuell — se
+ *     `listPurrbareIBatch` i lib/utsending-storage.js.
  *
  *     Begge kaller varslingsflyten med samme payload, og skiller seg bare på
  *     `handling` ('sendUtsendinger' / 'purreUtsendinger'). Flyten må forgrene
@@ -45,7 +50,8 @@
  *     Returnerer: { skjematypeId, mottaker, prefilled, alleredeBesvart, svarSkjemaId? }
  *
  *   GET /api/utsending/batch/{batchId}
- *     Admin. Viser status per mottaker (opprettet/besvart/sist-purret).
+ *     Admin eller bestilleren. Viser status per mottaker. Bestilleren ser
+ *     om hver mottaker har svart, ikke svar-id-en.
  */
 const { app } = require('@azure/functions');
 const crypto = require('crypto');
@@ -58,6 +64,7 @@ const { fyllInnsenderdata } = require('../lib/innsenderdata');
 const { hentDropdownVerdier } = require('../lib/oppslag');
 const hendelser = require('../lib/hendelser-storage');
 const prefill = require('../lib/utsending-prefill');
+const bestiller = require('../lib/utsending-bestiller');
 const utsendingOpprett = require('../lib/utsending-opprett');
 
 // Mottakerbyggingen, flyt-kallet og `baseUrl` lå her til 17.10.2026. De bor
@@ -257,6 +264,15 @@ app.http('utsendingValider', {
             if (!post) return { status: 404, jsonBody: { status: 'feil', melding: 'Utsending ikke funnet' } };
             if (post.Jti !== v.jti) return { status: 401, jsonBody: { status: 'feil', melding: 'Token matcher ikke lagret jti (kan være erstattet)' } };
 
+            // En mottaker som er ansatt eller student, svarer som seg selv
+            // (lib/utsending-mottakertype.js). Lenka alene er ikke nok: uten
+            // innlogging sender 401 nettleseren til innloggingen og tilbake
+            // hit (js/api-client.js). Før noe annet, også før «allerede
+            // besvart», så en videresendt lenke ikke sier noe om saken.
+            const innlogget = utsendingToken.innloggetMottaker(post, hentInnloggetUpn(request));
+            if (!innlogget.ok) return { status: innlogget.status, jsonBody: { status: 'feil', kreverInnlogging: true, melding: innlogget.melding } };
+            const upn = post.Innlogging === true ? innlogget.upn : null;
+
             // Fristen er ute. 410 Gone framfor 401 — lenka var gyldig, den
             // gjelder bare ikke lenger, og frontend skal vise fristen.
             if (utsendingStorage.erAvsluttet(post)) {
@@ -279,11 +295,12 @@ app.http('utsendingValider', {
                     skjematype = await hentOgSettFasteData(
                         st.JSON,
                         (dk, fb, fo, fv) => hentDropdownVerdier(dk, fb, fo, fv, (m) => context.log('oppslag: ' + m)),
-                        null,
+                        upn,
                         (m) => context.log('faste-data: ' + m)
                     );
-                    // En utsendingslenke er ingen innlogging: ingen opplysninger.
-                    skjematype = await fyllInnsenderdata(skjematype, null);
+                    // En ekstern mottaker er ingen innlogging: ingen
+                    // opplysninger. En innlogget får sine egne.
+                    skjematype = await fyllInnsenderdata(skjematype, upn);
                 }
             } catch (e) {
                 context.log('utsending/valider: kunne ikke hente skjematype — ' + e.message);
@@ -294,6 +311,7 @@ app.http('utsendingValider', {
                     status: 'ok',
                     skjematypeId: post.SkjematypeId,
                     mottaker: post.Mottaker,
+                    innlogging: post.Innlogging === true,
                     // Referanser slås opp her, når skjemaet faktisk åpnes —
                     // se lib/utsending-prefill.js
                     prefilled: await prefill.resolverPrefilled(post.Prefilled || null, (m) => context.log(m)),
@@ -347,14 +365,18 @@ app.http('utsendingPurre', {
     authLevel: 'anonymous',
     route: 'utsending/purre',
     handler: async (request, context) => {
-        // Bare admin («Kjør nå») — timeren kaller jobben direkte.
+        // Uten batch: bare admin («Kjør nå») — timeren kaller jobben direkte.
+        // Med batch: admin eller bestilleren, og purringen er manuell.
         const upn = hentInnloggetUpn(request);
-        if (!(upn && erAdmin(request))) {
+        const body = await request.json().catch(() => ({}));
+        const batchFilter = String(body?.batchId || '').trim();
+        if (batchFilter) {
+            const t = await bestiller.batchTilgang(request, batchFilter);
+            if (!t.ok) return { status: t.status, jsonBody: { status: 'feil', melding: t.melding } };
+        } else if (!(upn && erAdmin(request))) {
             return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
         }
 
-        const body = await request.json().catch(() => ({}));
-        const batchFilter = String(body?.batchId || '').trim();
         // Overstyrer batchens egen purretekst — nyttig sammen med batchId
         // når én bestemt gruppe skal purres med en annen ordlyd.
         const tekstOverstyring = String(body?.purretekst || '').trim().slice(0, BESKRIVELSE_MAKS);
@@ -362,7 +384,7 @@ app.http('utsendingPurre', {
         // Bokføringen bor i jobbmodulen, slik at timeren i dev og denne veien
         // gir admin-panelet SAMME bilde av samme kjøring.
         const res = await kjorPurring({
-            kilde: upn, batchFilter, tekstOverstyring, request,
+            kilde: upn, batchFilter, tekstOverstyring, manuell: !!batchFilter, request,
             log: (m) => context.log(m)
         });
 
@@ -384,23 +406,18 @@ app.http('utsendingBatchStatus', {
     authLevel: 'anonymous',
     route: 'utsending/batch/{batchId}',
     handler: async (request, context) => {
-        const upn = hentInnloggetUpn(request);
-        if (!upn) return { status: 401, jsonBody: { status: 'feil', melding: 'Ikke innlogget' } };
-        if (!erAdmin(request)) return { status: 403, jsonBody: { status: 'feil', melding: 'Krever admin' } };
-
         try {
             const batchId = request.params.batchId;
-            const rader = await utsendingStorage.listBatch(batchId);
-            const antall = rader.length;
-            const besvart = rader.filter(r => r.SvarSkjemaId).length;
+            const t = await bestiller.batchTilgang(request, batchId);
+            if (!t.ok) return { status: t.status, jsonBody: { status: 'feil', melding: t.melding } };
             return {
                 jsonBody: {
                     status: 'ok',
                     batchId,
-                    antall,
-                    besvart,
-                    ubesvart: antall - besvart,
-                    rader
+                    ...bestiller.oppsummer(t.rader),
+                    bestilling: t.bestilling,
+                    admin: t.admin,
+                    rader: t.admin ? t.rader : t.rader.map(bestiller.radForBestiller)
                 }
             };
         } catch (e) {
@@ -433,14 +450,30 @@ app.http('utsendingSendForfalte', {
     authLevel: 'anonymous',
     route: 'utsending/send-forfalte',
     handler: async (request, context) => {
-        // Bare admin («Kjør nå») — timeren kaller jobben direkte.
+        // Uten batch: bare admin («Kjør nå») — timeren kaller jobben direkte.
+        // Med batch: admin eller bestilleren.
         const upn = hentInnloggetUpn(request);
-        if (!(upn && erAdmin(request))) {
-            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
-        }
-
         const body = await request.json().catch(() => ({}));
         const batchFilter = String(body?.batchId || '').trim();
+        if (batchFilter) {
+            const t = await bestiller.batchTilgang(request, batchFilter);
+            if (!t.ok) return { status: t.status, jsonBody: { status: 'feil', melding: t.melding } };
+        } else if (!(upn && erAdmin(request))) {
+            return { status: 401, jsonBody: { status: 'feil', melding: 'Krever admin' } };
+        }
+        // «Send nå»: bare for én batch, og bare fram i tid — se fremskynd().
+        let fremskyndet = 0;
+        if (batchFilter && body?.fremskynd === true) {
+            fremskyndet = await utsendingStorage.fremskynd(batchFilter);
+            if (fremskyndet) {
+                hendelser.logg({
+                    Type: 'utsending.fremskynd', Aktor: upn,
+                    ObjektType: 'utsending', ObjektId: batchFilter,
+                    Melding: `Utsendingsdatoen flyttet til nå for ${fremskyndet} mottaker${fremskyndet === 1 ? '' : 'e'}`,
+                    Detaljer: { batchId: batchFilter, antall: fremskyndet }
+                });
+            }
+        }
 
         const res = await kjorSendForfalte({
             kilde: upn, batchFilter, request, log: (m) => context.log(m)
@@ -449,7 +482,7 @@ app.http('utsendingSendForfalte', {
         // Samme kart som purringen, med én ekstra: 503 når flyt-adressen
         // mangler. Den skiller «vi klarte ikke å sende» fra «vi er ikke satt
         // opp til å sende», og de to krever ulik handling.
-        const { utfall, ...kropp } = res;
+        const { utfall, ...kropp } = { ...res, fremskyndet };
         if (utfall === 'deaktivert') return { jsonBody: { status: 'deaktivert', ...kropp } };
         if (utfall === 'mangler-flyt') return { status: 503, jsonBody: { status: 'feil', ...kropp } };
         if (utfall === 'flyt-feilet') return { status: 502, jsonBody: { status: 'feil', ...kropp } };

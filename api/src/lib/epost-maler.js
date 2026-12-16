@@ -29,7 +29,10 @@ function beskrivelse(post) {
 
 function lenkeOgFrist(post) {
     const frist = post?.avslutningsdato ? `<p>Svarfrist: <b>${escapeHtml(dato(post.avslutningsdato))}</b>.</p>` : '';
-    return `<p><a href="${escapeHtml(post?.url || '')}">Åpne skjemaet</a></p>${frist}`
+    // En ansatt eller student må logge inn som seg selv (lib/utsending-token.js).
+    const logginn = post?.innlogging === true
+        ? '<p>Du logger inn med jobb- eller studentkontoen din når du åpner skjemaet.</p>' : '';
+    return `<p><a href="${escapeHtml(post?.url || '')}">Åpne skjemaet</a></p>${logginn}${frist}`
         + '<p>Lenken er personlig. Ikke del den videre.</p>';
 }
 

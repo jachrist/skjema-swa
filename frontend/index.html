@@ -433,6 +433,10 @@
         let otpMottaker = null; // e-post eller mobilnr (for ekstern-modus)
         let otpKanal = null; // 'epost' — SMS er ikke i bruk, se otp.js
         let utsendingModus = false;
+        // Mottakeren er ansatt eller student og logget inn som seg selv
+        // (api/src/lib/utsending-mottakertype.js). Da er svaret en vanlig
+        // innsending, med kvittering og «Mine skjema».
+        let utsendingInnlogget = false;
         let previewModus = false;
         let utsendingPrefilledKeys = new Set(); // "sek-felt-padded" → låst felt
         const params = new URLSearchParams(window.location.search);
@@ -614,7 +618,8 @@
                     return;
                 }
                 api.settHeader('x-utsending-token', utsendingToken);
-                document.getElementById('upn').textContent = `${v.mottaker} (via lenke)`;
+                utsendingInnlogget = v.innlogging === true;
+                document.getElementById('upn').textContent = utsendingInnlogget ? v.mottaker : `${v.mottaker} (via lenke)`;
 
                 // Prefilled kan treffe to slags felt:
                 //  1) Input-felt (Tekst, Skala, Flervalg osv.) — legges i pseudo-
@@ -656,7 +661,11 @@
             } catch (e) {
                 // 410: lenka var gyldig, men svarfristen er passert. Det er
                 // ikke det samme som en ødelagt lenke, og skal ikke se slik ut.
-                if (e.status === 410) {
+                // 410: fristen er ute. 403: lenka er til en annen enn den som
+                // er logget inn (lib/utsending-token.js, innloggetMottaker).
+                // Ingen av dem er en ødelagt lenke. (401 «logg inn» håndteres
+                // av api-client, som sender til innloggingen og tilbake.)
+                if (e.status === 410 || e.status === 403) {
                     document.getElementById('innhold').className = 'status-melding info';
                     document.getElementById('innhold').textContent = e.message;
                     return;
@@ -1347,8 +1356,8 @@
 
             try {
                 const resp = await api.post('/api/skjemaer', body);
-                if (utsendingModus) {
-                    // Utsending-mottakere er ikke SWA-innlogget, så kvittering.html
+                if (utsendingModus && !utsendingInnlogget) {
+                    // En ekstern mottaker er ikke SWA-innlogget, så kvittering.html
                     // vil kreve login. Vis inline takk-melding i stedet.
                     document.getElementById('innhold').className = 'status-melding info';
                     document.getElementById('innhold').innerHTML =

@@ -61,6 +61,7 @@
  * samme regel som for dynamiske roller.
  */
 const { finnFeltViaRef, finnFeltViaId, alleSvarIFelt, FLERVALGSTYPER } = require('./placeholder');
+const { erEksternInnsender } = require('./innsendertype');
 
 /** Hele oppføringen, ikke en del av den. Se toppkommentaren. */
 const HEL_REFERANSE = /^\s*\{([^{}]+)\}\s*$/;
@@ -296,14 +297,14 @@ function ekspanderBehandlingPersoner(skjema) {
  * legge adressen inn ville gitt et steg ingen kan avgjøre, med et varsel som
  * ender på en innloggingsside. Den hoppes over og meldes, så det står i
  * hendelsesloggen hvorfor steget mangler behandler. Merkene er de samme som
- * `erEksternInnsender()` i ekstern-auth.js leser.
+ * `erEksternInnsender()` i innsendertype.js leser.
  *
  * @returns {{ steg, innsender, lagtTil: boolean, grunn?: string }[]}
  */
 function leggTilInnsenderSomBehandler(skjema) {
     const ut = [];
     const innsender = String(skjema?.Innsender_Epost || skjema?.Innsender_epost || '').trim().toLowerCase();
-    const ekstern = skjema?.EksternInnsender === true || !!skjema?.Utsending_BatchId;
+    const ekstern = erEksternInnsender(skjema);
     for (const steg of (skjema?.Behandling || [])) {
         if (steg?.InnsenderBehandler !== true) continue;
         if (!innsender) {

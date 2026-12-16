@@ -26,6 +26,7 @@
  * avsluttes fordi lagringen hikket.
  */
 const { LEDERE } = require('./hr-fra-masterdata');
+const { erEksternInnsender } = require('./innsendertype');
 
 /** Lederen et steg ber om, eller null. Ukjente verdier gir null. */
 function lederFor(steg) {
@@ -43,7 +44,7 @@ function lederFor(steg) {
 async function leggTilInnsendersLeder(skjema, { hentAnsatt = (e) => require('./hr-storage').hentAnsatt(e) } = {}) {
     const ut = [];
     const innsender = String(skjema?.Innsender_Epost || skjema?.Innsender_epost || '').trim().toLowerCase();
-    const ekstern = skjema?.EksternInnsender === true || !!skjema?.Utsending_BatchId;
+    const ekstern = erEksternInnsender(skjema);
     let ansatt; // slås opp én gang, selv med flere lederssteg
     for (const steg of (skjema?.Behandling || [])) {
         const leder = lederFor(steg);

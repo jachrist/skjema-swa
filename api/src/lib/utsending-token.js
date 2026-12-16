@@ -61,4 +61,30 @@ function valider(token) {
     };
 }
 
-module.exports = { utsted, valider, DEFAULT_DAGER };
+/**
+ * Slipper raden denne forespørselen gjennom? Én regel for begge stedene
+ * lenka brukes: `GET /api/utsending/valider` og innsendingen i
+ * functions/skjemaer.js.
+ *
+ * En ekstern rad (`Innlogging` usann) krever ingenting utover tokenet. En
+ * innlogget rad krever at forespørselen er innlogget som MOTTAKEREN: en
+ * videresendt lenke skal ikke la en kollega svare i en annens navn.
+ *
+ * @returns {{ ok: true, upn: string|null } | { ok: false, status: 401|403, melding: string }}
+ */
+function innloggetMottaker(rad, upn) {
+    if (rad?.Innlogging !== true) return { ok: true, upn: null };
+    const inne = String(upn || '').trim().toLowerCase();
+    if (!inne) return { ok: false, status: 401, melding: 'Logg inn for å svare på dette skjemaet' };
+    const mottaker = String(rad.Mottaker || '').trim().toLowerCase();
+    if (inne !== mottaker) {
+        return {
+            ok: false, status: 403,
+            melding: `Lenka er sendt til ${mottaker}. Du er logget inn som ${inne}. `
+                + 'Logg ut og inn igjen som mottakeren for å svare.'
+        };
+    }
+    return { ok: true, upn: inne };
+}
+
+module.exports = { utsted, valider, innloggetMottaker, DEFAULT_DAGER };

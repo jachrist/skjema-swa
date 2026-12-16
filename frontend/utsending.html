@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Min utsending</title>
+    <script>
+        (function() {
+            const t = localStorage.getItem('theme');
+            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        })();
+    </script>
+    <!--
+        Siden for rolleeiere (10.12.2026, docs/VURDERING-ROLLEEIERE.md).
+
+        En rolleeier — `Rolleeier(Rollenavn)`, utnevnt av admin — forvalter
+        innehavere og omfang i rollene hen eier, og kan importere dem fra
+        Excel/CSV. Siden viser bare det `GET /api/roller/mine` gir, og hver
+        endring håndheves på nytt i API-et (lib/rolleeier.js). Det denne siden
+        skjuler, er altså bekvemmelighet, ikke sikkerhet.
+    -->
+    <style>
+        :root {
+            --bg-page: #e8edf2;
+            --bg-container: rgba(255, 255, 255, 0.72);
+            --bg-section: rgba(255, 255, 255, 0.55);
+            --bg-input: rgba(255, 255, 255, 0.7);
+            --text-primary: #1c1c1e;
+            --text-secondary: #6e6e73;
+            --border-color: rgba(0, 0, 0, 0.08);
+            --shadow: 0 4px 30px rgba(0, 0, 0, 0.06);
+            --shadow-sm: 0 1px 6px rgba(0, 0, 0, 0.04);
+            --accent: #0a84ff;
+            --accent-light: rgba(10, 132, 255, 0.12);
+            --success: #248a3d;
+            --success-light: rgba(52, 199, 89, 0.15);
+            --warning: #b25000;
+            --warning-light: rgba(255, 149, 0, 0.15);
+            --danger: #d70015;
+            --danger-light: rgba(255, 59, 48, 0.12);
+            --glass-blur: blur(20px);
+            --radius-sm: 10px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-xl: 24px;
+        }
+        [data-theme="dark"] {
+            --bg-page: #0d1117;
+            --bg-container: rgba(30, 35, 45, 0.72);
+            --bg-section: rgba(40, 45, 60, 0.55);
+            --bg-input: rgba(50, 55, 70, 0.6);
+            --text-primary: #f0f0f5;
+            --text-secondary: #8e8e93;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+            --accent-light: rgba(10, 132, 255, 0.2);
+            --success: #34c759;
+            --warning: #ff9f0a;
+            --danger: #ff453a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            margin: 0; padding: 24px;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+        @media (max-width: 600px) { body { padding: 12px; } .container { padding: 18px !important; } }
+        .theme-toggle {
+            position: fixed; top: 16px; right: 20px;
+            background: var(--bg-container); border: 1px solid var(--border-color);
+            border-radius: 50%; width: 40px; height: 40px;
+            cursor: pointer; font-size: 18px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .container {
+            max-width: 900px; margin: 0 auto;
+            background: var(--bg-container);
+            backdrop-filter: var(--glass-blur);
+            padding: 36px; border-radius: var(--radius-xl);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+        .topp {
+            display: flex; align-items: center; justify-content: space-between; gap: 16px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px; margin-bottom: 8px;
+        }
+        .topprad {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; margin-bottom: 10px; flex-wrap: wrap;
+        }
+        .tilbake-lenke { color: var(--accent); text-decoration: none; font-size: 13px; }
+        .tilbake-lenke:hover { text-decoration: underline; }
+        .tittelrad { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+        h1 { font-size: 1.8em; margin: 0; flex: 1; font-weight: 700; letter-spacing: -0.02em; }
+        h2 { font-size: 1.2em; margin: 0 0 6px; }
+        h3 { font-size: 14px; margin: 0; }
+        .brukerinfo { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-secondary); }
+        .brukerinfo .upn { font-weight: 500; color: var(--text-primary); }
+        .link-knapp {
+            background: none; border: 0; color: var(--accent);
+            font-size: 13px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
+        }
+        .link-knapp:hover { background: var(--accent-light); }
+        .undertittel { color: var(--text-secondary); font-size: 14px; margin: 16px 0 16px; }
+
+        .status-melding {
+            padding: 14px; border-radius: var(--radius-md);
+            background: var(--bg-section); color: var(--text-secondary);
+            text-align: center; font-size: 14px; margin-bottom: 12px;
+        }
+        .status-melding.feil { color: var(--danger); background: var(--danger-light); }
+
+        .knapp {
+            display: inline-flex; align-items: center; gap: 6px;
+            border: 1px solid var(--accent); border-radius: var(--radius-sm);
+            padding: 7px 14px; font-size: 13px; font-weight: 600;
+            cursor: pointer; text-decoration: none;
+            background: transparent; color: var(--accent);
+        }
+        .knapp:hover { background: var(--accent-light); }
+        .knapp.primær { background: var(--accent); color: white; }
+        .knapp.primær:hover { filter: brightness(1.1); }
+        .knapp.danger { border-color: var(--danger); color: var(--danger); }
+        .knapp.danger:hover { background: var(--danger-light); }
+        .knapp.mini { padding: 3px 8px; font-size: 12px; font-weight: 500; }
+        .knapp-rad { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .banner { padding: 10px 14px; margin-bottom: 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+        .banner.info { background: var(--accent-light); color: var(--accent); }
+        .banner.suksess { background: var(--success-light); color: var(--success); }
+        .banner.advarsel { background: var(--warning-light); color: var(--warning); }
+        .banner.feil { background: var(--danger-light); color: var(--danger); }
+        .laster { color: var(--text-secondary); font-size: 13px; }
+
+        .panel {
+            background: var(--bg-section); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+        .meta { color: var(--text-secondary); font-size: 12.5px; }
+        .meta ul { margin: 4px 0 0; padding-left: 20px; }
+        .omfang {
+            border-top: 1px solid var(--border-color);
+            padding-top: 10px; margin-top: 12px;
+        }
+        .omfang-topp { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+        th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        th { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+        td.upn { overflow-wrap: anywhere; }
+        .kilde { font-size: 11px; color: var(--text-secondary); }
+        .ny-rad { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr auto; gap: 6px; margin-top: 12px; }
+        @media (max-width: 700px) { .ny-rad { grid-template-columns: 1fr; } }
+        input[type="text"], input[type="email"] {
+            width: 100%; padding: 7px 10px; font-size: 13px;
+            border: 1px solid var(--border-color); border-radius: 8px;
+            background: var(--bg-input); color: var(--text-primary);
+        }
+        input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+        [hidden] { display: none !important; }
+        .knapp:disabled { opacity: 0.45; cursor: default; filter: none; }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+
+    <div class="container">
+        <div class="topprad">
+            <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+                <a class="tilbake-lenke" id="til-bestillingen" href="#" hidden>← Til bestillingen</a>
+                <a class="tilbake-lenke" href="/velgskjematype.html" data-oversiktslenke>Skjemaoversikten</a>
+            </div>
+            <div class="brukerinfo">
+                <span class="upn" id="upn">…</span>
+                <button class="link-knapp" onclick="logUt()">Logg ut</button>
+            </div>
+        </div>
+        <div class="topp">
+            <div class="tittelrad"><h1>Min utsending</h1></div>
+            <div id="systemmerke-plass"></div>
+        </div>
+
+        <p class="undertittel">
+            Utsendingen du bestilte med et skjema. Du ser hvem som har fått lenka og hvem som har svart,
+            ikke hva de svarte. Du kan sende den med en gang i stedet for å vente på utsendingsdatoen,
+            og purre dem som ikke har svart.
+        </p>
+
+        <div id="status" class="status-melding">Laster…</div>
+
+        <div id="handlinger" class="panel" hidden>
+            <h2 id="batch-tittel"></h2>
+            <div class="meta" id="plan" style="margin-bottom: 10px;"></div>
+            <div class="knapp-rad">
+                <button class="knapp primær" id="send-knapp" onclick="sendNaa()">Send nå</button>
+                <button class="knapp" id="purr-knapp" onclick="purrNaa()">Purr dem som ikke har svart</button>
+                <button class="knapp" onclick="last()">Oppdater</button>
+            </div>
+            <div class="meta" style="margin-top: 8px;">
+                En purring går bare til dem som har fått lenka, ikke har svart og ikke er purret det siste døgnet.
+                Purringen på purredatoen går som planlagt.
+            </div>
+            <div id="resultat" style="margin-top: 10px;"></div>
+        </div>
+
+        <div id="tabell-panel" class="panel" hidden>
+            <h2>Mottakere</h2>
+            <div id="tabell"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { CONFIG } from './js/config.js';
+        import { api } from './js/api-client.js';
+        import { hentInnloggetBruker, logUt as authLogUt, styrOversiktslenker } from './js/auth.js';
+        import { statusHtml, handlinger, formatDato } from './js/utsending-status.js';
+
+        styrOversiktslenker(api);
+
+        window.toggleTheme = () => {
+            const root = document.documentElement;
+            const ny = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', ny);
+            localStorage.setItem('theme', ny);
+            document.getElementById('theme-btn').textContent = ny === 'dark' ? '☀️' : '🌙';
+        };
+        document.getElementById('theme-btn').textContent =
+            document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+        window.logUt = () => authLogUt('/');
+
+        const batchId = new URLSearchParams(location.search).get('batch') || '';
+
+        function visStatus(tekst, klasse) {
+            const el = document.getElementById('status');
+            el.textContent = tekst;
+            el.className = 'status-melding' + (klasse ? ' ' + klasse : '');
+            el.style.display = tekst ? 'block' : 'none';
+        }
+
+        /** Utfallet av en knapp, som tekst. Tallene kommer fra jobbene i lib/utsending-jobb.js. */
+        function visResultat(tekst, klasse) {
+            const el = document.getElementById('resultat');
+            el.className = 'banner ' + klasse;
+            el.textContent = tekst;
+        }
+
+        function rendrer(data) {
+            document.getElementById('batch-tittel').textContent = `Utsending ${data.batchId}`;
+            const b = data.bestilling;
+            // Lenka til saken vises for alle som ser siden. Oversiktslenka
+            // styres av styrOversiktslenker, som skjuler den for noen.
+            if (b) {
+                const lenke = document.getElementById('til-bestillingen');
+                lenke.href = `/visning.html?skjematype_id=${encodeURIComponent(b.skjematypeId)}&skjema_id=${encodeURIComponent(b.skjemaId)}`;
+                lenke.hidden = false;
+            }
+            const r0 = (data.rader || [])[0] || {};
+            const plan = [
+                r0.Utsendingsdato ? `utsending ${formatDato(r0.Utsendingsdato)}` : '',
+                r0.Purredato ? `purring ${formatDato(r0.Purredato)}` : '',
+                r0.Avslutningsdato ? `lenka stenges ${formatDato(r0.Avslutningsdato)}` : ''
+            ].filter(Boolean).join(' · ');
+            document.getElementById('plan').textContent = plan ? `Plan: ${plan}` : '';
+
+            const kan = handlinger(data);
+            document.getElementById('send-knapp').disabled = !kan.send;
+            document.getElementById('purr-knapp').disabled = !kan.purr;
+            document.getElementById('tabell').innerHTML = statusHtml(data);
+            document.getElementById('handlinger').hidden = false;
+            document.getElementById('tabell-panel').hidden = false;
+        }
+
+        window.last = async () => {
+            if (!batchId) { visStatus('Lenka mangler hvilken utsending det gjelder (?batch=).', 'feil'); return; }
+            try {
+                const data = await api.get(`/api/utsending/batch/${encodeURIComponent(batchId)}`);
+                if (!data) return;
+                visStatus('');
+                rendrer(data);
+            } catch (e) {
+                visStatus(e.message, 'feil');
+            }
+        };
+
+        /**
+         * Begge knappene: én forespørsel, og svaret som tekst. Uten svar innen
+         * SWA-proxyens tidsgrense kan jobben likevel ha gått — si det, og
+         * last statusen på nytt i stedet for å la brukeren trykke igjen.
+         */
+        async function kjor(sti, body, ord) {
+            const knapper = [document.getElementById('send-knapp'), document.getElementById('purr-knapp')];
+            for (const k of knapper) k.disabled = true;
+            visResultat(`${ord[0]}…`, 'info');
+            try {
+                const svar = await api.post(sti, body);
+                if (!svar) return;
+                const antall = Number(svar[ord[1]]) || 0;
+                const deler = [`${ord[2]} ${antall} mottaker${antall === 1 ? '' : 'e'}.`];
+                if (svar.gjenstaar) deler.push(`${svar.gjenstaar} tas ved neste kjøring.`);
+                if (svar.melding && !antall) deler.push(svar.melding);
+                if (svar.feil) deler.push(`Feil: ${svar.feil}`);
+                visResultat(deler.join(' '), svar.feil || svar.status === 'deaktivert' ? 'advarsel' : 'suksess');
+            } catch (e) {
+                visResultat(e.tidsavbrudd === true
+                    ? 'Ingen svar innen tidsgrensen. Det kan ha gått — se tabellen før du prøver igjen.'
+                    : e.message, e.tidsavbrudd === true ? 'advarsel' : 'feil');
+            }
+            await window.last();
+        }
+
+        window.sendNaa = () => {
+            if (!confirm('Send lenka nå til alle som ikke har fått den ennå?')) return;
+            return kjor('/api/utsending/send-forfalte', { batchId, fremskynd: true }, ['Sender', 'antallSendt', 'Sendt til']);
+        };
+        window.purrNaa = () => {
+            if (!confirm('Send en purring nå til dem som har fått lenka og ikke svart?')) return;
+            return kjor('/api/utsending/purre', { batchId }, ['Purrer', 'antallPurret', 'Purret']);
+        };
+
+        async function init() {
+            const bruker = await hentInnloggetBruker();
+            if (!bruker) {
+                window.location.href = '/.auth/login/aad?post_login_redirect_uri='
+                    + encodeURIComponent(window.location.pathname + window.location.search);
+                return;
+            }
+            document.getElementById('upn').textContent = bruker.userDetails;
+            document.title = `Min utsending — ${CONFIG.APP_TITTEL || ''}`;
+            await window.last();
+        }
+
+        init();
+    </script>
+    <script type="module" src="/js/systemtopp.js"></script>
+</body>
+</html>

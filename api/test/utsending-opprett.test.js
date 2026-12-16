@@ -32,6 +32,10 @@ prefill.validerOppslag = async (p) => (p?.['1-02']?.emnebeskrivelse === 'FINNES-
 const logget = [];
 hendelser.logg = (h) => { logget.push(h); };
 process.env.OTP_HMAC_KEY = process.env.OTP_HMAC_KEY || 'test-hemmelighet-som-er-lang-nok-1234567890';
+// HR og FS: én ansatt og én student. Alle andre er eksterne.
+const mottakertype = require('../src/lib/utsending-mottakertype');
+mottakertype.KILDER.ansatte = async () => new Set(['ansatt@fhs.no']);
+mottakertype.KILDER.studenter = async () => new Set(['student@fhs.no']);
 
 const uo = require('../src/lib/utsending-opprett');
 
@@ -61,6 +65,38 @@ const uo = require('../src/lib/utsending-opprett');
     sjekk('mottakerlista i ekstra array', [pakket.feil?.melding, /ekstra array/.test(pakket.feil?.avviste?.[0])],
         ['Ingen lenker opprettet — 1 av 1 mottakere er ugyldige', true]);
     sjekk('ingenting skrevet av de avviste', skrevet.length, 0);
+
+    // ---------- innloggede og eksterne i samme batch (16.12.2026) ----------
+    {
+        const blandet = [{ mottaker: 'Ansatt@FHS.no' }, { mottaker: 'student@fhs.no' }, { mottaker: 'ola@gmail.com' }];
+        const inne = await uo.validerBestilling(god({ skjematypeId: '72', mottakere: blandet.slice(0, 2) }));
+        sjekk('bare innloggede: ekstern tilgang trengs ikke', inne.feil, null);
+        sjekk('… og begge er merket innlogget', inne.data?.mottakere.map(m => m.innlogging), [true, true]);
+
+        const m = await melding(god({ skjematypeId: '72', mottakere: blandet }));
+        sjekk('én ekstern uten ekstern tilgang: avvist, med antall og adresse',
+            [/ikke tilgjengelig for ekstern utsendelse/.test(m), /1 av 3 mottakere/.test(m), /ola@gmail\.com/.test(m), /ansatt@fhs/.test(m)],
+            [true, true, true, false]);
+
+        const begge = await uo.validerBestilling(god({ mottakere: blandet }));
+        sjekk('med ekstern tilgang: blandet batch slipper gjennom', begge.feil, null);
+        sjekk('… merket per mottaker', begge.data.mottakere.map(x => x.innlogging), [true, true, false]);
+        const før = skrevet.length;
+        const s = await uo.opprettBatch(begge.data, { opprettetAv: 'steg:70/9/2', basisUrl: 'https://dev.example' });
+        sjekk('merket lagres på raden', skrevet.slice(før).map(r => [r.mottaker, r.innlogging]),
+            [['ansatt@fhs.no', true], ['student@fhs.no', true], ['ola@gmail.com', false]]);
+        sjekk('… og står i svaret', s.lenker.map(l => l.innlogging), [true, true, false]);
+        sjekk('hendelsen teller de innloggede', logget[logget.length - 1]?.Detaljer?.innlogget, 2);
+        skrevet.length = før;
+        logget.length = 0;
+
+        const tidligere = mottakertype.KILDER.ansatte;
+        mottakertype.KILDER.ansatte = async () => { throw new Error('HR svarer ikke'); };
+        let kastet = null;
+        try { await uo.validerBestilling(god({ mottakere: blandet })); } catch (e) { kastet = e.message; }
+        sjekk('et feilet HR-oppslag gjør ingen til eksterne i stillhet', kastet, 'HR svarer ikke');
+        mottakertype.KILDER.ansatte = tidligere;
+    }
 
     // ---------- skrivingen ----------
     const { data } = await uo.validerBestilling(god());

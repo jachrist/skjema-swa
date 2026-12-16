@@ -60,6 +60,14 @@ const GODTATT_GRUPPER = [
         uttrykk: ['fristHtml(steg, idx)']
     },
     {
+        fil: 'frontend/admin.html',
+        grunn: 'Batch-status, bygd av statusHtml() i js/utsending-status.js — den samme tabellen bestilleren '
+            + 'ser i utsending.html. Lest 16.12.2026: mottaker, datoer og svar-id går gjennom escapeHtml, '
+            + 'tellerne er Number(), og «innlogget/via lenke» er to konstanter. Modulen testes i '
+            + 'frontend/test/utsending-status.test.js med en mottaker som inneholder HTML.',
+        uttrykk: ['utsendingStatusHtml(data)']
+    },
+    {
         fil: 'frontend/editor.html',
         grunn: 'Utsendingsblokka på et behandlingssteg, bygd av utsendingHtml() i samme fil. Lest 15.12.2026: '
             + 'skjemanavn, id-er, feltreferanser, feltetiketter, purretekst og forhåndsutfyllinger går gjennom '
@@ -77,7 +85,7 @@ const GODTATT_GRUPPER = [
             's.antall',
             's.Skjematyper', 's.Utfylte', 's.Mellomlagret',
             'res.slettet', 'res.antall', 'res.antallPurret',
-            'data.antall', 'data.besvart', 'data.ubesvart', 'data.varighetSekunder',
+            'data.varighetSekunder',
             'b.antallRader', 'b.antallSlettet', 'b.varighetSekunder',
             't.antall', 't.slettet', 'c.antall', 'c.slettet',
             'Math.round((Date.now() - start) / 1000)',

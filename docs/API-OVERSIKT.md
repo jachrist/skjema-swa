@@ -47,7 +47,7 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/skjemaer/{skjematypeId}/import` | POST | admin, innlogget, eier |
 | `/api/systemlogo` | GET | _åpent med vilje:_ Systemets logo og tittel. Vises før innlogging. |
 | `/api/utsending` | POST | admin, innlogget, flytnøkkel |
-| `/api/utsending/valider` | GET | utsendingstoken |
+| `/api/utsending/valider` | GET | innlogget, utsendingstoken |
 | `/api/vedlegg-fil/{skjematypeId}/{skjemaId}/{filnavn}` | GET | innlogget, otp, utsendingstoken, sak-lenke |
 | `/api/vedlegg-fil/{skjematypeId}/{skjemaId}/{filnavn}` | DELETE | innlogget, otp, utsendingstoken, sak-lenke |
 | `/api/vedlegg/{skjematypeId}/{skjemaId}` | POST | innlogget, otp, utsendingstoken, sak-lenke |
@@ -169,10 +169,10 @@ SWA slipper hvem som helst fram til handleren. Vakten der er eneste sperre.
 | `/api/todo/{nummer}/vedlegg/{filnavn}` | DELETE | authenticated | admin, innlogget |
 | `/api/todo/importer` | POST | authenticated | admin, innlogget |
 | `/api/todo/markdown` | GET | authenticated | admin, innlogget |
-| `/api/utsending/batch/{batchId}` | GET | authenticated | admin, innlogget |
+| `/api/utsending/batch/{batchId}` | GET | authenticated | bestiller |
 | `/api/utsending/for-meg` | POST | authenticated | innlogget, utsendingstoken |
-| `/api/utsending/purre` | POST | authenticated | admin, innlogget |
-| `/api/utsending/send-forfalte` | POST | authenticated | admin, innlogget |
+| `/api/utsending/purre` | POST | authenticated | admin, innlogget, bestiller |
+| `/api/utsending/send-forfalte` | POST | authenticated | admin, innlogget, bestiller |
 | `/api/utsending/steg` | POST | authenticated | admin, innlogget |
 | `/api/varsling/diag` | GET | authenticated | admin, innlogget |
 | `/api/varsling/diag/{skjematypeId}/{skjemaId}` | GET | authenticated | admin, innlogget |
