@@ -1429,6 +1429,50 @@ med `deploy_api = false` først; det er målt å være nok.
 az staticwebapp backends show --name $SWA --resource-group $RG -o table
 ```
 
+### 5.4 Når koblingen faller ut
+
+**Målt i dev 16.12.2026.** Innloggingen ga Azure sin egen 500-side, og det
+samme gjorde `/api/ping`, som ikke kan feile selv. «Deploy v3 (dev, prod eller preview)» lastet opp
+begge lagene uten feil, men bekreftelsen meldte `API 'HTTP 500 uten commit i
+svaret'` i hvert forsøk. Koden var ikke årsaken: samme commit hadde virket
+dagen før.
+
+Alt så friskt ut hver for seg:
+
+| Sjekk | Svar |
+|---|---|
+| Frontenden (`/js/config.js`) | riktig commit |
+| Function App-en (`properties.state`) | `Running` |
+| Funksjoner lastet (`az functionapp function list`) | alle |
+| Key Vault-referanser som ikke løses | ingen |
+| Function App-en kalt direkte (`https://<defaultHostName>/api/ping`) | `401`, slik den skal |
+| `az staticwebapp backends show` | `Succeeded` |
+
+**Når de seks svarer slik, og hvert `/api/*`-kall gjennom SWA-en gir 500, er
+det koblingen.** Når SWA lenker en backend, legger den inn en egen
+innloggingsoppsett på Function App-en, slik at Function App-en godtar kallene
+fra SWA-en. Er det oppsettet endret eller borte, avvises SWA-ens egne kall, og
+SWA viser 500. Fordi rollekallet ved innlogging (`/api/roller-swa`) går samme
+vei, feiler innloggingen også.
+
+Hvorfor oppsettet forsvant, vet vi ikke. Ingen hadde endret det. En ny
+lenking rettet det:
+
+```powershell
+$faId = az resource show -g $RG -n $FA --resource-type Microsoft.Web/sites --query id -o tsv
+if ($faId -notmatch "/sites/$FA$") { throw "Feil app: $faId" }
+az staticwebapp backends unlink --name $SWA --resource-group $RG
+az webapp auth update --name $FA --resource-group $RG --enabled false --output none
+az staticwebapp backends link --name $SWA --resource-group $RG --backend-resource-id $faId --backend-region norwayeast --output none
+```
+
+Vent 1–2 minutter, og se at `/api/ping` svarer med commit-SHA-en.
+
+**Bruk `az resource show`, ikke `az functionapp show`.** Under feilen ga
+`az functionapp show` `null` i alle felter, også `defaultHostName`, mens
+`az resource show` med `properties.*` ga de riktige verdiene. En tom vert gjør
+at curl svarer `000`, og det ser ut som at Function App-en er nede.
+
 ---
 
 ## 6. Innlogging (Entra)
@@ -2463,6 +2507,7 @@ v2 er borte.
 | `Operation returned an invalid status 'Not Found'` på `basicPublishingCredentialsPolicies` | **To ting:** Function App-en finnes ikke, ELLER `--api-version` mangler og `az` gjettet en versjon som ikke kjenner underressurstypen | 8.1 |
 | «Vi må bestille en app-registrering for å deploye API-et» | **Ikke nødvendigvis.** `Azure/functions-action` tar en publiseringsprofil og trenger da ingen Entra-identitet. Hele kapittel 8.2 — og ventetiden på `Application Administrator` — faller bort når basic publishing er påslått. Sjekk det FØR du bestiller | 8.1 |
 | `202 startet` på en jobb som står på «aldri kjørt» | **Fire-and-forget dør på en Function App.** Verten fullfører invokasjonen ved retur, og dreper det ingen ventet på — jobben rakk ikke engang sin første statusskriving. «Aldri kjørt» var det ene svaret som var sant. Fem ruter og tre varslingssteder gjorde det samme; de går nå gjennom `lib/bakgrunn.js`, som venter der plattformen krever det | 9 |
+| Azure sin 500-side ved innlogging OG på `/api/ping`, mens Function App-en er `Running` og svarer `401` direkte | **Koblingen mellom SWA og Function App-en har mistet innloggingsoppsettet sitt**, ikke koden. Lenk på nytt | 5.4 |
 | `Unexpected input(s) 'deployment_environment'` | **Advarselen peker feil vei:** `@v1` løses til taggen, og dens `action.yml` erklærer bare 11 inputs. Men det er en docker-action — løperen eksporterer `with:`-nøklene som `INPUT_*` uansett, og beholderen leser den. Preview VIRKER. Konsekvensen er at en SKRIVEFEIL i navnet ville vært like stille | `deploy-prod.yml` |
 
 ### Krav uten et trinn
