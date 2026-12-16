@@ -91,6 +91,18 @@ const backend = require('../../api/src/lib/utsending-storage');
         sjekk('innlogget mottaker leses fra valider-svaret', /utsendingInnlogget = v\.innlogging === true;/.test(ix), true);
         sjekk('takkemeldingen bare for en ekstern', /if \(utsendingModus && !utsendingInnlogget\) \{/.test(ix), true);
         sjekk('403 (feil person) vises som melding, ikke som ødelagt lenke', /if \(e\.status === 410 \|\| e\.status === 403\)/.test(ix), true);
+        sjekk('403 gir en knapp som bytter konto', /if \(e\.status === 403\) \{[\s\S]{0,500}addEventListener\('click', \(\) => byttKonto\(\)\)/.test(ix), true);
+        sjekk('byttKonto importeres fra auth.js', /import \{[^}]*\bbyttKonto\b[^}]*\} from '\.\/js\/auth\.js'/.test(ix), true);
+
+        // Den ekte funksjonen: ut, inn med kontovalg, og tilbake til lenka.
+        global.window = { location: { pathname: '/index.html', search: '?utsending=a.b', href: '' } };
+        const auth = await import(pathToFileURL(path.join(rot, 'frontend', 'js', 'auth.js')).href);
+        auth.byttKonto();
+        const ut = new URL(window.location.href, 'https://x');
+        sjekk('logger ut først', ut.pathname, '/.auth/logout');
+        const inn = new URL(ut.searchParams.get('post_logout_redirect_uri'), 'https://x');
+        sjekk('… så inn', inn.pathname, '/.auth/login/aad');
+        sjekk('… og tilbake til den samme lenka', inn.searchParams.get('post_login_redirect_uri'), '/index.html?utsending=a.b');
     }
 
     console.log(`\n${ok} OK, ${feil} feil`);
