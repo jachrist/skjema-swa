@@ -46,12 +46,13 @@ export const PREFILL_MODUS = [
     ['', '(ikke utfylt)'],
     ['fraFelt', 'Svaret i feltet …'],
     ['tekst', 'Fast tekst'],
+    ['emnekode', 'Emnekoden til emnet i feltet …'],
     ['emnenavn', 'Emnenavnet til emnet i feltet …'],
     ['emnebeskrivelse', 'Læringsutbyttet til emnet i feltet …']
 ];
 
 /** Formene som slår opp et emne. De velger et felt, ikke skriver tekst. */
-export const OPPSLAGSMODUS = new Set(['emnenavn', 'emnebeskrivelse']);
+export const OPPSLAGSMODUS = new Set(['emnekode', 'emnenavn', 'emnebeskrivelse']);
 
 /**
  * Feltreferansen i en oppslagsverdi som editoren lagrer: «{1-01}» → «1-01».

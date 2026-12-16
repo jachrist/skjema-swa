@@ -216,10 +216,12 @@ som har kostet mest i dette repoet.
 | `{ "tekst": "… {1-02} …" }` | fast tekst, med feltreferanser |
 | `{ "emnenavn": "{1-01}" }` | emnenavnet (`EN`) til emnet i feltet, slått opp når mottakeren åpner lenka |
 | `{ "emnebeskrivelse": "{1-01}" }` | læringsutbyttet (`LU`) til emnet i feltet, samme vei |
+| `{ "emnekode": "{1-01}" }` | emnekoden med versjon og termin, f.eks. «BAING100-1 (26 høst)» (`terminTekst` i `lib/terminer.js`) |
 | `"ren tekst"` | kortform for `{ tekst }` |
 
-**Et oppslag velger et felt, det skrives ikke.** I editoren er «Emnenavnet til
-emnet i feltet …» og «Læringsutbyttet til emnet i feltet …» en feltvelger, og
+**Et oppslag velger et felt, det skrives ikke.** I editoren er «Emnekoden til
+emnet i feltet …», «Emnenavnet til emnet i feltet …» og «Læringsutbyttet til
+emnet i feltet …» en feltvelger, og
 lagres som `{1-01}`. Et Emne-felt lagrer allerede `26H|CBU1503-1`, med
 terminen, så referansen alene er nok. Håndskrevet `26H|{1-01}` eller
 `26H|CBU1503-1` godtas fortsatt, og vises i velgeren som det står.
