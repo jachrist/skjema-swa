@@ -1824,8 +1824,30 @@
             'todo.importer': 'Oppgaver importert',
             'rolle.import': 'Roller importert fra fil',
             'rolle.omdop': 'Rolle: nytt navn eller omfang',
-            'tilgang.avvist.sak': 'Tilgang avvist: sak eller skjematype'
+            'tilgang.avvist.sak': 'Tilgang avvist: sak eller skjematype',
+            'utsending.steg.feil': 'Utsending: steget sendte ikke ut'
         };
+
+        /**
+         * Felt forhåndsutfylt fra URL-en, `?navn=verdi#fane`. Saksvisningen
+         * lenker hit med batch-ID-en og med saken (visning.html,
+         * utsendingslinje). Verdien settes med `.value`, aldri inn i HTML,
+         * og parameterne fjernes fra adressen når de er brukt.
+         */
+        function fyllFraUrl(felt) {
+            const q = new URLSearchParams(location.search);
+            let noe = false;
+            for (const [param, id] of Object.entries(felt)) {
+                const v = q.get(param);
+                const el = document.getElementById(id);
+                if (v && el) { el.value = v; noe = true; }
+                q.delete(param);
+            }
+            // Brukt én gang: neste fanebytte skal ikke fylle ut det samme igjen.
+            const rest = q.toString();
+            history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+            return noe;
+        }
 
         function rendrHendelser() {
             document.getElementById('innhold').innerHTML = `
@@ -1870,6 +1892,7 @@
                     <div id="h-liste"><div class="laster">Laster…</div></div>
                 </div>
             `;
+            fyllFraUrl({ type: 'h-type', objekt: 'h-objekt' });
             hendelserLast();
         }
 
@@ -1941,7 +1964,11 @@
                         <button class="knapp primær" onclick="utsHentBatch()">Hent</button>
                     </div>
                     <div style="margin-top: 8px; font-size: 12px; color: var(--text-secondary);">
-                        Batch-ID er verdien du sendte som <code>batchId</code> ved <code>POST /api/utsending</code>. Kan også være sender-skjema-id.
+                        Et utsendingssteg i en sak gir batchen
+                        <code>steg-&lt;skjematype-id&gt;-&lt;skjema-id&gt;-&lt;stegnummer&gt;</code>,
+                        for eksempel <code>steg-12-a1b2c3-2</code>. Den står under steget i saken,
+                        med en lenke hit. Ellers er det verdien som ble sendt som <code>batchId</code>
+                        ved <code>POST /api/utsending</code>, eller sender-skjema-id.
                     </div>
                 </div>
                 <div class="panel">
@@ -1960,6 +1987,7 @@
                 </div>
                 <div id="u-resultat"></div>
             `;
+            if (fyllFraUrl({ batch: 'u-batch' })) utsHentBatch();
         }
 
         window.utsHentBatch = async () => {

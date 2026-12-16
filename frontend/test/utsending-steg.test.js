@@ -62,6 +62,12 @@ const MAAL = { EksternTilgang: true, Seksjoner: [
         sjekk('forhåndsutfyllingens former er de backend tar imot',
             fe.PREFILL_MODUS.map(([m]) => m).filter(Boolean).sort(), ['fraFelt', 'tekst', ...oppsett.OPPSLAGSTYPER].sort());
         sjekk('datoene er de samme', fe.DATOER.map(([n]) => n), oppsett.DATONAVN);
+        const saker = [[{ Skjematype_id: '12', Skjema_id: 'abc-1' }, { Steg: 3 }],
+            [{ Skjematype_id: 7, Skjema_id: 99 }, { Steg: '1' }], [null, null], [{}, {}]];
+        sjekk('batch-ID-en saken viser er den batchen fikk',
+            saker.map(([sk, st]) => fe.batchIdFor(sk, st)), saker.map(([sk, st]) => backendSteg.batchIdFor(sk, st)));
+        sjekk('batch-ID-en har formen admin-hjelpeteksten beskriver',
+            fe.batchIdFor(saker[0][0], saker[0][1]), 'steg-12-abc-1-3');
     }
 
     // ---------- 2. nøklene i målskjemaet ----------

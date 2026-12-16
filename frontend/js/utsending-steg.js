@@ -12,12 +12,22 @@
  *   erUtsendingssteg   samme som i api/src/lib/utsending-steg.js
  *   FLERVALGSTYPER     samme som i api/src/lib/placeholder.js — bare de kan
  *                      være mottakerfelt, fordi bare de gir mer enn ett svar
+ *   batchIdFor         samme som i api/src/lib/utsending-steg.js — saksvisningen
+ *                      viser batch-ID-en, og den må være den batchen fikk
  */
 
 /** Har steget en utsending? Et objekt, ikke en liste. */
 export function erUtsendingssteg(steg) {
     const u = steg?.Utsending;
     return !!u && typeof u === 'object' && !Array.isArray(u);
+}
+
+/**
+ * Batch-ID-en steget gir batchen sin: `steg-<skjematype>-<sak>-<steg>`.
+ * Fast per sak og steg, så en ny kjøring av samme steg treffer samme batch.
+ */
+export function batchIdFor(skjema, steg) {
+    return `steg-${skjema?.Skjematype_id}-${skjema?.Skjema_id}-${steg?.Steg}`;
 }
 
 export const FLERVALGSTYPER = new Set(['Flervalg-dropdown', 'Flervalg-knapper']);
