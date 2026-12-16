@@ -424,6 +424,7 @@ async function hentAlleStudieprogrammer() {
 
 module.exports = {
     hentStudentUpner,
+    radTilEmne,
     TABELL_EMNER,
     TABELL_STUDENTER,
     TABELL_FILTERSTUDENT,

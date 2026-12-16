@@ -80,6 +80,17 @@ const MAAL = { EksternTilgang: true, Seksjoner: [
         sjekk('mottakersiden leser dem', felter.every(f => /^(\d+)-(\d+)$/.test(f.nokkel)), true);
         sjekk('formen leses tilbake', [fe.prefillModus({ fraFelt: '' }), fe.prefillModus('a'), fe.prefillModus({ emnebeskrivelse: 'x' }), fe.prefillModus(null)],
             ['fraFelt', 'tekst', 'emnebeskrivelse', '']);
+        sjekk('oppslagsformene er de backend slår opp', [...fe.OPPSLAGSMODUS].sort(), [...oppsett.OPPSLAGSTYPER].sort());
+        sjekk('feltet i et oppslag', ['{1-01}', ' {abc-1} ', '26H|{1-01}', '', null, '{1-01} {1-02}'].map(fe.oppslagsfelt),
+            ['1-01', 'abc-1', null, null, null, null]);
+        sjekk('bytte form', [
+            fe.byttPrefillModus({ emnenavn: '{1-01}' }, 'emnebeskrivelse'),
+            fe.byttPrefillModus({ tekst: 'Om {1-01}' }, 'emnenavn'),
+            fe.byttPrefillModus({ emnenavn: '{1-01}' }, 'tekst'),
+            fe.byttPrefillModus({ tekst: 'Om' }, 'tekst'),
+            fe.byttPrefillModus({ fraFelt: 'x' }, 'fraFelt'),
+            fe.byttPrefillModus({ tekst: 'Om' }, '')],
+            [{ emnebeskrivelse: '{1-01}' }, { emnenavn: '' }, { tekst: '' }, { tekst: 'Om' }, { fraFelt: '' }, undefined]);
     }
 
     // ---------- 3. et omgjort steg består diagnosen ----------
@@ -125,12 +136,12 @@ const MAAL = { EksternTilgang: true, Seksjoner: [
         const samleAlleFelter = () => BESTILLING[0].Felter.map(f => ({ ref: f.Id, type: f.Type, tekst: `S1-F${f.Nummer}: ${f.Tekst.Verdi}` }));
         const lag = new Function('window', 'api', 'data', 'eksisterendeId', 'escapeHtml', 'samleAlleFelter', 'rendrerBehandling', 'confirm',
             'erUtsendingssteg', 'FLERVALGSTYPER', 'UTSENDINGSDATOER', 'PREFILL_MODUS', 'prefillModus', 'prefillVerdi',
-            'maalFelter', 'slaPaUtsending', 'slaAvUtsending', 'harBehandleroppsett',
+            'OPPSLAGSMODUS', 'oppslagsfelt', 'byttPrefillModus', 'maalFelter', 'slaPaUtsending', 'slaAvUtsending', 'harBehandleroppsett',
             kode + '\nreturn { utsendingHtml };');
         let bekreft = true;
         const { utsendingHtml } = lag(window, api, data, '70', escapeHtml, samleAlleFelter, () => { rendret++; }, () => bekreft,
             fe.erUtsendingssteg, fe.FLERVALGSTYPER, fe.DATOER, fe.PREFILL_MODUS, fe.prefillModus, fe.prefillVerdi,
-            fe.maalFelter, fe.slaPaUtsending, fe.slaAvUtsending, fe.harBehandleroppsett);
+            fe.OPPSLAGSMODUS, fe.oppslagsfelt, fe.byttPrefillModus, fe.maalFelter, fe.slaPaUtsending, fe.slaAvUtsending, fe.harBehandleroppsett);
         const vent = () => new Promise(r => setTimeout(r, 0));
 
         const steg = { Steg: 1, Stegnavn: 'Godkjenn', Personer: ['a@x.no'], Roller: [], Team: [], Beslutningsvalg: [] };
@@ -173,6 +184,29 @@ const MAAL = { EksternTilgang: true, Seksjoner: [
             Prefilled: { '1-02': { fraFelt: ID_EMNE }, '1-01': { tekst: `Evaluering av {${ID_EMNE}}` } }, Purretekst: ''
         });
         sjekk('og backend godtar den', oppsett.sjekkOppsett(steg.Utsending, { Seksjoner: BESTILLING }), []);
+
+        // Et oppslag velger feltet med emnet — ingen fritekst å skrive
+        // feltets ledetekst inn i («$1-F01: Emne», 16.12.2026).
+        window.setUtsendingPrefillModus(0, 2, 'emnenavn');
+        const medOppslag = utsendingHtml(steg, 0);
+        const oppslagRad = medOppslag.split('class="prefill-rad"')[3] || '';
+        sjekk('oppslag: en feltvelger, ikke et tekstfelt', [/<input/.test(oppslagRad), /<select onchange="setUtsendingPrefillVerdi/.test(oppslagRad)], [false, true]);
+        const oppslagValg = [...oppslagRad.matchAll(/<option value="([^"]*)"/g)].map(m => m[1]).filter(v => v.startsWith('{'));
+        sjekk('oppslag: hvert felt i bestillingen, som «{Id}»', oppslagValg, BESTILLING[0].Felter.map(f => `{${f.Id}}`));
+        window.setUtsendingPrefillVerdi(0, 2, `{${ID_EMNE}}`);
+        sjekk('oppslag: valgt felt står valgt', utsendingHtml(steg, 0).split('class="prefill-rad"')[3].includes(`value="{${ID_EMNE}}" selected`), true);
+        window.setUtsendingPrefillModus(0, 2, 'emnebeskrivelse');
+        sjekk('fra emnenavn til læringsutbytte: feltet følger med', steg.Utsending.Prefilled['2-10'], { emnebeskrivelse: `{${ID_EMNE}}` });
+        sjekk('og backend godtar oppslaget', oppsett.sjekkOppsett(steg.Utsending, { Seksjoner: BESTILLING }), []);
+        steg.Utsending.Prefilled['2-10'] = { emnenavn: '26H|{1-01}' };
+        const handskrevet = utsendingHtml(steg, 0).split('class="prefill-rad"')[3];
+        sjekk('håndskrevet oppslag vises som det står', handskrevet.includes('value="26H|{1-01}" selected'), true);
+        window.setUtsendingPrefillModus(0, 0, 'emnenavn');
+        sjekk('fra fast tekst til oppslag: tom, ikke teksten', steg.Utsending.Prefilled['1-01'], { emnenavn: '' });
+        sjekk('et tomt oppslag stoppes ved lagring', oppsett.sjekkOppsett({ ...steg.Utsending, Prefilled: { '1-01': { emnenavn: '' } } },
+            { Seksjoner: BESTILLING }).length, 1);
+        delete steg.Utsending.Prefilled['2-10'];
+
         window.setUtsendingPrefillModus(0, 0, '');
         sjekk('«ikke utfylt» fjerner nøkkelen', Object.keys(steg.Utsending.Prefilled), ['1-02']);
         window.setUtsendingMaal(0, '9');

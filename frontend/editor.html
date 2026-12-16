@@ -681,7 +681,7 @@
         import { formatStorrelse } from './js/storrelse.js';
         import { analyserMedVenting, nyJobbId } from './js/ai-analyse.js';
         import { erUtsendingssteg, FLERVALGSTYPER, DATOER as UTSENDINGSDATOER, PREFILL_MODUS, prefillModus, prefillVerdi,
-            maalFelter, slaPaUtsending, slaAvUtsending, harBehandleroppsett } from './js/utsending-steg.js';
+            OPPSLAGSMODUS, oppslagsfelt, byttPrefillModus, maalFelter, slaPaUtsending, slaAvUtsending, harBehandleroppsett } from './js/utsending-steg.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -2470,12 +2470,25 @@
                         const modus = prefillModus(v);
                         const modusOptions = PREFILL_MODUS.map(([m, t]) =>
                             `<option value="${m}" ${m === modus ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('');
+                        // Et oppslag velger feltet som holder emnet, og lagres
+                        // som «{ref}». En håndskrevet verdi i en annen form
+                        // vises som eget valg, så den ikke forsvinner stille.
+                        const oppslagHtml = () => {
+                            const tekst = prefillVerdi(v);
+                            const ref = oppslagsfelt(tekst);
+                            const egen = !ref && tekst.trim()
+                                ? `<option value="${escapeHtml(tekst)}" selected>${escapeHtml(tekst)} (skrevet for hånd)</option>` : '';
+                            const valg = felter.map(f => `<option value="${escapeHtml('{' + f.ref + '}')}" ${f.ref === ref ? 'selected' : ''}>${escapeHtml(f.tekst)}</option>`).join('');
+                            return `<select onchange="setUtsendingPrefillVerdi(${idx}, ${pi}, this.value)"><option value="">(velg feltet med emnet)</option>${egen}${valg}</select>`;
+                        };
                         const verdiHtml = modus === 'fraFelt'
                             ? `<select onchange="setUtsendingPrefillVerdi(${idx}, ${pi}, this.value)">${feltOptions(() => true, prefillVerdi(v))}</select>`
-                            : modus
-                                ? `<input type="text" value="${escapeHtml(prefillVerdi(v))}" placeholder="${modus === 'emnebeskrivelse' ? 'f.eks. 26H|{1-01}' : 'f.eks. Evaluering av {1-01}'}"
-                                    oninput="setUtsendingPrefillVerdi(${idx}, ${pi}, this.value)">`
-                                : '<span></span>';
+                            : OPPSLAGSMODUS.has(modus)
+                                ? oppslagHtml()
+                                : modus
+                                    ? `<input type="text" value="${escapeHtml(prefillVerdi(v))}" placeholder="f.eks. Evaluering av {1-01}"
+                                        oninput="setUtsendingPrefillVerdi(${idx}, ${pi}, this.value)">`
+                                    : '<span></span>';
                         return `<div class="prefill-rad"><span>${escapeHtml(mf.tekst)}</span>
                             <select onchange="setUtsendingPrefillModus(${idx}, ${pi}, this.value)">${modusOptions}</select>${verdiHtml}</div>`;
                     }).join('');
@@ -2534,7 +2547,7 @@
             if (!nokkel) return;
             u.Prefilled = u.Prefilled || {};
             if (!modus) delete u.Prefilled[nokkel];
-            else u.Prefilled[nokkel] = { [modus]: modus === 'fraFelt' ? '' : prefillVerdi(u.Prefilled[nokkel]) };
+            else u.Prefilled[nokkel] = byttPrefillModus(u.Prefilled[nokkel], modus);
             rendrerBehandling();
         };
         window.setUtsendingPrefillVerdi = (idx, pi, v) => {

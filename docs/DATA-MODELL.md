@@ -44,13 +44,15 @@ Alle tabeller er PK+RK-basert. Ingen indekser utover partition scan.
 ```json
 {
   "1-01": ["CBU1503"],
-  "1-02": { "emnebeskrivelse": "26H|CBU1503-1" }
+  "1-02": { "emnebeskrivelse": "26H|CBU1503-1" },
+  "1-03": { "emnenavn": "26H|CBU1503-1" }
 }
 ```
 
 - **Tekstverdi** (`["..."]`) — låses i skjemaet, og tvinges inn igjen ved
   innsending så mottakeren ikke kan endre den.
-- **Oppslags-referanse** (`{ "emnebeskrivelse": "<termin>|<EK>-<VK>" }`) — bare
+- **Oppslags-referanse** (`{ "emnebeskrivelse": "<termin>|<EK>-<VK>" }` gir
+  læringsutbyttet `LU`, `{ "emnenavn": … }` gir emnenavnet `EN`) — bare
   referansen lagres. Teksten slås opp fra Emner-tabellen når mottakeren åpner
   lenka (`GET /api/utsending/valider`), se `lib/utsending-prefill.js`. Terminen
   er valgfri; utelates den, brukes nyeste versjon av emnet.
