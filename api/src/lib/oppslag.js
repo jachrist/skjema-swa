@@ -522,4 +522,4 @@ async function _hentSkjematyper(filterbegrep, filterverdi) {
 }
 
 module.exports = {
-    IKKE_TILBUDT, ANSATT_PERSONFILTRE, hentDropdownVerdier };
+    IKKE_TILBUDT, ANSATT_PERSONFILTRE, hentDropdownVerdier, emneValg: _emneValg };

@@ -306,15 +306,23 @@ app.http('utsendingValider', {
                 context.log('utsending/valider: kunne ikke hente skjematype — ' + e.message);
             }
 
+            // Referanser slås opp her, når skjemaet faktisk åpnes — se
+            // lib/utsending-prefill.js. Et forhåndsutfylt nedtrekk får
+            // verdien sin blant valgene, ellers står det tomt.
+            const prefilled = await prefill.resolverPrefilled(post.Prefilled || null, (m) => context.log(m));
+            try {
+                skjematype = await prefill.sikreForhandsvalg(skjematype, prefilled);
+            } catch (e) {
+                context.log('utsending/valider: forhåndsvalgene kunne ikke legges til — ' + e.message);
+            }
+
             return {
                 jsonBody: {
                     status: 'ok',
                     skjematypeId: post.SkjematypeId,
                     mottaker: post.Mottaker,
                     innlogging: post.Innlogging === true,
-                    // Referanser slås opp her, når skjemaet faktisk åpnes —
-                    // se lib/utsending-prefill.js
-                    prefilled: await prefill.resolverPrefilled(post.Prefilled || null, (m) => context.log(m)),
+                    prefilled,
                     alleredeBesvart: !!post.SvarSkjemaId,
                     svarSkjemaId: post.SvarSkjemaId || null,
                     utloper: v.utloper,

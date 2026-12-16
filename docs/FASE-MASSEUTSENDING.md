@@ -224,6 +224,13 @@ lagres som `{1-01}`. Et Emne-felt lagrer allerede `26H|CBU1503-1`, med
 terminen, så referansen alene er nok. Håndskrevet `26H|{1-01}` eller
 `26H|CBU1503-1` godtas fortsatt, og vises i velgeren som det står.
 
+**Et forhåndsutfylt nedtrekk viser alltid verdien sin (16.12.2026).** Valgene
+i et nedtrekk med FasteData slås opp for mottakeren, og Emner med «Student =
+$upn» gir bare emnene hen tar. Nedtrekket forkaster en verdi som ikke er
+blant valgene, så feltet sto låst og tomt. `sikreForhandsvalg` i
+`lib/utsending-prefill.js` legger verdien til som et valg i valider-ruta, med
+samme tekst som datakilden Emner gir.
+
 Formen sjekkes **ved lagring** (`sjekkOppsett`, og dermed diagnosen): ett emne,
 eventuelt med termin foran, uten mellomrom. Før 16.12.2026 var oppslaget et
 fritekstfelt, og feltets ledetekst («$1-F01: Emne») ble lagret som den sto —
