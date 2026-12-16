@@ -46,8 +46,34 @@ export const PREFILL_MODUS = [
     ['', '(ikke utfylt)'],
     ['fraFelt', 'Svaret i feltet …'],
     ['tekst', 'Fast tekst'],
-    ['emnebeskrivelse', 'Emnebeskrivelse (oppslag)']
+    ['emnenavn', 'Emnenavnet til emnet i feltet …'],
+    ['emnebeskrivelse', 'Læringsutbyttet til emnet i feltet …']
 ];
+
+/** Formene som slår opp et emne. De velger et felt, ikke skriver tekst. */
+export const OPPSLAGSMODUS = new Set(['emnenavn', 'emnebeskrivelse']);
+
+/**
+ * Feltreferansen i en oppslagsverdi som editoren lagrer: «{1-01}» → «1-01».
+ * En annen form (f.eks. «26H|{1-01}», skrevet for hånd) gir null — den vises
+ * som den står, så den ikke forsvinner stille.
+ */
+export function oppslagsfelt(tekst) {
+    const m = /^\{([^{}\s]+)\}$/.exec(String(tekst ?? '').trim());
+    return m ? m[1] : null;
+}
+
+/**
+ * Ny verdi når formen byttes. Teksten følger med mellom fast tekst og et
+ * oppslag bare der den gir mening: mellom to oppslag beholdes feltet; ellers
+ * starter verdien tom, så «Evaluering av {1-01}» ikke blir et emneoppslag.
+ */
+export function byttPrefillModus(gammel, modus) {
+    if (!modus) return undefined;
+    const fra = prefillModus(gammel);
+    const beholdes = (OPPSLAGSMODUS.has(modus) && OPPSLAGSMODUS.has(fra)) || (modus === 'tekst' && fra === 'tekst');
+    return { [modus]: beholdes ? prefillVerdi(gammel) : '' };
+}
 
 /** Hvilken form en lagret forhåndsutfylling har. */
 export function prefillModus(verdi) {

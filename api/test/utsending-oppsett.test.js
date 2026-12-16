@@ -264,6 +264,16 @@ const OPPSETT = {
     sjekk('fraFelt som ikke finnes', sj({ Prefilled: { '1-01': { fraFelt: '2-01' } } }), ['Forhåndsutfylling av 1-01: feltet 2-01 finnes ikke i skjemaet']);
     sjekk('referanse i tekst som ikke finnes', sj({ Prefilled: { '1-01': { tekst: 'Om {3-04}' } } }), ['Forhåndsutfylling av 1-01: feltet 3-04 finnes ikke i skjemaet']);
     sjekk('referanse i oppslag som ikke finnes', sj({ Prefilled: { '1-01': { emnebeskrivelse: '26H|{3-04}' } } }).length, 1);
+    // Formen på et emneoppslag sjekkes ved lagring. «$1-F01: Emne» er feltets
+    // ledetekst skrevet inn for hånd (16.12.2026): den slo først feil da
+    // bestillingen ble sendt inn, med «fant ikke emne».
+    const gyldigeOppslag = ['{1-01}', `{${ID}}`, '26H|{1-01}', '26H|CBU1503-1', 'CBU1503-1', ' {1-01} '];
+    sjekk('gyldige emneoppslag', gyldigeOppslag.flatMap(v => sj({ Prefilled: { '1-03': { emnenavn: v } } })), []);
+    const ugyldigeOppslag = ['$1-F01: Emne', '', 'S1-F1: Emne', '{1-01} {1-01}', '26H|{1-01}|x', 'Emne $x'];
+    sjekk('ugyldige emneoppslag, én feil hver',
+        ugyldigeOppslag.map(v => sj({ Prefilled: { '1-03': { emnebeskrivelse: v } } }).length), ugyldigeOppslag.map(() => 1));
+    nevner('og feilen sier hva som skal velges', { feil: sj({ Prefilled: { '1-03': { emnenavn: '$1-F01: Emne' } } }) }, /«\$1-F01: Emne» er ikke et emne\. Velg feltet/);
+    sjekk('fast tekst sjekkes ikke som emne', sj({ Prefilled: { '1-03': { tekst: 'Evaluering av {1-01}' } } }), []);
     sjekk('ukjent form', /ukjent form/.test(sj({ Prefilled: { '1-01': { foo: 'x' } } })[0] || ''), true);
     sjekk('Id som nøkkel i målet', /ikke et felt i skjemaet som sendes ut/.test(sj({ Prefilled: { [ID]: 'x' } })[0] || ''), true);
     sjekk('mangler mål og mottakerfelt', uo.sjekkOppsett({}, def), ['Velg skjemaet som skal sendes ut.', 'Velg feltet som holder mottakerne.']);

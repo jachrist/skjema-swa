@@ -187,7 +187,8 @@ avsender-skjematypen). Editoren skriver den; formen er:
   "Prefilled": {                     // nøkkel = felt i MÅLskjemaet
     "1-01": { "fraFelt": "1-01" },
     "1-02": { "tekst": "Evaluering av {1-02}" },
-    "1-03": { "emnebeskrivelse": "{1-01}" }
+    "1-03": { "emnenavn": "{1-01}" },
+    "1-04": { "emnebeskrivelse": "{1-01}" }
   },
   "Purretekst": "Vi mangler fortsatt ditt svar.",
   "KanalHint": "epost"
@@ -205,8 +206,20 @@ som har kostet mest i dette repoet.
 |---|---|
 | `{ "fraFelt": "1-01" }` | svaret i et felt på avsender-skjemaet |
 | `{ "tekst": "… {1-02} …" }` | fast tekst, med feltreferanser |
-| `{ "emnebeskrivelse": "{1-01}" }` | oppslag, løses når mottakeren åpner lenka |
+| `{ "emnenavn": "{1-01}" }` | emnenavnet (`EN`) til emnet i feltet, slått opp når mottakeren åpner lenka |
+| `{ "emnebeskrivelse": "{1-01}" }` | læringsutbyttet (`LU`) til emnet i feltet, samme vei |
 | `"ren tekst"` | kortform for `{ tekst }` |
+
+**Et oppslag velger et felt, det skrives ikke.** I editoren er «Emnenavnet til
+emnet i feltet …» og «Læringsutbyttet til emnet i feltet …» en feltvelger, og
+lagres som `{1-01}`. Et Emne-felt lagrer allerede `26H|CBU1503-1`, med
+terminen, så referansen alene er nok. Håndskrevet `26H|{1-01}` eller
+`26H|CBU1503-1` godtas fortsatt, og vises i velgeren som det står.
+
+Formen sjekkes **ved lagring** (`sjekkOppsett`, og dermed diagnosen): ett emne,
+eventuelt med termin foran, uten mellomrom. Før 16.12.2026 var oppslaget et
+fritekstfelt, og feltets ledetekst («$1-F01: Emne») ble lagret som den sto —
+feilen kom først da bestillingen ble sendt inn, som «fant ikke emne».
 
 Oppslagsformen sendes videre som objekt. `POST /api/utsending` validerer den og
 lagrer **referansen**, ikke teksten: det holder radene små (`Prefilled` har en

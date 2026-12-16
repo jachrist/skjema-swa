@@ -7,7 +7,8 @@
  *
  * Men den kan også være en referanse som slås opp når mottakeren åpner lenka:
  *
- *   { "1-02": { "emnebeskrivelse": "26H|CBU1503-1" } }
+ *   { "1-02": { "emnebeskrivelse": "26H|CBU1503-1" } }   læringsutbyttet
+ *   { "1-03": { "emnenavn": "26H|CBU1503-1" } }          emnenavnet
  *
  * Da lagres bare referansen i Utsendinger-tabellen — ikke teksten. Det holder
  * radene små (Prefilled har en grense på 30 000 tegn), slipper å duplisere en
@@ -19,7 +20,13 @@
  */
 const emnerStorage = require('./emner-storage');
 
-const OPPSLAGSTYPER = ['emnebeskrivelse'];
+/**
+ * Oppslagstypene, og hvilken egenskap på emneraden (`radTilEmne` i
+ * emner-storage.js) hver av dem gir. Alle slår opp ett emne med verdien
+ * «<termin>|<EK>-<VK>», som er det et Emne-felt lagrer.
+ */
+const EMNEFELT = { emnebeskrivelse: 'LU', emnenavn: 'EN' };
+const OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn'];
 
 /** Er verdien en oppslags-referanse og ikke en ferdig tekst? */
 function erOppslag(verdi) {
@@ -34,14 +41,13 @@ const delEmneref = (ref) => emnerStorage.delEmneverdi(ref);
  * Slår opp én referanse. Returnerer { tekst } ved treff, { feil } ellers.
  */
 async function slaOpp(verdi) {
-    if (typeof verdi.emnebeskrivelse === 'string') {
-        const { termin, emneId } = delEmneref(verdi.emnebeskrivelse);
-        if (!emneId) return { feil: 'emnebeskrivelse mangler emnekode' };
-        const emne = await emnerStorage.hentEmne(termin, emneId);
-        if (!emne) return { feil: `fant ikke emne ${emneId}${termin ? ' i termin ' + termin : ''}` };
-        return { tekst: emne.LU || '' };
-    }
-    return { feil: 'ukjent oppslagstype' };
+    const type = OPPSLAGSTYPER.find(t => typeof verdi[t] === 'string');
+    if (!type) return { feil: 'ukjent oppslagstype' };
+    const { termin, emneId } = delEmneref(verdi[type]);
+    if (!emneId) return { feil: `${type} mangler emnekode` };
+    const emne = await emnerStorage.hentEmne(termin, emneId);
+    if (!emne) return { feil: `fant ikke emne ${emneId}${termin ? ' i termin ' + termin : ''}` };
+    return { tekst: emne[EMNEFELT[type]] || '' };
 }
 
 /**

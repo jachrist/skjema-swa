@@ -110,7 +110,16 @@ function settInnReferanser(mal, skjema, feil, hvor) {
 }
 
 /** Alle oppslagstypene `utsending-prefill.js` kjenner. Holdes i synk av test. */
-const OPPSLAGSTYPER = ['emnebeskrivelse'];
+const OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn'];
+
+/**
+ * Formen en oppslagsverdi må ha: ett emne, eventuelt med termin foran —
+ * «{1-01}», «26H|{1-01}» eller «26H|CBU1503-1». Ingen mellomrom, ingen
+ * ledetekst. Et Emne-felt lagrer allerede «26H|CBU1503-1», så `{1-01}` alene
+ * er det vanlige. Sjekkes ved lagring, slik at «$1-F01: Emne» stoppes i
+ * editoren og ikke først når bestillingen sendes inn (16.12.2026).
+ */
+const EMNEOPPSLAG = /^(?:[^\s|{}]+\|)?(?:\{[^\s{}]+\}|[^\s|{}$]+)$/;
 
 /**
  * Én prefill-verdi.
@@ -119,7 +128,8 @@ const OPPSLAGSTYPER = ['emnebeskrivelse'];
  *
  *   { fraFelt: "1-01" }                 svaret i et felt på avsender-skjemaet
  *   { tekst: "Evaluering {1-01}" }      fast tekst, med feltreferanser
- *   { emnebeskrivelse: "26H|{1-01}" }   oppslag, løses når mottakeren åpner
+ *   { emnebeskrivelse: "{1-01}" }       oppslag (læringsutbyttet), løses når mottakeren åpner
+ *   { emnenavn: "{1-01}" }              oppslag (emnenavnet), samme vei
  *
  * Oppslagsformen sendes videre som objekt — `POST /api/utsending` validerer
  * den og lagrer referansen, ikke teksten. Det holder radene små og gir alltid
@@ -339,6 +349,13 @@ function sjekkOppsett(oppsett, def) {
                 : undefined;
         if (mal === undefined) {
             feil.push(`Forhåndsutfylling av ${malFelt}: ukjent form. Bruk fraFelt, tekst eller en av: ${OPPSLAGSTYPER.join(', ')}`);
+            continue;
+        }
+        const oppslag = verdi && typeof verdi === 'object' && OPPSLAGSTYPER.find(t => typeof verdi[t] === 'string');
+        if (oppslag && !EMNEOPPSLAG.test(mal.trim())) {
+            feil.push(`Forhåndsutfylling av ${malFelt}: `
+                + (mal.trim() ? `«${mal}» er ikke et emne. ` : '')
+                + 'Velg feltet i bestillingen som holder emnet.');
             continue;
         }
         for (const [, ref] of mal.matchAll(/\{([^}]+)\}/g)) finnes(ref, `Forhåndsutfylling av ${malFelt}`);
