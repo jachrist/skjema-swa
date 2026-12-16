@@ -96,6 +96,13 @@ Bestillingsskjema (vanlig skjema, med emne, mottakere og datoer)
 **Batch-id-en er fast per sak og steg:** `steg-<skjematype>-<sak>-<steg>`.
 Kjøres steget på nytt, overskrives radene, og ingen får to lenker.
 
+**Hvor batch-id-en vises (16.12.2026):** under steget i saken
+(`visning.html`). Admin får en lenke til *Administrasjon → Utsendinger →
+Batch-status* med id-en fylt ut, og hjelpeteksten der beskriver formen. Står
+steget ubesvart, vises «ikke sendt ut ennå», og for admin den siste
+`utsending.steg.feil` for steget, med lenke til hendelsene for saken. Før
+dette sto id-en bare i stegets kommentar og i hendelsesloggen.
+
 **Feiler utsendingen likevel** (lagringen er nede), blir steget stående
 aktivt. Hendelsen `utsending.steg.feil` sier hvorfor, og en admin kjører det
 på nytt med `POST /api/utsending/steg` — `{ skjematypeId, skjemaId, steg }`.
@@ -196,6 +203,9 @@ masseutsending rører hverken flyt eller kode.
 * `frontend/js/utsending-steg.js` og panelet i `editor.html`
 * testene `utsending-oppsett`, `utsending-opprett`, `utsending-steg` (api og
   frontend) og utsendingsdelen av `skjematype-diagnose`
+* batch-id-en og feilen i saksvisningen, lenkene til admin: `batchIdFor` i
+  `frontend/js/utsending-steg.js` (tvilling, 16.12.2026) og testen
+  `frontend/test/utsendingslinje.test.js`
 
 **Ikke bygget:** endepunktet `utsending/fra-skjema` under. Steget gjør
 jobben, og det trengs ikke.

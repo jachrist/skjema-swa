@@ -329,6 +329,7 @@
         import { statusTekst, statusKlasse } from './js/skjemastatus.js';
         import { GRUNN_PARAM, grunnTekst } from './js/visningsgrunn.js';
         import { brukSakToken } from './js/sak-lenke.js';
+        import { erUtsendingssteg, batchIdFor } from './js/utsending-steg.js';
 
         // Lenken til skjemaoversikten er bare for admin, skjemaskapere og
         // eiere. Serveren avgjør (`serSkjemaoversikt`), ikke denne siden.
@@ -469,7 +470,7 @@
 
             // Vis behandlingsstatus hvis skjema har Behandling-array
             if (Array.isArray(skjema.Behandling) && skjema.Behandling.length > 0) {
-                innhold.appendChild(byggBehandlingVisning(skjema.Behandling));
+                innhold.appendChild(byggBehandlingVisning(skjema.Behandling, skjema));
             }
 
             // Samtalen. Widgeten avgjør selv om den skal vises — den spør
@@ -552,7 +553,7 @@
         // (lib/innsenders-leder.js), ikke «Venter».
         let skjemaAvsluttet = false;
 
-        function byggBehandlingVisning(behandling) {
+        function byggBehandlingVisning(behandling, skjema) {
             const div = document.createElement('div');
             div.className = 'seksjon';
             const h = document.createElement('h2');
@@ -607,6 +608,14 @@
                     e.style.cssText = 'width: 100%;';
                     e.innerHTML = enkeltHtml;
                     rad.appendChild(e);
+                }
+
+                // Utsendingssteget har ingen behandler. Det som er verdt å
+                // vite, er hvilken batch det ble, og hvorfor det ikke er
+                // sendt ennå (16.12.2026: batch-ID-en sto ingen steder).
+                if (erUtsendingssteg(steg)) {
+                    const u = utsendingslinje(skjema, steg);
+                    if (u) rad.appendChild(u);
                 }
 
                 // Behandlerens begrunnelse. Innsenderen så den ikke noe sted
@@ -703,6 +712,79 @@
         // Samme regel som evaluering.html og PDF-en — se
         // js/behandling-utfall.js. «Enkel heuristikk for fargekoding» sto her
         // i tre eksemplarer med ulikt innhold.
+        /**
+         * Linja under et utsendingssteg.
+         *
+         * Batch-ID-en er fast per sak og steg (`batchIdFor` i
+         * js/utsending-steg.js, tvilling av backend sin), så den kan vises
+         * uten å spørre noen. Lenkene går til admin-sider og vises bare for
+         * admin; feilen fra en mislykket utsending står i hendelsesloggen,
+         * som bare admin kan lese.
+         *
+         * Alt settes med textContent — meldingen i hendelsen kan sitere
+         * feltverdier fra saken.
+         */
+        function utsendingslinje(skjema, steg) {
+            const b = Number(steg.Beslutning || 0);
+            // 5 er «hoppet over» (lib/behandling.js): steget skulle ikke kjøre,
+            // og det finnes ingen batch.
+            if (b === 5) return null;
+            if (b === 0 && skjemaAvsluttet) return null;
+
+            const el = document.createElement('div');
+            el.style.cssText = 'width: 100%; font-size: 12px; color: var(--text-secondary); margin-top: 4px;';
+            const admin = !!bruker?.userRoles?.includes('admin');
+            const lenke = (tekst, href) => {
+                const a = document.createElement('a');
+                a.href = href;
+                a.textContent = tekst;
+                return a;
+            };
+
+            if (b !== 0) {
+                const batchId = batchIdFor(skjema, steg);
+                el.append('Utsending: batch ');
+                const kode = document.createElement('code');
+                kode.textContent = batchId;
+                el.appendChild(kode);
+                if (admin) {
+                    el.append(' · ');
+                    el.appendChild(lenke('Se batch-status', `/admin.html?batch=${encodeURIComponent(batchId)}#utsendinger`));
+                }
+                return el;
+            }
+
+            el.append('Utsending: ikke sendt ut ennå. Lenkene sendes når steget blir aktivt.');
+            if (!admin) return el;
+
+            el.append(' · ');
+            el.appendChild(lenke('Hendelser for saken',
+                `/admin.html?type=utsending.steg.feil&objekt=${encodeURIComponent(skjema.Skjema_id)}#hendelser`));
+            const feilEl = document.createElement('div');
+            feilEl.style.cssText = 'color: #ff3b30; margin-top: 2px;';
+            el.appendChild(feilEl);
+            const q = new URLSearchParams({ type: 'utsending.steg.feil', objektId: String(skjema.Skjema_id), antall: '50' });
+            api.get('/api/hendelser?' + q.toString()).then(liste => {
+                const siste = sisteUtsendingsfeil(liste, skjema, steg);
+                if (siste) feilEl.textContent = `Siste forsøk feilet ${formaterDato(siste.Tid)}: ${siste.Melding}`;
+            }).catch(e => {
+                feilEl.textContent = 'Kunne ikke lese hendelsesloggen: ' + e.message;
+            });
+            return el;
+        }
+
+        /**
+         * Den nyeste `utsending.steg.feil` for akkurat dette steget.
+         * Hendelsen har saken som ObjektId; skjematypen og steget står i
+         * Detaljer (lib/utsending-steg.js). Lista kommer nyeste først.
+         */
+        function sisteUtsendingsfeil(liste, skjema, steg) {
+            return (Array.isArray(liste) ? liste : []).find(h =>
+                h?.Type === 'utsending.steg.feil'
+                && String(h?.Detaljer?.skjematypeId) === String(skjema.Skjematype_id)
+                && String(h?.Detaljer?.steg) === String(steg.Steg)) || null;
+        }
+
         function tolkStatus(steg) {
             const b = Number(steg.Beslutning || 0);
             if (b === 0 && skjemaAvsluttet) return { tekst: 'Ikke behandlet', farge: '#8e8e93' };
