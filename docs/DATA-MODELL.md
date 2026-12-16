@@ -52,7 +52,8 @@ Alle tabeller er PK+RK-basert. Ingen indekser utover partition scan.
 - **Tekstverdi** (`["..."]`) — låses i skjemaet, og tvinges inn igjen ved
   innsending så mottakeren ikke kan endre den.
 - **Oppslags-referanse** (`{ "emnebeskrivelse": "<termin>|<EK>-<VK>" }` gir
-  læringsutbyttet `LU`, `{ "emnenavn": … }` gir emnenavnet `EN`) — bare
+  læringsutbyttet `LU`, `{ "emnenavn": … }` gir emnenavnet `EN`, `{ "emnekode": … }`
+  gir emnekoden `EK`) — bare
   referansen lagres. Teksten slås opp fra Emner-tabellen når mottakeren åpner
   lenka (`GET /api/utsending/valider`), se `lib/utsending-prefill.js`. Terminen
   er valgfri; utelates den, brukes nyeste versjon av emnet.

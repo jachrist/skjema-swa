@@ -106,7 +106,7 @@ måter:
 | 1 | **FasteData** — nedtrekk på et felt | `lib/faste-data.js` → `lib/oppslag.js` (`switch` med elleve kilder) | Tekst + Verdi, filtre per kilde |
 | 2 | **Dynamisk nedtrekk** når et annet felt endres | `POST /api/oppslag` | Samme som 1, med feltverdier |
 | 3 | **Egen felttype** | `Postnummer`, med `/api/postnumre/sok` | Søk, validering, poststed |
-| 4 | **Forhåndsutfylling** i utsendinger | `lib/utsending-prefill.js`, `OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn']` | To hardkodede oppslag på emnet (LU og EN, 16.12.2026) |
+| 4 | **Forhåndsutfylling** i utsendinger | `lib/utsending-prefill.js`, `OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn', 'emnekode']` | Tre hardkodede oppslag på emnet (LU, EN og EK, 16.12.2026) |
 | 5 | **Dynamisk rolleomfang** | `lib/omfang.js`, `{2-01}` i behandlingssteg | Klassenavn ↔ klassekode ↔ FS-nøkkel |
 | 6 | **Person fra et felt** | `lib/feltperson.js` | Kilder der Verdi er en UPN |
 | 7 | **Katalogen i editoren** | `DATAKILDER` i `frontend/editor.html` | Navn, beskrivelse, filtre — en kopi av backend, holdt lik av `datakilder-paritet.test.js` |
@@ -126,7 +126,7 @@ filtre samtidig, får dem i to kall og gir et tomt snitt uten feilmelding
 
 **En post har ingen felter, bare Tekst og Verdi.** Et skjema kan velge en
 student, men ikke vise studentens klasse ved siden av. Det er derfor
-utsendinger har hardkodede oppslagstyper (`emnebeskrivelse`, `emnenavn`), og derfor
+utsendinger har hardkodede oppslagstyper (`emnebeskrivelse`, `emnenavn`, `emnekode`), og derfor
 punktnotasjonen fra `VURDERING-ROLLER.md` ikke har noe å slå opp i.
 
 **Tilgangen er ikke definert per kilde.** Den følger av hvilken rute som

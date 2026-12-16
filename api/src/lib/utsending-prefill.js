@@ -9,6 +9,7 @@
  *
  *   { "1-02": { "emnebeskrivelse": "26H|CBU1503-1" } }   læringsutbyttet
  *   { "1-03": { "emnenavn": "26H|CBU1503-1" } }          emnenavnet
+ *   { "1-04": { "emnekode": "26H|CBU1503-1" } }          emnekoden (CBU1503)
  *
  * Da lagres bare referansen i Utsendinger-tabellen — ikke teksten. Det holder
  * radene små (Prefilled har en grense på 30 000 tegn), slipper å duplisere en
@@ -25,8 +26,8 @@ const emnerStorage = require('./emner-storage');
  * emner-storage.js) hver av dem gir. Alle slår opp ett emne med verdien
  * «<termin>|<EK>-<VK>», som er det et Emne-felt lagrer.
  */
-const EMNEFELT = { emnebeskrivelse: 'LU', emnenavn: 'EN' };
-const OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn'];
+const EMNEFELT = { emnebeskrivelse: 'LU', emnenavn: 'EN', emnekode: 'EK' };
+const OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn', 'emnekode'];
 
 /** Er verdien en oppslags-referanse og ikke en ferdig tekst? */
 function erOppslag(verdi) {
