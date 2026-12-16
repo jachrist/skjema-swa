@@ -91,4 +91,51 @@ async function resolverPrefilled(prefilled, log = () => {}) {
     return ut;
 }
 
-module.exports = { erOppslag, validerOppslag, resolverPrefilled, delEmneref };
+/**
+ * Et forhåndsutfylt nedtrekk skal vise verdien sin, også når den ikke er
+ * blant valgene mottakeren får.
+ *
+ * Valgene i et nedtrekk med FasteData slås opp for mottakeren — Emner med
+ * filteret «Student = $upn» gir bare emnene hen tar. Nedtrekket forkaster en
+ * verdi som ikke står i lista (felt-render.js, «Behold kun verdier som
+ * fortsatt finnes»), og et låst felt sto da tomt med «(Ingen alternativer)»
+ * (16.12.2026). Verdien er satt av bestilleren og tvinges inn igjen ved
+ * innsending uansett, så den legges til som et valg.
+ *
+ * Teksten til et emne er den samme som datakilden Emner gir (`emneValg` i
+ * oppslag.js). Andre verdier vises som de er.
+ *
+ * @param {object} skjematype  definisjonen, med valgene allerede fylt inn
+ * @param {object} prefilled   { "1-01": ["26H|CBU1505-1"] }, etter resolverPrefilled
+ * @returns {Promise<object>}  en ny definisjon; den gamle endres ikke
+ */
+async function sikreForhandsvalg(skjematype, prefilled) {
+    if (!skjematype || !prefilled || typeof prefilled !== 'object') return skjematype;
+    const { emneValg } = require('./oppslag');
+    const seksjoner = [];
+    for (const s of (skjematype.Seksjoner || [])) {
+        const felter = [];
+        for (const f of (s.Felter || [])) {
+            const nokkel = `${s.Seksjon_nummer}-${String(f.Nummer).padStart(2, '0')}`;
+            const sva = prefilled[nokkel];
+            if (!Array.isArray(f.Valg) || sva === undefined || sva === null) { felter.push(f); continue; }
+            const verdiAv = (v) => String(v.Verdi ?? v.Tekst);
+            const valg = [...f.Valg];
+            for (const v of (Array.isArray(sva) ? sva : [sva]).map(x => String(x ?? '')).filter(Boolean)) {
+                if (valg.some(x => verdiAv(x) === v)) continue;
+                let nytt = { Tekst: v, Verdi: v };
+                if (f.FasteData_kilde === 'Emner') {
+                    const { termin, emneId } = delEmneref(v);
+                    const emne = emneId ? await emnerStorage.hentEmne(termin, emneId).catch(() => null) : null;
+                    if (emne) nytt = { ...emneValg(emne), Verdi: v };
+                }
+                valg.push(nytt);
+            }
+            felter.push(valg.length === f.Valg.length ? f : { ...f, Valg: valg });
+        }
+        seksjoner.push({ ...s, Felter: felter });
+    }
+    return { ...skjematype, Seksjoner: seksjoner };
+}
+
+module.exports = { erOppslag, validerOppslag, resolverPrefilled, sikreForhandsvalg, delEmneref };
