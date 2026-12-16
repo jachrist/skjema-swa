@@ -46,7 +46,7 @@ const { harOtpToken, velgAuthvei, autentiserEkstern, eksternInnsenderUpn, autent
 const { erEksternInnsender } = require('../lib/innsendertype');
 const prefill = require('../lib/utsending-prefill');
 const utsendingSteg = require('../lib/utsending-steg');
-const { baseUrl } = require('../lib/utsending-jobb');
+const { baseUrl, kjorSendForfalte } = require('../lib/utsending-jobb');
 const svargrense = require('../lib/svargrense');
 const periode = require('../lib/periode');
 const sakToken = require('../lib/sak-token');
@@ -189,9 +189,12 @@ async function kjorUtsendingssteg(skjema, steg, request, context) {
     // Mangler både SWA_URL og en vert (et systemkall), er det ikke en feil.
     let basisUrl = '';
     try { basisUrl = baseUrl(request); } catch (_) { /* se over */ }
+    // Er utsendingsdatoen nådd, sender steget lenkene selv — bare denne
+    // batchen, gjennom samme jobb som timeren kjører.
+    const send = (batchId) => kjorSendForfalte({ kilde: 'steg', batchFilter: batchId, request, log });
     const ut = [];
     for (const s of steg) {
-        ut.push(await utsendingSteg.utforUtsendingssteg({ skjema, steg: s, avgjor: avgjorSomSystem(context), basisUrl, log }));
+        ut.push(await utsendingSteg.utforUtsendingssteg({ skjema, steg: s, avgjor: avgjorSomSystem(context), send, basisUrl, log }));
     }
     return ut;
 }

@@ -91,7 +91,15 @@ Bestillingsskjema (vanlig skjema, med emne, mottakere og datoer)
 | Lagring av skjematypen | Eier du målet? | `functions/skjematyper.js` |
 | «Sjekk oppsettet» | Felter finnes, mottakerfeltet er flervalg, målet finnes (gult hvis det ikke tillater ekstern tilgang), forhåndsutfylte felter finnes i målet, steget har et valg, ingen «Kan utføres når» eller flyt | `skjematype-diagnose.js` (`sjekkUtsending`), `utsending-oppsett.js` (`sjekkOppsett`) |
 | Innsending | Lar utsendingen seg gjennomføre med disse svarene — også: er noen mottakere eksterne, og tillater målet det? Hvis ikke **avvises innsendingen** med alle feilene — ikke dager senere, etter godkjenningen | `utsending-steg.js` (`sjekkVedInnsending`) |
-| Steget blir aktivt | Batchen opprettes, og steget avgjøres av systemet | `utsending-steg.js` (`utforUtsendingssteg`) |
+| Steget blir aktivt | Batchen opprettes. Er utsendingsdatoen nådd (eller ikke satt), sendes lenkene **med en gang**, bare for denne batchen. Så avgjøres steget av systemet, med en kommentar som sier om de ble sendt eller lagt klar | `utsending-steg.js` (`utforUtsendingssteg`), `kjorUtsendingssteg` i `functions/skjemaer.js` |
+
+**Steget sender selv når datoen er nådd (16.12.2026).** Før la steget bare
+lenkene klare, og jobben «Utsendinger (send forfalte)» sendte dem — én gang
+i døgnet, kl. 05:00 UTC. En bestilling godkjent kl. 10 ble dermed liggende
+til neste morgen, mens steget sto grønt med «Sendt ut». Nå kaller steget den
+samme jobben (`kjorSendForfalte` med batchen som filter). Det som ikke kommer
+ut — en flyt som feiler, mer enn 25 mottakere via Graph — tar jobben, og
+kommentaren sier «Lagt klar» med årsaken i stedet for «Sendt ut».
 
 **Batch-id-en er fast per sak og steg:** `steg-<skjematype>-<sak>-<steg>`.
 Kjøres steget på nytt, overskrives radene, og ingen får to lenker.

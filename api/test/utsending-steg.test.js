@@ -115,7 +115,38 @@ const us = require('../src/lib/utsending-steg');
         sjekk('purreteksten og sporingen', [skrevet[0].purretekst, skrevet[0].senderSkjemaId, skrevet[0].opprettetAv],
             ['Vi mangler svaret ditt.', '412', 'steg:70/412/2']);
         sjekk('avgjort med valg 1', kall.map(k => [k.skjemaId, k.steg, k.beslutning]), [['412', 2, 1]]);
-        sjekk('kommentaren sier hva som skjedde', /Sendt ut til 2 mottakere \(batch steg-70-412-2\)\. Utsending 2027-01-10, purring 2027-01-17, avsluttes 2027-01-24\./.test(kall[0].kommentar), true);
+        sjekk('fram i tid: lagt klar, ikke sendt', [res.sendt, kall[0].kommentar],
+            [0, 'Lagt klar til 2 mottakere (batch steg-70-412-2); utsendingsjobben sender lenkene på utsendingsdatoen. '
+                + 'Utsending 2027-01-10, purring 2027-01-17, avsluttes 2027-01-24.']);
+
+        // Utsendingsdatoen er nådd: steget sender selv. Jobben går én gang i
+        // døgnet, og ellers ble lenkene liggende til neste morgen (16.12.2026).
+        const NAA = Date.parse('2027-01-10T09:00:00Z');
+        const utfor = async (send) => {
+            const k = [];
+            const s = lagSak({ beslutning1: 1 });
+            const r = await us.utforUtsendingssteg({ skjema: s, steg: s.Behandling[1], send, naa: NAA,
+                avgjor: async (a) => { k.push(a); return { status: 200 }; } });
+            return { r, kommentar: k[0]?.kommentar || '' };
+        };
+        const sendtTil = [];
+        const alle = await utfor(async (b) => { sendtTil.push(b); return { utfall: 'ok', antallSendt: 2, antallKandidater: 2 }; });
+        sjekk('forfalt: sendt med en gang, bare denne batchen', [sendtTil, alle.r.sendt], [['steg-70-412-2'], 2]);
+        sjekk('og kommentaren sier sendt', alle.kommentar.startsWith('Sendt ut til 2 mottakere (batch steg-70-412-2). Utsending 2027-01-10'), true);
+        const delvis = await utfor(async () => ({ utfall: 'delvis', antallSendt: 1, antallKandidater: 2, feil: 'b@x.no: avvist' }));
+        sjekk('delvis: sier hvor mange', delvis.kommentar.startsWith('Sendt ut til 1 av 2 mottakere (batch steg-70-412-2); resten sender utsendingsjobben.'), true);
+        const flytFeil = await utfor(async () => ({ utfall: 'flyt-feilet', antallSendt: 0, antallKandidater: 2, feil: 'PA-flyt svarte HTTP 500' }));
+        sjekk('feilet: lagt klar, med årsaken, og steget er likevel ok',
+            [flytFeil.r.ok, flytFeil.kommentar.startsWith('Lagt klar til 2 mottakere (batch steg-70-412-2); utsendingsjobben sender lenkene ved neste kjøring (sending nå feilet: PA-flyt svarte HTTP 500).')],
+            [true, true]);
+        const av = await utfor(async () => ({ utfall: 'deaktivert', antallSendt: 0, antallKandidater: 2, melding: 'Varsling er slått av' }));
+        sjekk('uten feil-felt: meldingen er årsaken', /sending nå feilet: Varsling er slått av/.test(av.kommentar), true);
+        const kastet = await utfor(async () => { throw new Error('tabellen svarer ikke'); });
+        sjekk('send som kaster: steget er ok, årsaken står', [kastet.r.ok, /sending nå feilet: tabellen svarer ikke/.test(kastet.kommentar)], [true, true]);
+        let fremtid = 0;
+        await us.utforUtsendingssteg({ skjema: lagSak({ beslutning1: 1 }), steg: lagSak().Behandling[1], naa: Date.parse('2027-01-09T23:00:00Z'),
+            send: async () => { fremtid++; return {}; }, avgjor: async () => ({ status: 200 }) });
+        sjekk('dagen før utsendingsdatoen: sendes ikke', fremtid, 0);
 
         // Uten utsendingsdato: i dag, så utsendingsjobben tar den.
         skrevet = [];
@@ -182,6 +213,35 @@ const us = require('../src/lib/utsending-steg');
         sjekk('saken er ferdig', lagret.Skjema_status, 5);
         sjekk('utsendingssteget varsles ikke som et vanlig steg', varsletSteg, []);
         sjekk('egen hendelsestype', logget.some(h => h.Type === 'skjema.beslutning.utsending'), true);
+        sjekk('utsendingsdato fram i tid: ingenting sendt', lagret.Behandling[1].Kommentar?.startsWith('Lagt klar til 2'), true);
+
+        // Utsendingsdato i dag: ruta sender batchen gjennom den ekte jobben.
+        const graphEpost = require('../src/lib/graph-epost');
+        const gamleEnv = { EPOST_VEI: process.env.EPOST_VEI, EPOST_AVSENDER: process.env.EPOST_AVSENDER, SWA_URL: process.env.SWA_URL };
+        Object.assign(process.env, { EPOST_VEI: 'graph', EPOST_AVSENDER: 'skjema@x.no', SWA_URL: 'https://dev.example' });
+        const iDag = new Date().toISOString().slice(0, 10);
+        lagret = lagSak({ datoer: [iDag, '', ''] });
+        skrevet = [];
+        const ekteListe = utsendingStorage.listForfalteUtsendinger, ekteMarker = utsendingStorage.markerSendt, ekteSend = graphEpost.sendEnEpost;
+        utsendingStorage.listForfalteUtsendinger = async () => skrevet.map(r => ({ BatchId: r.batchId, Mottaker: r.mottaker,
+            SkjematypeId: r.skjematypeId, Jti: r.jti, Opprettet: new Date().toISOString(), Utsendingsdato: r.utsendingsdato }))
+            .concat([{ BatchId: 'en-annen', Mottaker: 'x@x.no', SkjematypeId: '71', Jti: 'j' }]);
+        const epostTil = [], markert = [];
+        graphEpost.sendEnEpost = async (e) => { epostTil.push(e.til[0].epost); return { status: 'ok' }; };
+        utsendingStorage.markerSendt = async (b, m) => { markert.push(`${b}/${m}`); };
+        try {
+            await ruten({
+                params: { skjematypeId: '70', skjemaId: '412' },
+                headers: { get: (n) => (n.toLowerCase() === 'x-ms-client-principal' ? principal : null) },
+                json: async () => ({ steg: 1, beslutning: 1 })
+            }, { log: () => {} });
+        } finally {
+            utsendingStorage.listForfalteUtsendinger = ekteListe; utsendingStorage.markerSendt = ekteMarker; graphEpost.sendEnEpost = ekteSend;
+            for (const [k, v] of Object.entries(gamleEnv)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+        }
+        sjekk('i dag: e-post til mottakerne i batchen, ikke andre', epostTil, ['a@x.no', 'b@x.no']);
+        sjekk('og de er markert sendt', markert, ['steg-70-412-2/a@x.no', 'steg-70-412-2/b@x.no']);
+        sjekk('kommentaren sier sendt', lagret.Behandling[1].Kommentar?.startsWith('Sendt ut til 2 mottakere'), true);
 
         // ---------- 5. systemet kan ikke velge noe annet ----------
         lagret = lagSak({ beslutning1: 1 });

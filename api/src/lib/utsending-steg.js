@@ -74,8 +74,8 @@ function stegnavn(steg) {
  * Bestillingen steget vil sende, sjekket mot de samme reglene som
  * `POST /api/utsending`. Skriver ingenting.
  *
- * Uten utsendingsdato settes dagens dato: steget er hele bestillingen, og
- * ingen andre sender lenkene. Utsendingsjobben tar dem ved neste kjøring.
+ * Uten utsendingsdato settes nå: steget er hele bestillingen, og ingen andre
+ * sender lenkene. Steget sender dem selv (se `send` i utforUtsendingssteg).
  *
  * @returns {{ feil: string[], advarsler: string[], data: object|null }}
  */
@@ -123,10 +123,15 @@ async function sjekkVedInnsending(skjema) {
  * @param {object}   a.steg      utsendingssteget (fra saken)
  * @param {Function} a.avgjor    ({ skjematypeId, skjemaId, steg, beslutning, kommentar }) → svar fra beslutningsruten
  * @param {string}   a.basisUrl  bare for lenkene i svaret; utsendingsjobben bygger sine egne
- * @returns {Promise<{ ok: boolean, batchId?: string, antall?: number, feil: string[] }>}
+ * @param {Function} [a.send]    (batchId) → svaret fra `kjorSendForfalte`. Er
+ *   utsendingsdatoen nådd, sendes lenkene med en gang. Utsendingsjobben går
+ *   én gang i døgnet (05:00 UTC), og uten dette ble en bestilling sendt inn
+ *   kl. 10 liggende til neste morgen, med steget grønt og «Sendt ut» i
+ *   kommentaren (16.12.2026). Det som ikke kom ut, tar jobben.
+ * @returns {Promise<{ ok: boolean, batchId?: string, antall?: number, sendt?: number, feil: string[] }>}
  *   Kaster aldri.
  */
-async function utforUtsendingssteg({ skjema, steg, avgjor, basisUrl = '', log = () => {}, naa = Date.now() }) {
+async function utforUtsendingssteg({ skjema, steg, avgjor, send = null, basisUrl = '', log = () => {}, naa = Date.now() }) {
     const hvor = `${skjema?.Skjematype_id}/${skjema?.Skjema_id} steg ${steg?.Steg}`;
     const feilet = (feil) => {
         log(`utsendingssteg ${hvor}: FEILET — ${feil.join('; ')}`);
@@ -150,7 +155,17 @@ async function utforUtsendingssteg({ skjema, steg, avgjor, basisUrl = '', log = 
         });
         const antall = svar.lenker.length;
         const p = svar.planlagt;
-        const kommentar = `Sendt ut til ${antall} mottaker${antall === 1 ? '' : 'e'} (batch ${svar.batchId}). `
+        const forfalt = p.utsendingsdato <= new Date(naa).toISOString();
+        const sending = forfalt && send ? await sendNaa(send, svar.batchId, log) : null;
+        const sendt = sending?.sendt ?? 0;
+        const flertall = (n) => `${n} mottaker${n === 1 ? '' : 'e'}`;
+        const kommentar = (sending && sendt >= antall
+            ? `Sendt ut til ${flertall(antall)} (batch ${svar.batchId}). `
+            : sending && sendt > 0
+                ? `Sendt ut til ${sendt} av ${flertall(antall)} (batch ${svar.batchId}); resten sender utsendingsjobben. `
+                : `Lagt klar til ${flertall(antall)} (batch ${svar.batchId}); utsendingsjobben sender lenkene `
+                    + (forfalt ? 'ved neste kjøring' : 'på utsendingsdatoen')
+                    + (sending?.feil ? ` (sending nå feilet: ${sending.feil})` : '') + '. ')
             + `Utsending ${p.utsendingsdato.slice(0, 10)}`
             + (p.purredato ? `, purring ${p.purredato.slice(0, 10)}` : '')
             + (p.avslutningsdato ? `, avsluttes ${p.avslutningsdato.slice(0, 10)}` : '') + '.'
@@ -164,10 +179,27 @@ async function utforUtsendingssteg({ skjema, steg, avgjor, basisUrl = '', log = 
             return feilet([`batchen ${svar.batchId} er opprettet, men steget ble ikke avgjort: `
                 + `${b.status} ${b.jsonBody?.melding || ''}`.trim()]);
         }
-        log(`utsendingssteg ${hvor}: ${antall} mottakere, batch ${svar.batchId}`);
-        return { ok: true, batchId: svar.batchId, antall, feil: [] };
+        log(`utsendingssteg ${hvor}: ${antall} mottakere, ${sendt} sendt nå, batch ${svar.batchId}`);
+        return { ok: true, batchId: svar.batchId, antall, sendt, feil: [] };
     } catch (e) {
         return feilet([String(e.message || e)]);
+    }
+}
+
+/**
+ * Send en nyopprettet batch nå. Kaster aldri: batchen er opprettet, og det
+ * som ikke kommer ut, tar utsendingsjobben. Feilen står i svaret, så
+ * kommentaren kan si hvorfor.
+ */
+async function sendNaa(send, batchId, log) {
+    try {
+        const r = await send(batchId);
+        const sendt = Number(r?.antallSendt) || 0;
+        const feil = r?.feil || (sendt === 0 ? (r?.melding || r?.utfall || 'ukjent utfall') : '');
+        return { sendt, feil: String(feil || '').slice(0, 200) };
+    } catch (e) {
+        log(`utsendingssteg: sending av ${batchId} feilet: ${e.message}`);
+        return { sendt: 0, feil: String(e.message || e).slice(0, 200) };
     }
 }
 
