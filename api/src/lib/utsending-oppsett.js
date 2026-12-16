@@ -130,7 +130,7 @@ const EMNEOPPSLAG = /^(?:[^\s|{}]+\|)?(?:\{[^\s{}]+\}|[^\s|{}$]+)$/;
  *   { tekst: "Evaluering {1-01}" }      fast tekst, med feltreferanser
  *   { emnebeskrivelse: "{1-01}" }       oppslag (læringsutbyttet), løses når mottakeren åpner
  *   { emnenavn: "{1-01}" }              oppslag (emnenavnet), samme vei
- *   { emnekode: "{1-01}" }              oppslag (emnekoden, uten termin og versjon)
+ *   { emnekode: "{1-01}" }              oppslag (emnekoden, «BAING100-1 (26 høst)»)
  *
  * Oppslagsformen sendes videre som objekt — `POST /api/utsending` validerer
  * den og lagrer referansen, ikke teksten. Det holder radene små og gir alltid

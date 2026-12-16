@@ -38,6 +38,16 @@ function nesteTermin(t) {
     return { arstall: t.arstall + 1, betegnelse: 'VÅR', kort: kortKode(t.arstall + 1, 'VÅR') };
 }
 
+/**
+ * Kort termin-kode som tekst: «26H» → «26 høst», «26V» → «26 vår». En kode i
+ * en annen form gis tilbake som den er, så ingenting forsvinner i visningen.
+ */
+function terminTekst(kort) {
+    const m = /^(\d{2})([VH])$/i.exec(String(kort ?? '').trim());
+    if (!m) return String(kort ?? '').trim();
+    return `${m[1]} ${m[2].toUpperCase() === 'V' ? 'vår' : 'høst'}`;
+}
+
 function aktiveTerminer(dato = new Date()) {
     const naa = inneverende(dato);
     return [forrigeTermin(naa), naa, nesteTermin(naa)];
@@ -49,5 +59,6 @@ module.exports = {
     nesteTermin,
     aktiveTerminer,
     kortKode,
+    terminTekst,
     BETEGNELSER
 };

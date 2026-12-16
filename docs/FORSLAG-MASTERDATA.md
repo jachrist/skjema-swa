@@ -106,7 +106,7 @@ måter:
 | 1 | **FasteData** — nedtrekk på et felt | `lib/faste-data.js` → `lib/oppslag.js` (`switch` med elleve kilder) | Tekst + Verdi, filtre per kilde |
 | 2 | **Dynamisk nedtrekk** når et annet felt endres | `POST /api/oppslag` | Samme som 1, med feltverdier |
 | 3 | **Egen felttype** | `Postnummer`, med `/api/postnumre/sok` | Søk, validering, poststed |
-| 4 | **Forhåndsutfylling** i utsendinger | `lib/utsending-prefill.js`, `OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn', 'emnekode']` | Tre hardkodede oppslag på emnet (LU, EN og EK, 16.12.2026) |
+| 4 | **Forhåndsutfylling** i utsendinger | `lib/utsending-prefill.js`, `OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn', 'emnekode']` | Tre hardkodede oppslag på emnet (LU, EN og «EK-VK (termin)», 16.12.2026) |
 | 5 | **Dynamisk rolleomfang** | `lib/omfang.js`, `{2-01}` i behandlingssteg | Klassenavn ↔ klassekode ↔ FS-nøkkel |
 | 6 | **Person fra et felt** | `lib/feltperson.js` | Kilder der Verdi er en UPN |
 | 7 | **Katalogen i editoren** | `DATAKILDER` i `frontend/editor.html` | Navn, beskrivelse, filtre — en kopi av backend, holdt lik av `datakilder-paritet.test.js` |

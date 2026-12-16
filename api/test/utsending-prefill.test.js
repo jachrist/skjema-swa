@@ -39,7 +39,10 @@ const prefill = require('../src/lib/utsending-prefill');
         '1-04': { emnekode: '26H|CBU1505-1' }
     });
     sjekk('emnenavn gir EN, emnebeskrivelse LU, emnekode EK; tekst røres ikke', ut,
-        { '1-01': ['Ledelse i praksis'], '1-02': ['Studenten kan lede.'], '1-03': ['fast'], '1-04': ['CBU1505'] });
+        { '1-01': ['Ledelse i praksis'], '1-02': ['Studenten kan lede.'], '1-03': ['fast'], '1-04': ['CBU1505-1 (26 høst)'] });
+    const { terminTekst } = require('../src/lib/terminer');
+    sjekk('terminen som tekst', ['26H', '27v', ' 26V ', 'H26', '', null].map(terminTekst),
+        ['26 høst', '27 vår', '26 vår', 'H26', '', '']);
     sjekk('terminen og emnet slås opp hver for seg', kall[0], '26H|CBU1505-1');
 
     sjekk('alle tre er oppslag', [{ emnenavn: 'x' }, { emnebeskrivelse: 'x' }, { emnekode: 'x' }, { tekst: 'x' }, ['x']].map(prefill.erOppslag),

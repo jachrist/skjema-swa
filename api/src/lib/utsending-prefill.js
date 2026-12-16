@@ -9,7 +9,7 @@
  *
  *   { "1-02": { "emnebeskrivelse": "26H|CBU1503-1" } }   læringsutbyttet
  *   { "1-03": { "emnenavn": "26H|CBU1503-1" } }          emnenavnet
- *   { "1-04": { "emnekode": "26H|CBU1503-1" } }          emnekoden (CBU1503)
+ *   { "1-04": { "emnekode": "26H|CBU1503-1" } }          «CBU1503-1 (26 høst)»
  *
  * Da lagres bare referansen i Utsendinger-tabellen — ikke teksten. Det holder
  * radene små (Prefilled har en grense på 30 000 tegn), slipper å duplisere en
@@ -20,13 +20,20 @@
  * emnekoden oppdages der og da — ikke som et tomt felt hos 200 mottakere.
  */
 const emnerStorage = require('./emner-storage');
+const { terminTekst } = require('./terminer');
 
 /**
  * Oppslagstypene, og hvilken egenskap på emneraden (`radTilEmne` i
  * emner-storage.js) hver av dem gir. Alle slår opp ett emne med verdien
  * «<termin>|<EK>-<VK>», som er det et Emne-felt lagrer.
  */
-const EMNEFELT = { emnebeskrivelse: 'LU', emnenavn: 'EN', emnekode: 'EK' };
+const EMNEFELT = {
+    emnebeskrivelse: (e) => e.LU,
+    emnenavn: (e) => e.EN,
+    // Kode, versjon og termin — «BAING100-1 (26 høst)». Det er det svaret
+    // lagres som, så terminen og versjonen skal ikke gå tapt (16.12.2026).
+    emnekode: (e) => `${e.EK}-${e.VK}` + (e.Termin ? ` (${terminTekst(e.Termin)})` : '')
+};
 const OPPSLAGSTYPER = ['emnebeskrivelse', 'emnenavn', 'emnekode'];
 
 /** Er verdien en oppslags-referanse og ikke en ferdig tekst? */
@@ -48,7 +55,7 @@ async function slaOpp(verdi) {
     if (!emneId) return { feil: `${type} mangler emnekode` };
     const emne = await emnerStorage.hentEmne(termin, emneId);
     if (!emne) return { feil: `fant ikke emne ${emneId}${termin ? ' i termin ' + termin : ''}` };
-    return { tekst: emne[EMNEFELT[type]] || '' };
+    return { tekst: EMNEFELT[type](emne) || '' };
 }
 
 /**
