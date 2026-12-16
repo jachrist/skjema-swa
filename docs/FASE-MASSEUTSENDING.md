@@ -132,7 +132,7 @@ gjøre alle til eksterne.
 
 | | Innlogget mottaker | Ekstern mottaker |
 |---|---|---|
-| Lenka | Krever innlogging **som mottakeren** (`innloggetMottaker` i `utsending-token.js`). En videresendt lenke gir 403 | Tokenet er nok |
+| Lenka | Krever innlogging **som mottakeren** (`innloggetMottaker` i `utsending-token.js`). En videresendt lenke gir 403, med knappen «Logg inn med en annen konto» (`byttKonto` i `js/auth.js`: ut, inn med kontovalg, tilbake til lenka). Innloggingen i Outlook gjelder ikke appen, som har sin egen økt | Tokenet er nok |
 | Svaret | En vanlig innsending: navn slås opp, Innsenderdata fylles, lederen finnes, kvittering og «Mine skjema» | Som før: takkemelding, sak-token |
 | Merket på saken | `Utsending_BatchId` og `Utsending_Innlogget: true` | `Utsending_BatchId` |
 | E-posten | Sier at man logger inn med jobb- eller studentkontoen | Som før |

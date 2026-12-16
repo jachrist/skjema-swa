@@ -413,7 +413,7 @@
     <script type="module">
         import { CONFIG } from './js/config.js';
         import { api } from './js/api-client.js';
-        import { hentInnloggetBruker, styrOversiktslenker } from './js/auth.js';
+        import { hentInnloggetBruker, styrOversiktslenker, byttKonto } from './js/auth.js';
         import { byggEditWidget, hentSvarFraDom, svarTekstFor, valider, escapeHtml, preSubmitOpplasting, samleSeksjonerFraDom, renderTekst, renderTekstInline, byggSvarOppslag } from './js/felt-render.js';
         import { evaluerVilkar } from './js/vilkar.js';
         import { svarNokler } from './js/faste-data-ref.js';
@@ -666,8 +666,19 @@
                 // Ingen av dem er en ødelagt lenke. (401 «logg inn» håndteres
                 // av api-client, som sender til innloggingen og tilbake.)
                 if (e.status === 410 || e.status === 403) {
-                    document.getElementById('innhold').className = 'status-melding info';
-                    document.getElementById('innhold').textContent = e.message;
+                    const innhold = document.getElementById('innhold');
+                    innhold.className = 'status-melding info';
+                    innhold.textContent = e.message;
+                    document.getElementById('tittel').textContent = e.status === 410 ? 'Fristen er ute' : 'Lenka er til en annen';
+                    // Feil konto: én knapp for å bytte, og tilbake til lenka.
+                    if (e.status === 403) {
+                        const knapp = document.createElement('button');
+                        knapp.className = 'knapp';
+                        knapp.style.cssText = 'display: block; margin: 14px auto 0;';
+                        knapp.textContent = 'Logg inn med en annen konto';
+                        knapp.addEventListener('click', () => byttKonto());
+                        innhold.appendChild(knapp);
+                    }
                     return;
                 }
                 visFeil('Ugyldig eller utløpt lenke: ' + e.message);

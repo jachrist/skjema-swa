@@ -22,6 +22,20 @@ export function logUt(redirectTo = '/') {
 }
 
 /**
+ * Logg ut, logg inn igjen, og kom tilbake hit.
+ *
+ * For en utsendingslenke til en innlogget mottaker, åpnet i en nettleser som
+ * alt er logget inn i appen som en annen (16.12.2026: en InPrivate-økt som var
+ * logget inn som admin, mens mottakerens e-post var åpen i Outlook ved siden
+ * av). Innloggingen i Outlook gjelder ikke appen; appen har sin egen økt.
+ * Innloggingssiden viser kontovalget (`prompt=select_account` i
+ * staticwebapp.config), så mottakeren kan velge riktig konto.
+ */
+export function byttKonto(tilbakeTil = window.location.pathname + window.location.search) {
+    logUt(`/.auth/login/aad?post_login_redirect_uri=${encodeURIComponent(tilbakeTil)}`);
+}
+
+/**
  * Skjul lenken til skjemaoversikten for dem som ikke skal se den.
  *
  * Lenken går til «Velg skjema» og skal bare vises for admin, skjemaskapere og
