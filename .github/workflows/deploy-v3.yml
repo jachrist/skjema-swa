@@ -253,6 +253,12 @@ jobs:
             fi
             sleep 15
           done
+          # Frontenden er ute, men API-et svarer 500 uten commit: /api/ping kan
+          # ikke feile selv, så det er overgangen fra SWA til Function App-en.
+          # Målt i dev 16.12.2026, rettet med en ny lenking.
+          if treff "$F" && [ "$MED_API" = "true" ] && [ "$A" = "HTTP 500 uten commit i svaret" ]; then
+            echo "::error::Frontenden kjører $KORT, men /api/ping gir 500 gjennom SWA-en. Ping kan ikke feile selv, så SWA får ikke svar fra Function App-en. Svarer Function App-en 401 når den kalles direkte, er det koblingen: lenk på nytt (kapittel 5.4 i docs/KOKEBOK-PROD-V3.md)."
+          fi
           echo "::error::Utrullingen ble rapportert vellykket, men $MAAL melder frontend '${F:-(intet svar)}'$( [ "$MED_API" = "true" ] && echo " og API '${A:-(intet svar)}'"), ikke '$KORT'."
           echo "### IKKE verifisert — frontend \`${F:-ukjent}\`$( [ "$MED_API" = "true" ] && echo ", API \`${A:-ukjent}\`"), forventet \`$KORT\`" >> $GITHUB_STEP_SUMMARY
           exit 1
