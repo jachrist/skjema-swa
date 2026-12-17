@@ -144,6 +144,12 @@
             ]
         },
         {
+            "route": "/masterdata-demo.html",
+            "allowedRoles": [
+                "admin"
+            ]
+        },
+        {
             "route": "/migrer.html",
             "allowedRoles": [
                 "admin"

@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Masterdatakatalog</title>
+    <script>
+        (function() {
+            const t = localStorage.getItem('theme');
+            if (t === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+        })();
+    </script>
+    <!--
+        Demonstrator for masterdatakatalogen (17.12.2026), bare admin.
+        docs/FORSLAG-MASTERDATAKATALOG.md.
+
+        Viser katalogen (lib/masterdata-katalog.js) og lar admin prøve
+        uttrykksspråket (lib/masterdata-uttrykk.js) mot de ekte dataene via
+        POST /api/masterdata-demo/finn. Ingen skjema leser katalogen ennå.
+    -->
+    <style>
+        :root {
+            --bg-page: #e8edf2;
+            --bg-container: rgba(255, 255, 255, 0.72);
+            --bg-section: rgba(255, 255, 255, 0.55);
+            --bg-input: rgba(255, 255, 255, 0.7);
+            --text-primary: #1c1c1e;
+            --text-secondary: #6e6e73;
+            --border-color: rgba(0, 0, 0, 0.08);
+            --shadow: 0 4px 30px rgba(0, 0, 0, 0.06);
+            --shadow-sm: 0 1px 6px rgba(0, 0, 0, 0.04);
+            --accent: #0a84ff;
+            --accent-light: rgba(10, 132, 255, 0.12);
+            --success: #248a3d;
+            --success-light: rgba(52, 199, 89, 0.15);
+            --warning: #b25000;
+            --warning-light: rgba(255, 149, 0, 0.15);
+            --danger: #d70015;
+            --danger-light: rgba(255, 59, 48, 0.12);
+            --glass-blur: blur(20px);
+            --radius-sm: 10px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --radius-xl: 24px;
+        }
+        [data-theme="dark"] {
+            --bg-page: #0d1117;
+            --bg-container: rgba(30, 35, 45, 0.72);
+            --bg-section: rgba(40, 45, 60, 0.55);
+            --bg-input: rgba(50, 55, 70, 0.6);
+            --text-primary: #f0f0f5;
+            --text-secondary: #8e8e93;
+            --border-color: rgba(255, 255, 255, 0.08);
+            --shadow: 0 4px 30px rgba(0, 0, 0, 0.2);
+            --accent-light: rgba(10, 132, 255, 0.2);
+            --success: #34c759;
+            --warning: #ff9f0a;
+            --danger: #ff453a;
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-page);
+            color: var(--text-primary);
+            margin: 0; padding: 24px;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+        }
+        @media (max-width: 600px) { body { padding: 12px; } .container { padding: 18px !important; } }
+        .theme-toggle {
+            position: fixed; top: 16px; right: 20px;
+            background: var(--bg-container); border: 1px solid var(--border-color);
+            border-radius: 50%; width: 40px; height: 40px;
+            cursor: pointer; font-size: 18px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .container {
+            max-width: 900px; margin: 0 auto;
+            background: var(--bg-container);
+            backdrop-filter: var(--glass-blur);
+            padding: 36px; border-radius: var(--radius-xl);
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+        .topp {
+            display: flex; align-items: center; justify-content: space-between; gap: 16px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 12px; margin-bottom: 8px;
+        }
+        .topprad {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 12px; margin-bottom: 10px; flex-wrap: wrap;
+        }
+        .tilbake-lenke { color: var(--accent); text-decoration: none; font-size: 13px; }
+        .tilbake-lenke:hover { text-decoration: underline; }
+        .tittelrad { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; }
+        h1 { font-size: 1.8em; margin: 0; flex: 1; font-weight: 700; letter-spacing: -0.02em; }
+        h2 { font-size: 1.2em; margin: 0 0 6px; }
+        h3 { font-size: 14px; margin: 0; }
+        .brukerinfo { min-width: 0; overflow-wrap: anywhere; display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--text-secondary); }
+        .brukerinfo .upn { font-weight: 500; color: var(--text-primary); }
+        .link-knapp {
+            background: none; border: 0; color: var(--accent);
+            font-size: 13px; cursor: pointer; padding: 4px 8px; border-radius: 6px;
+        }
+        .link-knapp:hover { background: var(--accent-light); }
+        .undertittel { color: var(--text-secondary); font-size: 14px; margin: 16px 0 16px; }
+
+        .status-melding {
+            padding: 14px; border-radius: var(--radius-md);
+            background: var(--bg-section); color: var(--text-secondary);
+            text-align: center; font-size: 14px; margin-bottom: 12px;
+        }
+        .status-melding.feil { color: var(--danger); background: var(--danger-light); }
+
+        .knapp {
+            display: inline-flex; align-items: center; gap: 6px;
+            border: 1px solid var(--accent); border-radius: var(--radius-sm);
+            padding: 7px 14px; font-size: 13px; font-weight: 600;
+            cursor: pointer; text-decoration: none;
+            background: transparent; color: var(--accent);
+        }
+        .knapp:hover { background: var(--accent-light); }
+        .knapp.primær { background: var(--accent); color: white; }
+        .knapp.primær:hover { filter: brightness(1.1); }
+        .knapp.danger { border-color: var(--danger); color: var(--danger); }
+        .knapp.danger:hover { background: var(--danger-light); }
+        .knapp.mini { padding: 3px 8px; font-size: 12px; font-weight: 500; }
+        .knapp-rad { display: flex; gap: 8px; flex-wrap: wrap; }
+
+        .banner { padding: 10px 14px; margin-bottom: 12px; border-radius: 8px; font-size: 13px; line-height: 1.5; }
+        .banner.info { background: var(--accent-light); color: var(--accent); }
+        .banner.suksess { background: var(--success-light); color: var(--success); }
+        .banner.advarsel { background: var(--warning-light); color: var(--warning); }
+        .banner.feil { background: var(--danger-light); color: var(--danger); }
+        .laster { color: var(--text-secondary); font-size: 13px; }
+
+        .panel {
+            background: var(--bg-section); border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg); padding: 18px 20px; margin-bottom: 16px;
+            box-shadow: var(--shadow-sm);
+        }
+        .meta { color: var(--text-secondary); font-size: 12.5px; }
+        .meta ul { margin: 4px 0 0; padding-left: 20px; }
+        .omfang {
+            border-top: 1px solid var(--border-color);
+            padding-top: 10px; margin-top: 12px;
+        }
+        .omfang-topp { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+        table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+        th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--border-color); vertical-align: middle; }
+        th { font-size: 11.5px; color: var(--text-secondary); font-weight: 600; }
+        td.upn { overflow-wrap: anywhere; }
+        .kilde { font-size: 11px; color: var(--text-secondary); }
+        .ny-rad { display: grid; grid-template-columns: 1fr 1.4fr 1fr 1fr auto; gap: 6px; margin-top: 12px; }
+        @media (max-width: 700px) { .ny-rad { grid-template-columns: 1fr; } }
+        input[type="text"], input[type="email"] {
+            width: 100%; padding: 7px 10px; font-size: 13px;
+            border: 1px solid var(--border-color); border-radius: 8px;
+            background: var(--bg-input); color: var(--text-primary);
+        }
+        input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+        [hidden] { display: none !important; }
+        .knapp:disabled { opacity: 0.45; cursor: default; filter: none; }
+        /* Demonstratoren */
+        .typer { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 10px 0; }
+        .typekort {
+            text-align: left; border: 1px solid var(--border-color); border-radius: var(--radius-md);
+            background: var(--bg-input); color: var(--text-primary); padding: 10px 12px; cursor: pointer; font-size: 13px;
+        }
+        .typekort.valgt { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-light); }
+        .typekort .navn { font-weight: 600; font-family: ui-monospace, Menlo, monospace; }
+        .typekort .kilde { display: block; }
+        code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+        .merke { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: 11px; background: var(--accent-light); color: var(--accent); margin-right: 4px; }
+        .merke.ID, .merke.PERSON { background: var(--warning-light); color: var(--warning); }
+        .rad2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        @media (max-width: 700px) { .rad2 { grid-template-columns: 1fr; } }
+        label.felt { display: block; font-size: 12px; font-weight: 600; color: var(--text-secondary); margin: 10px 0 3px; }
+        textarea, select {
+            width: 100%; padding: 7px 10px; font-size: 13px;
+            border: 1px solid var(--border-color); border-radius: 8px;
+            background: var(--bg-input); color: var(--text-primary);
+        }
+        textarea { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; min-height: 64px; resize: vertical; }
+        .skjemafelt-rad { display: grid; grid-template-columns: 90px 1fr 120px auto; gap: 6px; margin-top: 6px; }
+        @media (max-width: 700px) { .skjemafelt-rad { grid-template-columns: 1fr; } }
+        .eksempler { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+        .eksempel-idag { font-size: 12px; color: var(--text-secondary); margin-top: 6px; }
+        .tabell-rull { overflow-x: auto; max-height: 420px; overflow-y: auto; }
+        details summary { cursor: pointer; font-size: 13px; color: var(--accent); }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" id="theme-btn">🌙</button>
+
+    <div class="container">
+        <div class="topprad">
+            <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+                <a class="tilbake-lenke" href="/admin.html">← Administrasjon</a>
+            </div>
+            <div class="brukerinfo">
+                <span class="upn" id="upn">…</span>
+                <button class="link-knapp" onclick="logUt()">Logg ut</button>
+            </div>
+        </div>
+        <div class="topp">
+            <div class="tittelrad"><h1>Masterdatakatalog</h1></div>
+            <div id="systemmerke-plass"></div>
+        </div>
+
+        <div class="banner advarsel" style="margin-top: 14px;">
+            <strong>Demonstrator.</strong> Ingen skjema bruker katalogen ennå — FasteData og nedtrekkene går som før.
+            Her kan du prøve ett uttrykksspråk for alle masterdatatyper mot de ekte dataene i miljøet.
+            Forslaget står i <code>docs/FORSLAG-MASTERDATAKATALOG.md</code>.
+        </div>
+
+        <div id="status" class="status-melding">Laster katalogen…</div>
+
+        <div class="panel" id="katalog-panel" hidden>
+            <h2>Katalogen</h2>
+            <div class="meta">Én oppføring per type. Velg en type for å se feltene og prøve filtre på den.</div>
+            <div id="katalog-feil"></div>
+            <div class="typer" id="typer"></div>
+            <div id="typedetalj"></div>
+        </div>
+
+        <div class="panel" id="prove-panel" hidden>
+            <h2>Prøv et filter</h2>
+            <div class="meta">
+                Felt på posten skrives rett fram (<code>Emnekode</code>, <code>AvdelingObjid.Navn</code>).
+                <code>$bruker</code> er den innloggede, <code>{1-01}</code> er verdien i et skjemafelt.
+                Operatorer: <code>= != &lt; &lt;= &gt; &gt;= inneholder starter</code>, med <code>og</code>,
+                <code>eller</code>, <code>ikke</code> og parenteser.
+            </div>
+
+            <label class="felt">Eksempler</label>
+            <div class="eksempler" id="eksempler"></div>
+            <div class="eksempel-idag" id="eksempel-idag"></div>
+
+            <div class="rad2">
+                <div>
+                    <label class="felt" for="type">Type</label>
+                    <select id="type"></select>
+                </div>
+                <div>
+                    <label class="felt" for="seer">Hvem ser på</label>
+                    <select id="seer">
+                        <option value="admin">Admin (alle felt)</option>
+                        <option value="innlogget">Innlogget skjema</option>
+                        <option value="anonym">Åpent skjema eller utsendingslenke</option>
+                    </select>
+                </div>
+            </div>
+
+            <label class="felt" for="filter">Filter</label>
+            <textarea id="filter" spellcheck="false" placeholder='Termin = "26H" og Laerere = $bruker'></textarea>
+
+            <label class="felt" for="mal">Visning (tom = typens standardvisning)</label>
+            <input type="text" id="mal" spellcheck="false">
+
+            <div class="rad2">
+                <div>
+                    <label class="felt" for="bruker">$bruker (tom = deg)</label>
+                    <input type="email" id="bruker" placeholder="navn@mil.no">
+                </div>
+                <div>
+                    <label class="felt" for="maks">Vis inntil</label>
+                    <input type="text" id="maks" value="50" inputmode="numeric">
+                </div>
+            </div>
+
+            <label class="felt">Skjemafelt (simulert utfylling)</label>
+            <div id="skjemafelt"></div>
+            <button class="knapp mini" style="margin-top: 6px;" onclick="leggTilSkjemafelt()">+ Skjemafelt</button>
+
+            <div class="knapp-rad" style="margin-top: 14px;">
+                <button class="knapp primær" id="kjor-knapp" onclick="kjor()">Kjør</button>
+            </div>
+        </div>
+
+        <div class="panel" id="resultat-panel" hidden>
+            <h2>Resultat</h2>
+            <div id="resultat-feil"></div>
+            <div class="meta" id="resultat-meta"></div>
+            <div id="resultat-innhold" hidden>
+                <label class="felt" for="forhandsvisning">Slik ser nedtrekket ut</label>
+                <select id="forhandsvisning"></select>
+                <details style="margin-top: 12px;" open>
+                    <summary>Postene</summary>
+                    <div class="tabell-rull" id="resultat-tabell"></div>
+                </details>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { CONFIG } from './js/config.js';
+        import { api } from './js/api-client.js';
+        import { hentInnloggetBruker, logUt as authLogUt } from './js/auth.js';
+        import { escapeHtml } from './js/escape.js';
+
+        window.toggleTheme = () => {
+            const root = document.documentElement;
+            const ny = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+            root.setAttribute('data-theme', ny);
+            localStorage.setItem('theme', ny);
+            document.getElementById('theme-btn').textContent = ny === 'dark' ? '☀️' : '🌙';
+        };
+        document.getElementById('theme-btn').textContent =
+            document.documentElement.getAttribute('data-theme') === 'dark' ? '☀️' : '🌙';
+        window.logUt = () => authLogUt('/');
+
+        const $ = (id) => document.getElementById(id);
+        let katalog = [];
+
+        /**
+         * Eksemplene. `idag` er hvordan det samme (eller nesten) uttrykkes med
+         * FasteData i dag, så forskjellen synes. Der dagens løsning ikke har
+         * noe tilsvarende, står det.
+         */
+        const EKSEMPLER = [
+            { tittel: 'Emnene jeg er lærer på', type: 'emne', filter: 'Laerere = $bruker',
+              idag: 'Emner, Kolonne Larer, Verdi $upn — en egen filterkode i oppslag.js.' },
+            { tittel: 'Emnene i en termin på et studieprogram', type: 'emne', filter: 'Termin = "26H" og EmnetsStudieprogramKode = "BAING"',
+              idag: 'Ikke mulig: hver betingelse slås opp hver for seg, og to filtre på Emner gir et tomt snitt.' },
+            { tittel: 'Studentene på emnet i felt 1-01', type: 'student', filter: 'Emner = {1-01}',
+              felt: [{ ref: '1-01', verdi: '', type: 'emne' }],
+              idag: 'Studenter, Kolonne Emne, Verdi {feltreferanse} — egen kategori i FilterStudent-tabellen.' },
+            { tittel: 'Lærerne på emnet i felt 1-01', type: 'person', filter: 'Epost = {1-01}.Laerere',
+              felt: [{ ref: '1-01', verdi: '', type: 'emne' }],
+              idag: 'Personer, Kolonne EmneLarere — egen gren i _hentPersoner.' },
+            { tittel: 'Ansatte i min avdeling', type: 'person', filter: 'AvdelingObjid = $bruker.AvdelingObjid',
+              idag: 'Ansatte, Kolonne SammeAvdeling, Verdi $upn — egen gren i _hentAnsatte.' },
+            { tittel: 'Ansatte i en enhet og under', type: 'person',
+              filter: 'AvdelingObjid.Navn inneholder "skole" eller AvdelingObjid.OverordnedeOrgLedd.Navn inneholder "skole"',
+              idag: 'Ansatte, Kolonne Enhet, Verdi Objid — med en egen trevandring (_enhetOgUnder).' },
+            { tittel: 'De med samme linjeleder som meg', type: 'person', filter: 'LinjeLederEpost = $bruker.LinjeLederEpost og Epost != $bruker',
+              idag: 'Finnes ikke.' },
+            { tittel: 'Emner der en lærer sitter i min avdeling', type: 'emne', filter: 'Laerere.AvdelingObjid = $bruker.AvdelingObjid',
+              idag: 'Finnes ikke: krever en kobling fra emne via person til enhet.' },
+            { tittel: 'Nordiske land', type: 'land', filter: 'Kode = "NO" eller Kode = "SE" eller Kode = "DK" eller Kode = "FI" eller Kode = "IS"',
+              idag: 'Land har ingen filtre i dag.' }
+        ];
+
+        function visStatus(tekst, klasse) {
+            const el = $('status');
+            el.textContent = tekst;
+            el.className = 'status-melding' + (klasse ? ' ' + klasse : '');
+            el.style.display = tekst ? 'block' : 'none';
+        }
+
+        const tilgangTekst = (kl) => (kl && kl.length ? kl.join(', ') : 'ingenting');
+
+        function visTyper() {
+            const valgt = $('type').value;
+            $('typer').innerHTML = katalog.map(t => `
+                <button class="typekort${t.navn === valgt ? ' valgt' : ''}" onclick="velgType('${escapeHtml(t.navn)}')">
+                    <span class="navn">${escapeHtml(t.navn)}</span>
+                    <span class="kilde">${escapeHtml(t.visningsnavn)} · ${escapeHtml(t.kilde)}</span>
+                </button>`).join('');
+            const t = katalog.find(x => x.navn === valgt);
+            if (!t) { $('typedetalj').innerHTML = ''; return; }
+            $('typedetalj').innerHTML = `
+                <div class="meta" style="margin-top: 6px;">
+                    <code>${escapeHtml(t.id)}</code> · eier ${escapeHtml(t.eier)} · nøkkel <code>${escapeHtml(t.nokkel)}</code>
+                    · visning ${escapeHtml(t.visning)} · sortering ${escapeHtml((t.sortering || []).join(', '))}<br>
+                    Standardvisning <code>${escapeHtml(t.standardvisning)}</code><br>
+                    Åpent skjema ser: ${escapeHtml(tilgangTekst(t.tilgang?.anonym))} · innlogget ser: ${escapeHtml(tilgangTekst(t.tilgang?.innlogget))}
+                </div>
+                <div class="tabell-rull"><table>
+                    <thead><tr><th>Felt</th><th>Format</th><th>Klasse</th><th>Kobling</th><th>Merknad</th></tr></thead>
+                    <tbody>${t.felt.map(f => `
+                        <tr>
+                            <td class="mono">${escapeHtml(f.feltnavn)}${f.feltnavn === t.nokkel ? ' 🔑' : ''}</td>
+                            <td>${escapeHtml(f.format)}${f.liste ? ' (liste)' : ''}</td>
+                            <td><span class="merke ${escapeHtml(f.klasse)}">${escapeHtml(f.klasse)}</span></td>
+                            <td class="mono">${f.refererer ? '→ ' + escapeHtml(f.refererer) : ''}</td>
+                            <td class="kilde">${escapeHtml(f.tekst || '')}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table></div>`;
+            $('mal').placeholder = t.standardvisning;
+        }
+
+        window.velgType = (navn) => { $('type').value = navn; visTyper(); };
+
+        // ── Simulerte skjemafelt ──
+        let skjemafelt = [];
+        function visSkjemafelt() {
+            const typevalg = (valgt) => ['<option value="">(tekst)</option>', ...katalog.map(t =>
+                `<option value="${escapeHtml(t.navn)}"${t.navn === valgt ? ' selected' : ''}>${escapeHtml(t.navn)}</option>`)].join('');
+            $('skjemafelt').innerHTML = skjemafelt.map((f, i) => `
+                <div class="skjemafelt-rad">
+                    <input type="text" value="${escapeHtml(f.ref)}" placeholder="1-01" onchange="settSkjemafelt(${i}, 'ref', this.value)">
+                    <input type="text" value="${escapeHtml(f.verdi)}" placeholder="verdien som er valgt, f.eks. 26H|BAING100-1" onchange="settSkjemafelt(${i}, 'verdi', this.value)">
+                    <select onchange="settSkjemafelt(${i}, 'type', this.value)">${typevalg(f.type)}</select>
+                    <button class="knapp mini danger" onclick="fjernSkjemafelt(${i})">✕</button>
+                </div>`).join('') || '<div class="meta">Ingen. Legg til et felt for å prøve {ref} og {ref}.Felt.</div>';
+        }
+        window.leggTilSkjemafelt = () => { skjemafelt.push({ ref: '', verdi: '', type: '' }); visSkjemafelt(); };
+        window.fjernSkjemafelt = (i) => { skjemafelt.splice(i, 1); visSkjemafelt(); };
+        window.settSkjemafelt = (i, k, v) => { skjemafelt[i][k] = v.trim(); };
+
+        window.velgEksempel = (i) => {
+            const e = EKSEMPLER[i];
+            $('type').value = e.type;
+            $('filter').value = e.filter;
+            $('mal').value = '';
+            skjemafelt = (e.felt || []).map(f => ({ ...f }));
+            visSkjemafelt();
+            visTyper();
+            $('eksempel-idag').textContent = `I dag: ${e.idag}`;
+        };
+
+        // ── Kjør ──
+        window.kjor = async () => {
+            const knapp = $('kjor-knapp');
+            knapp.disabled = true;
+            $('resultat-panel').hidden = false;
+            $('resultat-feil').innerHTML = '';
+            $('resultat-meta').textContent = 'Kjører…';
+            $('resultat-innhold').hidden = true;
+            const felt = {};
+            for (const f of skjemafelt) if (f.ref) felt[f.ref] = { verdi: f.verdi, ...(f.type ? { type: f.type } : {}) };
+            try {
+                const svar = await api.post('/api/masterdata-demo/finn', {
+                    type: $('type').value,
+                    filter: $('filter').value,
+                    mal: $('mal').value.trim() || undefined,
+                    bruker: $('bruker').value.trim(),
+                    felt,
+                    seer: $('seer').value,
+                    maks: Number($('maks').value) || 50
+                });
+                visResultat(svar);
+            } catch (e) {
+                $('resultat-meta').textContent = '';
+                $('resultat-feil').innerHTML = `<div class="banner feil">${escapeHtml(e.message)}</div>`;
+            } finally {
+                knapp.disabled = false;
+            }
+        };
+
+        function visResultat(svar) {
+            if (svar.feil?.length) {
+                $('resultat-meta').textContent = '';
+                $('resultat-feil').innerHTML = `<div class="banner feil" style="white-space: pre-line;">${escapeHtml(svar.feil.join('\n'))}</div>`;
+                return;
+            }
+            if (svar.tilgang) {
+                $('resultat-meta').textContent = '';
+                $('resultat-feil').innerHTML = `<div class="banner info">${escapeHtml(svar.tilgang)}</div>`;
+                return;
+            }
+            $('resultat-meta').textContent = `${svar.antall} treff`
+                + (svar.antall > svar.poster.length ? `, viser ${svar.poster.length}` : '')
+                + (typeof svar.ms === 'number' ? ` · ${svar.ms} ms` : '');
+            $('resultat-innhold').hidden = false;
+            $('forhandsvisning').innerHTML = '<option value="">— Velg —</option>' + svar.poster.map(p =>
+                `<option value="${escapeHtml(p.verdi)}">${escapeHtml(p.visning)}</option>`).join('');
+            const kolonner = [...new Set(svar.poster.flatMap(p => Object.keys(p.felt || {})))];
+            const celle = (v) => escapeHtml(Array.isArray(v) ? v.join(', ') : (v ?? ''));
+            $('resultat-tabell').innerHTML = svar.poster.length ? `
+                <table>
+                    <thead><tr><th>Verdi</th><th>Visning</th>${kolonner.map(k => `<th>${escapeHtml(k)}</th>`).join('')}</tr></thead>
+                    <tbody>${svar.poster.map(p => `
+                        <tr><td class="mono">${escapeHtml(p.verdi)}</td><td>${escapeHtml(p.visning)}</td>
+                        ${kolonner.map(k => `<td>${celle(p.felt?.[k])}</td>`).join('')}</tr>`).join('')}
+                    </tbody>
+                </table>` : '<div class="meta">Ingen poster passer.</div>';
+        }
+
+        async function init() {
+            const bruker = await hentInnloggetBruker();
+            if (!bruker) {
+                window.location.href = '/.auth/login/aad?post_login_redirect_uri=' + encodeURIComponent(window.location.pathname);
+                return;
+            }
+            $('upn').textContent = bruker.userDetails;
+            document.title = `Masterdatakatalog — ${CONFIG.APP_TITTEL || ''}`;
+            try {
+                const data = await api.get('/api/masterdata-demo/katalog');
+                katalog = data.katalog || [];
+                $('katalog-feil').innerHTML = data.feil?.length
+                    ? `<div class="banner feil" style="white-space: pre-line;">${escapeHtml('Katalogen har feil:\n' + data.feil.join('\n'))}</div>` : '';
+            } catch (e) {
+                visStatus(`Kunne ikke hente katalogen: ${e.message}`, 'feil');
+                return;
+            }
+            visStatus('');
+            $('type').innerHTML = katalog.map(t => `<option value="${escapeHtml(t.navn)}">${escapeHtml(t.navn)} — ${escapeHtml(t.visningsnavn)}</option>`).join('');
+            $('type').addEventListener('change', visTyper);
+            $('eksempler').innerHTML = EKSEMPLER.map((e, i) =>
+                `<button class="knapp mini" onclick="velgEksempel(${i})">${escapeHtml(e.tittel)}</button>`).join('');
+            $('katalog-panel').hidden = false;
+            $('prove-panel').hidden = false;
+            visTyper();
+            visSkjemafelt();
+        }
+
+        init();
+    </script>
+    <script type="module" src="/js/systemtopp.js"></script>
+</body>
+</html>

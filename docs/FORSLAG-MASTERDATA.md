@@ -351,6 +351,10 @@ fra FHSMasterdata.
 
 C og D kan gå før E. F trenger E, fordi `.Felt` slås opp gjennom `finn`.
 
+**17.12.2026:** E og F er videreført i `FORSLAG-MASTERDATAKATALOG.md`, som
+gjør kontrakten til en katalog (data, ikke kode per kilde) og foreslår ett
+uttrykksspråk for filtre, oppslag og visning. Der står også en demonstrator.
+
 ### Steg C: slik slås det på i dev
 
 Koden kom 04.12.2026 (`lib/fs-fra-masterdata.js`). Radene i FHSMasterdata gjøres

@@ -70,7 +70,7 @@ Derfor: genereres det som kan genereres, og en test eier koblingen for resten.
 
 ## Til nedlasting
 
-Tre dokumenter bygges også som PDF, av samme jobb og fra de samme filene — en
+Fire dokumenter bygges også som PDF, av samme jobb og fra de samme filene — en
 PDF som vedlikeholdes for seg blir en annen sannhet innen et kvartal:
 
 - [Sikkerhet og arkitektur (PDF)](/dokumentasjon/pdf/SIKKERHET-OG-ARKITEKTUR.pdf)
@@ -80,9 +80,12 @@ PDF som vedlikeholdes for seg blir en annen sannhet innen et kvartal:
   være komplett, ikke representativt.
 - [FHS Skjema i Microsoft Sentinel (PDF)](/dokumentasjon/pdf/SENTINEL-CYBERFORSVARET.pdf)
   — notatet til Cyberforsvaret, uten interne henvisninger.
+- [Porting-scenarier (PDF)](/dokumentasjon/pdf/PORTING-SCENARIER.pdf) — hva
+  som må endres for å flytte løsningen til Ubuntu eller et lukket
+  Microsoft-miljø.
 
 | | |
 |---|---|
 | Sist bygget | ved hver deploy, fra `main` |
 | Kilden | `docs/*.md` i repoet — ingen kopi |
-| PDF | `SIKKERHET-OG-ARKITEKTUR.md`, `API-OVERSIKT.md` og `SENTINEL-CYBERFORSVARET.md`, bygget av samme jobb |
+| PDF | `SIKKERHET-OG-ARKITEKTUR.md`, `API-OVERSIKT.md`, `SENTINEL-CYBERFORSVARET.md` og `PORTING-SCENARIER.md`, bygget av samme jobb |
