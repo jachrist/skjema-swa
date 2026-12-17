@@ -49,6 +49,7 @@ require('./functions/team-synk');
 require('./functions/jobber');
 require('./functions/behandlingsfrist');
 require('./functions/ubrukt-varsel');
+require('./functions/masterdata-demo');
 
 // Etter hvert:
 // require('./functions/skjema');

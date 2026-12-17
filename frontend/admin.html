@@ -2411,6 +2411,16 @@
                     <div id="oppslag-melding" style="margin-top: 10px;"></div>
                     <div id="oppslag-resultat" style="margin-top: 10px;"></div>
                 </div>
+                <div class="panel">
+                    <h2>Masterdatakatalog (demonstrator)</h2>
+                    <div style="font-size: 13px; color: var(--text-secondary); line-height: 1.5;">
+                        Ett uttrykksspråk for alle masterdatatyper, i stedet for én filterkode per datakilde.
+                        Prøv det mot de ekte dataene — ingen skjema bruker det ennå.
+                    </div>
+                    <div class="knapp-rad" style="margin-top: 10px;">
+                        <a class="knapp" href="/masterdata-demo.html">Åpne demonstratoren</a>
+                    </div>
+                </div>
             `;
             try {
                 const d = await api.get('/api/oppslaglister');
