@@ -27,8 +27,9 @@ PYMDOWN_VERSJON="pymdown-extensions==12.3"
 # Dokumentene som skal bli PDF. Overleveringsdokumentet, og API-oversikten —
 # en evaluator spør «hva er eksponert, og hvem slipper til», og det svaret må
 # være komplett, ikke representativt. Og Sentinel-notatet til
-# Cyberforsvaret, som deles utenfor huset.
-PDF_DOKUMENTER=(SIKKERHET-OG-ARKITEKTUR API-OVERSIKT SENTINEL-CYBERFORSVARET)
+# Cyberforsvaret, som deles utenfor huset. Og porting-notatet, som er
+# grunnlaget for å diskutere andre plattformer (17.12.2026).
+PDF_DOKUMENTER=(SIKKERHET-OG-ARKITEKTUR API-OVERSIKT SENTINEL-CYBERFORSVARET PORTING-SCENARIER)
 
 STRICT=""
 MED_PDF=1
