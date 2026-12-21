@@ -363,6 +363,7 @@ Gjelder også kopi på kvitteringen og mottakere av ferdigvarsling.
 | `$skjemanavn`, `$skjema_id` | Skjematypens navn, skjemaets nummer |
 | `$innsender`, `$innsender_navn` | Innsenderens e-post og navn |
 | `$lenke` | Lenke til skjemaet. Eksterne får en lenke som virker uten innlogging |
+| `$registerlenke` | Lenke til registeret som viser **bare denne saken** (fra 21.12.2026). Bare i meldinger til behandler. Behandleren ser ingen andre skjemaer, og kan rette svarene mens hen har et aktivt steg og saken er under behandling — ikke endre status. Eiere og admin ser hele registeret som før |
 | `$stegnavn`, `$rolle` | Steget og rollen behandleren har |
 | `$beslutning`, `$kommentar` | Valget og behandlerens kommentar (meldinger til innsender) |
 | `$tidspunkt` | Nå |

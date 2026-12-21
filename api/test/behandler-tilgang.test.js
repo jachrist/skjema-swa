@@ -135,8 +135,11 @@ const ANNEN = 'utenfor@jccodevel.onmicrosoft.com';
             /mineStegNumre\.length === 0\) \{\s*erEier = await harEierTilgang/.test(skjemaer), false);
         // _mineStegNumre skal fortsatt bare være de AKTIVE — det er hva man
         // kan handle på, og frontend bruker det til å vise knapper.
+        // Regelen står i mineAktiveSteg (behandling.js), som også avgjør
+        // hvem som får rette svarene (lib/skrivetilgang.js).
         sjekk('_mineStegNumre er fortsatt bare aktive',
-            /for \(const s of aktive\) \{\s*if \(await brukerErBehandlerAsync\(s, upn\)\) mineStegNumre\.push/.test(skjemaer), true);
+            /const mineStegNumre = await mineAktiveSteg\(skjema, upn\);/.test(skjemaer)
+            && /for \(const s of beregnAktiveSteg\(skjema\)\) \{\s*if \(await brukerErBehandlerAsync\(s, upn, cache\)\) mine\.push/.test(les('lib', 'behandling.js')), true);
 
         const pdf = les('functions', 'pdf.js');
         sjekk('PDF bruker regelen', /return await erBehandlerPaaNoeSteg\(skjema, upn\);/.test(pdf), true);

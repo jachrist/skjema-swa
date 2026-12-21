@@ -49,6 +49,7 @@ export const EPOST_IKON = '📧';
  */
 export const STANDARD_PLASSHOLDERE = [
     { navn: '$lenke',           tekst: 'Lenke til skjemaet' },
+    { navn: '$registerlenke',   tekst: 'Lenke til registeret, bare denne saken (bare til behandler)' },
     { navn: '$skjemanavn',      tekst: 'Skjematype-navn' },
     { navn: '$skjema_id',       tekst: 'Skjema-ID' },
     { navn: '$innsender',       tekst: 'Innsender e-post' },

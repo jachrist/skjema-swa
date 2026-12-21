@@ -3,6 +3,9 @@
  *
  * Støttede plassholdere (samme som legacy):
  *   $lenke              — URL til skjema/kvittering (kontekst.lenke)
+ *   $registerlenke      — URL til registeret med bare denne saken, der
+ *                         behandleren kan rette svarene (21.12.2026). Satt
+ *                         bare i meldinger til behandler; ellers tom.
  *   $innsender          — e-post
  *   $innsender_navn     — navn (e-postadressen hvis navnet ikke er kjent)
  *   $skjemanavn         — Skjema_navn / Overskrift
@@ -136,6 +139,11 @@ function erstattPlassholdere(streng, kontekst = {}) {
         s = s.replace(/\$lenke/g, kontekst.lenke == null ? '' : String(kontekst.lenke));
     }
 
+    // Før `$lenke`-familien ellers: navnet inneholder «lenke», men ikke
+    // «$lenke», så rekkefølgen betyr ikke noe for regexen — den er her for
+    // at de to skal leses sammen.
+    s = s.replace(/\$registerlenke/g, kontekst.registerlenke || '');
+
     s = s
         .replace(/\$kommentar/g, kontekst.kommentar || '')
         .replace(/\$beslutning/g, kontekst.beslutning || '')
@@ -199,7 +207,7 @@ function erstattPlassholdere(streng, kontekst = {}) {
  * fallbacken står det et tomrom midt i en setning i e-posten, og mottakeren har
  * ingen måte å se hvem den gjelder. Adressen er mindre pen og alltid sann.
  */
-function byggKontekst({ skjema = {}, skjematype = {}, steg = null, beslutningTekst = null, kommentar = null, lenke = undefined }) {
+function byggKontekst({ skjema = {}, skjematype = {}, steg = null, beslutningTekst = null, kommentar = null, lenke = undefined, registerlenke = '' }) {
     const seksjoner = skjema.Seksjoner || [];
     return {
         skjemanavn: skjematype.Skjema_navn || skjema.Skjema_navn || skjema.Overskrift || '',
@@ -213,7 +221,8 @@ function byggKontekst({ skjema = {}, skjematype = {}, steg = null, beslutningTek
         kommentar: kommentar || '',
         tidspunkt: new Date().toLocaleString('no-NO', { timeZone: 'Europe/Oslo' }),
         seksjoner,
-        lenke
+        lenke,
+        registerlenke
     };
 }
 
