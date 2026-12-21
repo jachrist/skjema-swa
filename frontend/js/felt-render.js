@@ -1428,7 +1428,7 @@ function _lagDelskjema(felt, feltId, initialSvar) {
                 } else {
                     for (const f of kol) {
                         const td = document.createElement('td');
-                        td.textContent = _delskjemaFeltTekst(f, linje[f.Nokkel]);
+                        td.textContent = delskjema.feltTekst(f, linje, _delskjemaFeltTekst);
                         tr.append(td);
                     }
                 }
@@ -1516,6 +1516,7 @@ function _lagDelskjema(felt, feltId, initialSvar) {
         /** Les og kontroller dialogen. Gir linja, eller null ved feil. */
         const les = () => {
             const ut = {};
+            const tekster = {};
             let ok = true;
             for (const f of felter) {
                 const svar = hentSvarFraDom(delId(f), f.Type);
@@ -1523,7 +1524,11 @@ function _lagDelskjema(felt, feltId, initialSvar) {
                 feilEl.get(f.Nokkel).textContent = r.ok ? '' : (r.feilmelding || 'Ugyldig verdi');
                 if (!r.ok) ok = false;
                 ut[f.Nokkel] = svar;
+                // Teksten som ble valgt, som SvarTekst for skjemaets egne felt.
+                const t = svarTekstFor(f, svar);
+                if (t) tekster[f.Nokkel] = t;
             }
+            ut[delskjema.TEKSTER] = tekster;
             return ok ? JSON.parse(delskjema.linjeTilSvar(ut)) : null;
         };
         const lagre = (ogNy) => {
@@ -1681,7 +1686,7 @@ function _delskjemaVisning(felt, svar, svarEl) {
         } else {
             for (const f of felter) {
                 const td = document.createElement('td');
-                td.textContent = _delskjemaFeltTekst(f, linje[f.Nokkel]);
+                td.textContent = delskjema.feltTekst(f, linje, _delskjemaFeltTekst);
                 tr.append(td);
             }
         }

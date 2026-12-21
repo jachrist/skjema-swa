@@ -14,6 +14,7 @@
 
 const { kommentarLinje } = require('./behandling-kommentar');
 const { stedKolonner } = require('./sted-format');
+const delskjema = require('./delskjema');
 
 // xlsx lastes først når et Excel-uttrekk faktisk skal bygges. Samme grep som
 // Azure-SDK-ene i storage.js og blob.js: da kan de rene logikktestene kjøre
@@ -115,8 +116,13 @@ function behandlingstidDager(opprettet, ferdig) {
 /**
  * Bygg svarMap fra ett skjema (både fullt og kompakt format støttet).
  * Returnerer { spm-tekst: svar-string, ... } — inkluderer meta-kolonner.
+ *
+ * Et delskjema (felttypen Delskjema) gir én tekst med alle linjene, som
+ * Power BI bruker. Med `{ linjer: true }` blir det i stedet en liste med ett
+ * objekt per linje ({ felttekst: tekst }), som `bygg` gjør om til en rad per
+ * linje i Excel, en rad per linje i CSV, og lar stå som liste i JSON.
  */
-function trekkUtSvar(skjema, definisjon) {
+function trekkUtSvar(skjema, definisjon, { linjer = false } = {}) {
     const rad = {
         SkjemaNr: skjema?.Skjema_id || '',
         Innsender_Navn: skjema?.Innsender_Navn || skjema?.Innsender || '',
@@ -138,6 +144,7 @@ function trekkUtSvar(skjema, definisjon) {
 
     const spmTekster = {}; // "sek-felt" (padded) → tekst
     const spmTyper = {};   // "sek-felt" (padded) → felttype
+    const spmFelt = {};    // "sek-felt" (padded) → feltet, for delskjemaets kolonner
     for (const s of (definisjon?.Seksjoner || [])) {
         const sekNr = String(s.Seksjon_nummer);
         for (const f of (s.Felter || [])) {
@@ -146,7 +153,9 @@ function trekkUtSvar(skjema, definisjon) {
             const tekst = String(f.Tekst?.Verdi || nokkel);
             spmTekster[nokkel] = tekst;
             spmTyper[nokkel] = f.Type;
-            rad[tekst] = ''; // initialiser så alle kolonner er med selv om skjema mangler svar
+            spmFelt[nokkel] = f;
+            // initialiser så alle kolonner er med selv om skjema mangler svar
+            rad[tekst] = (linjer && f.Type === 'Delskjema') ? [] : '';
             // Et sted gir egne kolonner for koordinatene (lib/sted-format.js).
             if (f.Type === 'Sted') Object.assign(rad, stedKolonner(tekst, []));
         }
@@ -155,6 +164,9 @@ function trekkUtSvar(skjema, definisjon) {
     // annet (også et kryptert sted) blir én tekst som før.
     const settSvar = (nokkel, tekst, sva, svt) => {
         if (spmTyper[nokkel] === 'Sted' && Array.isArray(sva)) Object.assign(rad, stedKolonner(tekst, sva));
+        else if (linjer && spmTyper[nokkel] === 'Delskjema' && Array.isArray(sva)) {
+            rad[tekst] = sva.filter(x => x !== '' && x != null).map(x => delskjema.linjeObjekt(spmFelt[nokkel], x));
+        }
         else rad[tekst] = svarTilStreng(sva, svt);
     };
 
@@ -254,6 +266,44 @@ function byggSvarMap(skjema) {
     return map;
 }
 
+/**
+ * Én rad per delskjemalinje, for Excel: hovedskjemaets svar og metadata
+ * gjentas på hver rad, og linja får kolonnene «Deltakere – nr»,
+ * «Deltakere – Land», … der delskjemafeltet sto. Et skjema uten linjer gir
+ * én rad med tomme linjekolonner.
+ *
+ * Har skjemaet flere delskjemafelt, står linje 1 av hvert på rad 1, linje 2
+ * på rad 2 osv. — side om side, ikke krysset. Antall rader er det lengste.
+ */
+function flatUtLinjer(rader, definisjon) {
+    const kolonner = new Map(); // kolonnenavnet i raden → linjekolonnenes navn
+    for (const s of (definisjon?.Seksjoner || [])) {
+        for (const f of (s.Felter || [])) {
+            if (f.Type !== 'Delskjema') continue;
+            const nr = `${s.Seksjon_nummer}-${String(f.Nummer).padStart(2, '0')}`;
+            kolonner.set(String(f.Tekst?.Verdi || nr), delskjema.linjeKolonner(f).map(k => k.navn));
+        }
+    }
+    const ut = [];
+    for (const rad of rader) {
+        const antall = Math.max(1, ...[...kolonner.keys()].map(k => (Array.isArray(rad[k]) ? rad[k].length : 1)));
+        for (let i = 0; i < antall; i++) {
+            const ny = {};
+            for (const [k, v] of Object.entries(rad)) {
+                if (!kolonner.has(k)) { ny[k] = v; continue; }
+                const navn = kolonner.get(k);
+                // Et svar som ikke er linjer (kryptert), står i første kolonne.
+                const linje = Array.isArray(v) ? v[i] : (i === 0 && v ? { [navn[0]]: v } : undefined);
+                ny[`${k} – nr`] = linje && Array.isArray(v) ? i + 1 : '';
+                for (const n of navn) ny[`${k} – ${n}`] = linje?.[n] ?? '';
+                if (linje?.['(tekst)'] !== undefined && navn.length) ny[`${k} – ${navn[0]}`] = linje['(tekst)'];
+            }
+            ut.push(ny);
+        }
+    }
+    return ut;
+}
+
 // ==================== Generatorer ====================
 
 function genererExcel(rader, skjemaNavn) {
@@ -284,12 +334,21 @@ function genererExcel(rader, skjemaNavn) {
 function genererCsvLangform(rader, skjemaNavn) {
     // Legacy-stil: én rad per svar (SkjemaNr;Spørsmål;Svar), semikolon, med BOM
     const linjer = ['SkjemaNr;Spørsmål;Svar'];
+    const rad = (skjemaNr, kolonne, verdi) => {
+        const svar = String(verdi || '').replace(/[\r\n;"]/g, ' ').trim();
+        linjer.push(`${skjemaNr};${csvEscape(kolonne)};${csvEscape(svar)}`);
+    };
     for (const r of rader) {
         const skjemaNr = r.SkjemaNr;
         for (const kolonne of Object.keys(r)) {
             if (META_KOLONNER.includes(kolonne)) continue;
-            const svar = String(r[kolonne] || '').replace(/[\r\n;"]/g, ' ').trim();
-            linjer.push(`${skjemaNr};${csvEscape(kolonne)};${csvEscape(svar)}`);
+            // Delskjema: én rad per linje, «Deltakere 2;Land: Norge, Antall: 2».
+            if (Array.isArray(r[kolonne])) {
+                r[kolonne].forEach((obj, i) => rad(skjemaNr, `${kolonne} ${i + 1}`,
+                    Object.entries(obj).filter(([, v]) => v !== '').map(([k, v]) => `${k}: ${v}`).join(', ')));
+                continue;
+            }
+            rad(skjemaNr, kolonne, r[kolonne]);
         }
     }
     const bom = '﻿';
@@ -328,12 +387,12 @@ function byggFilnavn(skjemaNavn, ext) {
 function bygg(skjemaer, definisjon, filtre, type) {
     const skjemaNavn = definisjon?.Skjema_navn || 'datauttrekk';
     const filtrert = (skjemaer || []).filter(s => matcherFiltre(s, filtre));
-    const rader = filtrert.map(s => trekkUtSvar(s, definisjon));
+    const rader = filtrert.map(s => trekkUtSvar(s, definisjon, { linjer: true }));
 
     switch (type) {
         case 'excel':
         case 'xlsx':
-            return genererExcel(rader, skjemaNavn);
+            return genererExcel(flatUtLinjer(rader, definisjon), skjemaNavn);
         case 'csv':
             return genererCsvLangform(rader, skjemaNavn);
         case 'json':
@@ -352,6 +411,7 @@ module.exports = {
     behandlingstidDager,
     matcherFiltre,
     // eksponert for test:
+    flatUtLinjer,
     genererExcel,
     genererCsvLangform,
     genererJson

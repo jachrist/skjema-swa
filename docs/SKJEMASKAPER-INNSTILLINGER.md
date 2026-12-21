@@ -260,9 +260,15 @@ beholder sine svar: et felt som fortsatt finnes, beholder sin kobling.
 - Ingen logikk i delskjemaet: vilkår (`Vises`, `ObligatoriskHvis`) og
   valideringer mot andre felt tas ikke med. Feltenes egne regler gjelder —
   obligatorisk, min/maks, kontrollsiffer.
-- PDF, register og datauttrekk viser én tekstlinje per linje
-  («1. Navn: Ola; Fødselsdato: 04.03.2001»). Egne kolonner per felt i
-  datauttrekket, plassholdere og SharePoint-lista kommer senere.
+- PDF og register viser én tekstlinje per linje
+  («1. Navn: Ola; Fødselsdato: 04.03.2001»).
+- Datauttrekket gir linjene for seg: **Excel** har én rad per linje, med
+  hovedskjemaets svar og metadata gjentatt, og kolonnene «Deltakere – nr»,
+  «Deltakere – Land» osv. der feltet står. **JSON** har en liste med ett
+  objekt per linje. **CSV** har én rad per linje. Et valgfelt viser teksten
+  som ble valgt (Algerie), ikke koden. Power BI får fortsatt én tekst per
+  skjema.
+- Plassholdere og SharePoint-lista kommer senere.
 
 ---
 

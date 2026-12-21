@@ -614,7 +614,18 @@ utelates:
 ```
 
 - `SvarTekst` har én lesbar tekst per linje. Den er det PDF, register og
-  datauttrekk viser, uten egen kode for delskjema.
+  Power BI viser, uten egen kode for delskjema.
+- Felt med valgliste har også teksten som ble valgt, under `_t` i linja:
+  `{"2":["DZ"],"3":["3"],"_t":{"2":["Algerie"]}}`. Samme regel som
+  `SvarTekst` for skjemaets egne felt (`svarTekstFor`), og av samme grunn:
+  lista er ferskvare. Linjer lagret før 21.12.2026 har ingen `_t`, og viser
+  verdien.
+- Datauttrekket leser linjene med `lib/delskjema.js`, en tvilling av
+  `frontend/js/delskjema.js` (testen `delskjema-uttrekk` kjører begge).
+  `trekkUtSvar(skjema, def, { linjer: true })` gir en liste med ett objekt
+  per linje; JSON gir den som den er, Excel én rad per linje
+  (`flatUtLinjer`, hovedskjemaet gjentatt), CSV én rad per linje. Uten
+  valget — Power BI — er det én tekst som før.
 - `Nokkel` beholdes på feltets `Id` når kopien hentes på nytt, og en fjernet
   nøkkel brukes ikke om igjen. Gamle linjer peker derfor alltid på riktig
   felt, eller på ingenting.
