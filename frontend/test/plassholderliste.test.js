@@ -45,7 +45,8 @@ const KONTEKST = {
     kommentar: 'Dette var bra.',
     tidspunkt: '16.9.2026, 21:05',
     frist: '2026-10-01',
-    dagerTilFrist: 14
+    dagerTilFrist: 14,
+    registerlenke: 'https://x/register.html?skjematype_id=1&skjema_id=2'
 };
 
 async function kjor() {

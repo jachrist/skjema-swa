@@ -403,6 +403,9 @@
            uten denne linja ville et skjult element stått framme — og både
            markupen og koden som skjuler det ville sett riktig ut. */
         [hidden] { display: none !important; }
+        /* Enkeltsak ($registerlenke): bare detaljspalten. */
+        .to-spalter.enkeltsak { grid-template-columns: 1fr; }
+        .to-spalter.enkeltsak .venstre { display: none; }
     </style>
 </head>
 <body>
@@ -526,6 +529,12 @@
         // ?status=N pre-selekterer statusfilteret. Brukes bl.a. av arkiv-lenken
         // (?status=5 = Avsluttet).
         const statusParam = params.get('status');
+        // ?skjema_id=X: ENKELTSAK. Lenka $registerlenke i meldingen til
+        // behandler (21.12.2026). Siden viser bare den ene saken og henter
+        // aldri lista — den krever eier-tilgang, og en behandler skal ikke se
+        // andre skjemaer enn den hen har. Hvem som får lese og rette saken,
+        // avgjør serveren (GET-ruta og lib/skrivetilgang.js).
+        const enkeltId = params.get('skjema_id');
 
 
         const state = {
@@ -554,6 +563,8 @@
                 const sf = document.getElementById('statusFilter');
                 if (sf) sf.value = statusParam;
             }
+
+            if (enkeltId) return initEnkeltsak();
 
             try {
                 state.skjematype = await api.get(`/api/skjematyper/${encodeURIComponent(skjematypeId)}`);
@@ -585,6 +596,45 @@
             } catch (e) {
                 visListeMelding('Kunne ikke hente skjemaer: ' + e.message);
             }
+        }
+
+        /**
+         * Enkeltsak: definisjonen hentes med `skjema_id`, så en behandler som
+         * ikke er eier eller i publikum slipper inn (samme vei som
+         * behandlingssiden). Ingen liste, ingen import, intet uttrekk.
+         */
+        async function initEnkeltsak() {
+            document.querySelector('.to-spalter').classList.add('enkeltsak');
+            document.getElementById('lenke-import').hidden = true;
+            try {
+                state.skjematype = await api.get(`/api/skjematyper/${encodeURIComponent(skjematypeId)}?skjema_id=${encodeURIComponent(enkeltId)}`);
+            } catch (e) {
+                visEnkeltsakFeil('Ingen tilgang til saken: ' + e.message);
+                return;
+            }
+            const navn = state.skjematype.Skjema_navn || 'Skjematype ' + skjematypeId;
+            document.getElementById('tittel').textContent = `Register — ${navn}`;
+            document.title = `${navn} — sak ${enkeltId}`;
+            document.getElementById('undertittel').textContent = 'Bare denne saken.';
+            await velgSkjema(enkeltId);
+        }
+        function visEnkeltsakFeil(tekst) {
+            document.getElementById('undertittel').textContent = '';
+            const hoyre = document.getElementById('hoyre');
+            hoyre.classList.remove('tom');
+            hoyre.innerHTML = `<div class="feilmelding">${escHtml(tekst)}</div>`;
+        }
+
+        /**
+         * Får brukeren rette denne saken? Bare et hint til knappene i
+         * enkeltsak — serveren avgjør (lib/skrivetilgang.js), og en knapp som
+         * vises feil gir en avvisning, ikke en lagring. Utenfor enkeltsak er
+         * brukeren eier (lista krever det), og alt vises som før.
+         */
+        function kanRette(s) {
+            if (!enkeltId) return true;
+            if (['admin', 'eier', 'innsender'].includes(s._minRolle)) return true;
+            return Number(s.Skjema_status) === 2 && (s._mineStegNumre || []).length > 0;
         }
 
         // ==================== IMPORT FRA REGNEARK ====================
@@ -990,8 +1040,8 @@
                    <button class="knapp sekundær" onclick="avbrytRedigering()">Avbryt</button>`
                 : `${behandleLenke}
                    <button class="knapp sekundær" onclick="lastNedPdfDetalj()">📄 PDF</button>
-                   <button class="knapp sekundær" onclick="startRedigering()">Rediger</button>
-                   <button class="knapp danger" onclick="aapneSlettModal()">Slett</button>
+                   ${kanRette(s) ? '<button class="knapp sekundær" onclick="startRedigering()">Rediger</button>' : ''}
+                   ${enkeltId ? '' : '<button class="knapp danger" onclick="aapneSlettModal()">Slett</button>'}
                    ${raaLenke}`;
             hoyre.appendChild(knapperEl);
 
@@ -1267,9 +1317,12 @@
                 state.valgtSkjema = await api.get(`/api/skjemaer/${encodeURIComponent(skjematypeId)}/${encodeURIComponent(state.valgtId)}`);
                 state.redigerer = false;
                 renderDetalj();
-                // Refresh listen (dato/status kan ha endret seg)
-                state.alle = await api.get(`/api/skjema-liste/${encodeURIComponent(skjematypeId)}`);
-                renderListe();
+                // Refresh listen (dato/status kan ha endret seg). Ikke i
+                // enkeltsak: lista krever eier-tilgang.
+                if (!enkeltId) {
+                    state.alle = await api.get(`/api/skjema-liste/${encodeURIComponent(skjematypeId)}`);
+                    renderListe();
+                }
             } catch (e) {
                 alert('Kunne ikke lagre: ' + e.message);
             }

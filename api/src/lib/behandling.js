@@ -230,6 +230,19 @@ function brukerErBehandler(steg, upn) {
  *   inn når mange skjemaer sjekkes i samme forespørsel (f.eks. mine-behandlinger);
  *   da slås hver rolle opp én gang i stedet for én gang per skjema.
  */
+/**
+ * Stegnumrene brukeren kan avgjøre NÅ: de aktive stegene hen er behandler
+ * på. Svaret på «har hen saken?» — `_mineStegNumre` i GET-ruta, og hvem som
+ * får rette svarene i registeret (lib/skrivetilgang.js).
+ */
+async function mineAktiveSteg(skjema, upn, cache = null) {
+    const mine = [];
+    for (const s of beregnAktiveSteg(skjema)) {
+        if (await brukerErBehandlerAsync(s, upn, cache)) mine.push(Number(s.Steg));
+    }
+    return mine;
+}
+
 async function brukerErBehandlerAsync(steg, upn, cache = null) {
     if (brukerErBehandler(steg, upn)) return true;
     const roller = steg?.Roller || [];
@@ -512,6 +525,7 @@ function fristTiltak(steg, naa = Date.now()) {
 }
 
 module.exports = {
+    mineAktiveSteg,
     STATUS_SENDT_TILBAKE,
     PURRE_INTERVALL_DAGER,
     SYSTEMBESLUTNING,

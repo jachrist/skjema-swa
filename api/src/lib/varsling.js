@@ -854,7 +854,11 @@ async function sendBehandlerVarsling(skjema, skjematype, steg, opts = {}) {
     }
     const mal = (steg.TilBehandler?.Emne || steg.TilBehandler?.Tekst) ? steg.TilBehandler : standardTilBehandler();
     const lenke = skjemaLenke(skjema.Skjematype_id, skjema.Skjema_id, opts.request);
-    const kontekst = byggKontekst({ skjema, skjematype, steg, lenke });
+    // Registeret med bare denne saken, der behandleren kan rette svarene.
+    // Bare til behandler: tilgangen følger av å ha et aktivt steg
+    // (lib/skrivetilgang.js), og andre mottakere ville møtt en avvisning.
+    const registerlenke = skjemaLenke(skjema.Skjematype_id, skjema.Skjema_id, opts.request, 'register.html');
+    const kontekst = byggKontekst({ skjema, skjematype, steg, lenke, registerlenke });
     let emne = erstattPlassholdere(mal.Emne || standardTilBehandler().Emne, kontekst);
     let html = erstattPlassholdere(mal.Tekst || standardTilBehandler().Tekst, kontekst);
     if (purring) {

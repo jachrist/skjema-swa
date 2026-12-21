@@ -22,7 +22,8 @@ const { erKompaktFormat, komprimerSkjema } = require('../lib/skjema-kompakt');
 // fargen på utfallet — et avslag i «alle må avgjøre» skal være det samme
 // avslaget som vises i rødt.
 const { typeFor } = require('../lib/behandling-utfall');
-const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, aktiveOgVarslet, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE, loggAvvistTilgang } = require('../lib/behandling');
+const { beregnAktiveSteg, brukerErBehandler, brukerErBehandlerAsync, beregnAlleKrav, alleStegFerdig, stegErFerdig, skipStegSomIkkeSkalKjore, finnBeslutningsvalg, erOmpussValg, noenStegErBehandlet, skalVarsleInnsender, erBehandlerPaaNoeSteg, stempleAktiveSteg, aktiveOgVarslet, SYSTEMBESLUTNING, fristFor, STATUS_SENDT_TILBAKE, loggAvvistTilgang, mineAktiveSteg } = require('../lib/behandling');
+const { skrivetilgang } = require('../lib/skrivetilgang');
 const { startBakgrunnsjobb } = require('../lib/bakgrunn');
 const { listekolonner, svarForFelter, listeVisning } = require('../lib/listekolonne');
 const vilkar = require('../lib/vilkar');
@@ -870,6 +871,7 @@ app.http('lagreSkjema', {
             let eksternAuth = null;
             let utsendingAuth = null; // { batchId, mottaker, prefilled }
             let sakAuth = null;       // { mottaker } — sak-token, se ekstern-auth.js
+            let utenPublikum = false; // innlogget uten publikum-tilgang: bare eier/behandler på en sak som finnes
             const utsendingHeader = request.headers.get('x-utsending-token');
             if (utsendingHeader) {
                 const v = utsendingToken.valider(utsendingHeader);
@@ -925,17 +927,13 @@ app.http('lagreSkjema', {
                     return { status: 401, jsonBody: { status: 'feil', melding: forsøk.melding || 'Ikke innlogget' } };
                 } else {
                     // Ugyldig token, men innlogget: behandle som vanlig bruker.
-                    const tillatt = await harPublikumTilgang(skjematypeId, upn, request);
-                    if (!tillatt) {
-                        return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang til denne skjematypen' } };
-                    }
+                    utenPublikum = !(await harPublikumTilgang(skjematypeId, upn, request));
                 }
             } else {
                 // Innlogget: standard publikum/eier-sjekk
-                const tillatt = await harPublikumTilgang(skjematypeId, upn, request);
-                if (!tillatt) {
-                    return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang til denne skjematypen' } };
-                }
+                // Uten publikum-tilgang kan hen fortsatt rette en sak hen eier
+                // eller behandler — det avgjøres når skjemaet er hentet.
+                utenPublikum = !(await harPublikumTilgang(skjematypeId, upn, request));
             }
             const innsenderId = utsendingAuth ? utsendingAuth.mottaker
                 : sakAuth ? sakAuth.mottaker
@@ -948,6 +946,11 @@ app.http('lagreSkjema', {
                 eksisterende = await forekomstStorage.hentSkjema(skjemaId, skjematypeId);
             }
             const erNytt = !eksisterende;
+            // Et nytt skjema krever publikum-tilgang. Før id-en lages, så
+            // en avvisning ikke bruker et løpenummer.
+            if (utenPublikum && erNytt) {
+                return { status: 403, jsonBody: { status: 'avvist', melding: 'Ingen tilgang til denne skjematypen' } };
+            }
             if (!skjemaId) {
                 skjemaId = await genererSkjemaId(skjematypeId);
             }
@@ -973,6 +976,32 @@ app.http('lagreSkjema', {
                 }
             }
 
+            // Innlogget bruker på et skjema som finnes: hvem får endre det?
+            // Før 21.12.2026 ble det ikke spurt — se lib/skrivetilgang.js.
+            // Utsending, sak-token og ekstern er prøvd over.
+            let skriverSom = null;
+            if (eksisterende && !utsendingAuth && !sakAuth && !eksternAuth) {
+                const t = await skrivetilgang({
+                    eksisterende, upn,
+                    erEier: () => harEierTilgang(skjematypeId, upn, request),
+                    mineAktiveSteg: () => mineAktiveSteg(eksisterende, upn)
+                });
+                // Uten publikum er det eierskap eller saken som gir adgang —
+                // ikke å ha sendt den inn.
+                if (t.ok && utenPublikum && t.rolle === 'innsender') {
+                    t.ok = false;
+                    t.melding = 'Ingen tilgang til denne skjematypen';
+                }
+                if (!t.ok) {
+                    await loggAvvistTilgang({
+                        kall: 'lagre', skjematypeId, skjemaId, upn, skjema: eksisterende,
+                        melding: t.melding, log: (m) => context.log(m)
+                    });
+                    return { status: 403, jsonBody: { status: 'avvist', melding: t.melding } };
+                }
+                skriverSom = t.rolle;
+            }
+
             // Bygg skjemadata. Ved oppdatering: start med eksisterende (bevar Behandling,
             // Dialog, vedlegg-refs) og la body overstyre med nye svar/status.
             let skjemaData = {
@@ -992,6 +1021,14 @@ app.http('lagreSkjema', {
             // med utsendingssteget, sende e-post til hvem som helst.
             if (Array.isArray(eksisterende?.Behandling)) skjemaData.Behandling = eksisterende.Behandling;
             else delete skjemaData.Behandling;
+
+            // En behandler retter svarene, ikke saken: statusen står som den
+            // var, så en rettelse verken sender inn på nytt, avslutter eller
+            // sender tilbake.
+            if (skriverSom === 'behandler') {
+                skjemaData.Skjema_status = eksisterende.Skjema_status;
+                context.log(`lagreSkjema: ${upn} retter ${skjemaId} som behandler`);
+            }
 
             // ---- Svargrense: hvor mange ganger kan én person svare? ----
             //
@@ -1762,15 +1799,12 @@ app.http('hentSkjema', {
             //   — aktivt eller ikke.
             const upnLower = upn.toLowerCase();
             const erInnsender = (skjema.Innsender_Epost || '').toLowerCase() === upnLower;
-            const aktive = beregnAktiveSteg(skjema);
 
             // Hvilke AKTIVE steg brukeren er behandler for. Dette er hva hen kan
             // handle på nå, og sendes med som `_mineStegNumre` så frontend
-            // slipper rolle-oppslag på sin side.
-            const mineStegNumre = [];
-            for (const s of aktive) {
-                if (await brukerErBehandlerAsync(s, upn)) mineStegNumre.push(Number(s.Steg));
-            }
+            // slipper rolle-oppslag på sin side. Samme funksjon avgjør hvem
+            // som får rette svarene (lib/skrivetilgang.js).
+            const mineStegNumre = await mineAktiveSteg(skjema, upn);
 
             // Tilgang er et videre spørsmål enn «kan handle nå».
             //
