@@ -264,6 +264,41 @@ function unionDedup(lister) {
  * inn i Valg-arrayer. Returnerer ny (immutabel) skjemadefinisjon.
  */
 async function hentOgSettFasteData(skjemadefinisjon, hentDropdownVerdier, upn, log = () => {}, feltSvar) {
+    const medDelskjema = await fyllDelskjemaer(skjemadefinisjon, hentDropdownVerdier, upn, log);
+    return fyllFelter(medDelskjema, hentDropdownVerdier, upn, log, feltSvar);
+}
+
+/**
+ * Feltene i et delskjema (felttypen Delskjema, 21.12.2026) får valgene sine
+ * på samme måte som feltene i skjemaet: hver liste slås opp når skjemaet
+ * hentes, så den er fersk, selv om feltene ellers er en frossen kopi.
+ *
+ * Feltene kjøres gjennom `fyllFelter` som en egen seksjon, med `Nokkel` som
+ * feltnummer — samme regel, ikke en kopi av den. Uten `feltSvar`: en linje
+ * har ingen logikk, så et filter som viser til et annet felt, kan ikke løses
+ * og lista står tom (editoren slipper ikke slike felt inn, se
+ * frontend/js/delskjema.js).
+ */
+async function fyllDelskjemaer(skjemadefinisjon, hentDropdownVerdier, upn, log) {
+    if (!Array.isArray(skjemadefinisjon?.Seksjoner)) return skjemadefinisjon;
+    const Seksjoner = await Promise.all(skjemadefinisjon.Seksjoner.map(async seksjon => ({
+        ...seksjon,
+        Felter: await Promise.all((seksjon.Felter || []).map(async felt => {
+            if (felt.Type !== 'Delskjema' || !Array.isArray(felt.Delskjema?.Felter)) return felt;
+            const linje = { Seksjoner: [{
+                Seksjon_nummer: 'delskjema',
+                Felter: felt.Delskjema.Felter.map(f => ({ ...f, Nummer: f.Nokkel }))
+            }] };
+            const fylt = await fyllFelter(linje, hentDropdownVerdier, upn,
+                (m) => log(`delskjema i felt ${seksjon.Seksjon_nummer}-${felt.Nummer}: ${m}`));
+            const Felter = fylt.Seksjoner[0].Felter.map(({ Nummer, ...f }) => f);
+            return { ...felt, Delskjema: { ...felt.Delskjema, Felter } };
+        }))
+    })));
+    return { ...skjemadefinisjon, Seksjoner };
+}
+
+async function fyllFelter(skjemadefinisjon, hentDropdownVerdier, upn, log, feltSvar) {
     const forespørsler = hentFasteDataForespørsler(skjemadefinisjon?.Seksjoner || [], upn, feltSvar)
         .filter(f => {
             if (upn || !kreverInnlogging(f.FasteData.Datakilde)) return true;

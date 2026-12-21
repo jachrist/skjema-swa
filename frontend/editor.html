@@ -3633,10 +3633,10 @@
                         ${d?.Hentet ? `<small> — hentet ${escapeHtml(new Date(d.Hentet).toLocaleString('nb-NO'))}</small>` : ''}
                         <button type="button" class="knapp mini sekundær" style="margin-left: 8px;" onclick="hentDelskjemaPaNytt(${sIdx}, ${fIdx})">Hent felt på nytt</button>
                         <ul class="delskjema-felter" style="margin: 4px 0 0 18px; font-size: 13px;">
-                            ${felter.length ? felter.map(f => `<li>${escapeHtml(f.Tekst?.Verdi || '(uten tekst)')} <small>(${escapeHtml(f.Type)}${f.Obligatorisk ? ', obligatorisk' : ''})</small></li>`).join('') : '<li><em>Ingen felt</em></li>'}
+                            ${felter.length ? felter.map(f => `<li>${escapeHtml(f.Tekst?.Verdi || '(uten tekst)')} <small>(${escapeHtml(f.Type)}${f.FasteData ? `, datakilde ${escapeHtml(typeof f.FasteData === 'string' ? f.FasteData.split('|')[0] : (f.FasteData.Datakilde || ''))}` : ''}${f.Obligatorisk ? ', obligatorisk' : ''})</small></li>`).join('') : '<li><em>Ingen felt</em></li>'}
                         </ul>
                         ${utelatt.length ? `<div class="delskjema-utelatt" style="margin-top: 6px; font-size: 12px; color: var(--error, #d70015);">Ikke tatt med:<ul style="margin: 2px 0 0 18px;">${utelatt.map(u => `<li>${escapeHtml(u.tekst)} — ${escapeHtml(u.grunn)}</li>`).join('')}</ul></div>` : ''}
-                        <small style="display: block; margin-top: 4px;">Kopien endres ikke når delskjemaet endres. Hent på nytt for å ta med endringene — skjemaer som alt er fylt ut, beholder sine svar. Vilkår og valideringer i delskjemaet tas ikke med.</small>
+                        <small style="display: block; margin-top: 4px;">Kopien endres ikke når delskjemaet endres. Hent på nytt for å ta med endringene — skjemaer som alt er fylt ut, beholder sine svar. Vilkår og valideringer i delskjemaet tas ikke med. Valg fra en datakilde hentes ferske hver gang skjemaet åpnes.</small>
                     </div>` : ''}
             `;
         }
