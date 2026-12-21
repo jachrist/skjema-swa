@@ -51,8 +51,10 @@ const DEFINISJON = {
             Felter: [
                 { Id: 'd', Type: 'Tall', Tekst: { Verdi: 'Alder' }, Min_verdi: 0, Max_verdi: 120 },
                 { Id: 'e', Type: 'Vedlegg', Tekst: { Verdi: 'Pass' } },
-                { Id: 'f', Type: 'Flervalg-dropdown', Tekst: { Verdi: 'Enhet' }, FasteData: { Datakilde: 'Enheter' } },
-                { Id: 'g', Type: 'Skala', Tekst: { Verdi: 'Kost' }, Valg: [{ Valg_nr: 1, Tekst: 'Vanlig' }, { Valg_nr: 2, Tekst: 'Vegetar' }] }
+                { Id: 'f', Type: 'Flervalg-dropdown', Tekst: { Verdi: 'Enhet' },
+                    FasteData: { Datakilde: 'Enheter', EllerAv: [{ OgAv: [{ Kolonne: 'Avdeling', Operator: '=', Verdi: '{1-02}' }] }] } },
+                { Id: 'g', Type: 'Skala', Tekst: { Verdi: 'Kost' }, Valg: [{ Valg_nr: 1, Tekst: 'Vanlig' }, { Valg_nr: 2, Tekst: 'Vegetar' }] },
+                { Id: 'h', Type: 'Flervalg-dropdown', Tekst: { Verdi: 'Land' }, FasteData: { Datakilde: 'Land' } }
             ]
         }
     ]
@@ -78,7 +80,23 @@ const DEFINISJON = {
         sjekk('tekst går', d.avvisFelt({ Type: 'Tekst' }), null);
         sjekk('vedlegg går ikke', /Vedlegg/.test(d.avvisFelt({ Type: 'Vedlegg' }) || ''), true);
         sjekk('et delskjema i et delskjema går ikke', !!d.avvisFelt({ Type: 'Delskjema' }), true);
-        sjekk('FasteData går ikke', /FasteData/.test(d.avvisFelt({ Type: 'Flervalg-dropdown', FasteData: {} }) || ''), true);
+        // Datakilder går (21.12.2026): serveren slår opp lista når skjemaet
+        // hentes. Et filter som viser til et annet felt, går ikke — en linje
+        // har ingen logikk. Alle tre formene FasteData kan ha, prøves.
+        const dd = (FasteData) => d.avvisFelt({ Type: 'Flervalg-dropdown', FasteData });
+        sjekk('datakilde uten filter går', dd({ Datakilde: 'Land' }), null);
+        sjekk('datakilde med fast filter går',
+            dd({ Datakilde: 'Postnumre', EllerAv: [{ OgAv: [{ Kolonne: 'Kommune', Verdi: 'Oslo' }] }] }), null);
+        sjekk('$upn går', dd({ Datakilde: 'Enheter', EllerAv: [{ OgAv: [{ Kolonne: 'Leder', Verdi: '$upn' }] }] }), null);
+        sjekk('filter mot et felt går ikke (DNF)',
+            /annet felt/.test(dd({ Datakilde: 'Studenter', EllerAv: [{ OgAv: [{ Kolonne: 'Emne', Verdi: '{2-01}' }] }] }) || ''), true);
+        sjekk('også i en senere gruppe', !!dd({ Datakilde: 'Studenter', EllerAv: [
+            { OgAv: [{ Kolonne: 'Emne', Verdi: 'X' }] },
+            { OgAv: [{ Kolonne: 'Emne', Verdi: '{f-abcd-ef12}' }] }] }), true);
+        sjekk('filter mot et felt går ikke (gammel form)',
+            !!dd({ Datakilde: 'Studenter', Filterbegrep: 'Emne', Filterverdi: '{2-01}' }), true);
+        sjekk('filter mot et felt går ikke (pipe-tekst)', !!dd('Studenter|Emne|=|{2-01}'), true);
+        sjekk('pipe-tekst med fast verdi går', dd('Postnumre|Kommune|=|Oslo'), null);
         // Felttypene må finnes i feltrenderen; ellers tegnes de som «ikke støttet».
         sjekk('alle tillatte typer er felttyper', d.TILLATTE_TYPER.filter(t => !fr.FELTTYPER.includes(t)), []);
         sjekk('og Delskjema er en felttype', fr.FELTTYPER.includes('Delskjema'), true);
@@ -89,10 +107,11 @@ const DEFINISJON = {
         const { delskjema, utelatt } = d.frysFelter({ ...DEFINISJON, Skjematype_id: 42 });
         sjekk('id som tekst', delskjema.Skjematype_id, '42');
         sjekk('feltene fra alle seksjoner, uten de avviste',
-            delskjema.Felter.map(f => f.Id), ['a', 'b', 'c', 'd', 'g']);
-        sjekk('nøkler i rekkefølge', delskjema.Felter.map(f => f.Nokkel), ['1', '2', '3', '4', '5']);
+            delskjema.Felter.map(f => f.Id), ['a', 'b', 'c', 'd', 'g', 'h']);
+        sjekk('nøkler i rekkefølge', delskjema.Felter.map(f => f.Nokkel), ['1', '2', '3', '4', '5', '6']);
         sjekk('utelatt med grunn', utelatt.map(u => u.tekst), ['Pass', 'Enhet']);
         const c = delskjema.Felter.find(f => f.Id === 'c');
+        sjekk('datakildeoppsettet følger med', delskjema.Felter.find(f => f.Id === 'h').FasteData, { Datakilde: 'Land' });
         sjekk('vilkår og validering tas ikke med', [c.Vises, c.Validering], [undefined, undefined]);
         sjekk('listekolonne tas ikke med', delskjema.Felter.find(f => f.Id === 'b').Listekolonne, undefined);
         sjekk('obligatorisk beholdes', delskjema.Felter.find(f => f.Id === 'b').Obligatorisk, true);
@@ -110,7 +129,7 @@ const DEFINISJON = {
             ] }]
         };
         const igjen = d.frysFelter(ny, forrige).delskjema;
-        sjekk('nøkler beholdes på Id', igjen.Felter.map(f => [f.Id, f.Nokkel]), [['z', '6'], ['c', '3'], ['d', '4']]);
+        sjekk('nøkler beholdes på Id', igjen.Felter.map(f => [f.Id, f.Nokkel]), [['z', '7'], ['c', '3'], ['d', '4']]);
         sjekk('en fjernet nøkkel brukes ikke om igjen', igjen.Felter.some(f => f.Nokkel === '2'), false);
         sjekk('linjenavnet beholdes', igjen.Navn, 'deltaker');
     }
@@ -137,7 +156,7 @@ const DEFINISJON = {
         Delskjema: d.frysFelter({ ...DEFINISJON, Skjematype_id: 42 }).delskjema
     };
     {
-        sjekk('svarfelter hopper over Informasjon', d.svarfelter(felt).map(f => f.Nokkel), ['2', '3', '4', '5']);
+        sjekk('svarfelter hopper over Informasjon', d.svarfelter(felt).map(f => f.Nokkel), ['2', '3', '4', '5', '6']);
 
         const linjer = [
             d.linjeTilSvar({ 2: ['Ola'], 3: ['2001-03-04'], 5: ['2'] }),
@@ -153,6 +172,11 @@ const DEFINISJON = {
         // Postnummer lagres som [nummer, sted, …] og vises som «0150 Oslo»,
         // ikke som en liste.
         const post = { Type: 'Delskjema', Delskjema: { Felter: [{ Type: 'Postnummer', Nokkel: '1', Tekst: { Verdi: 'Post' } }] } };
+        // Et datakildefelt lagrer koden og viser teksten fra lista serveren
+        // fylte (FasteData → Valg med Tekst/Verdi).
+        const land = { Type: 'Delskjema', Delskjema: { Felter: [{ Type: 'Flervalg-dropdown', Nokkel: '1', Tekst: { Verdi: 'Land' },
+            FasteData: '', Valg: [{ Tekst: 'Sverige', Verdi: 'SE' }, { Tekst: 'Norge', Verdi: 'NO' }] }] } };
+        sjekk('datakildefelt vises med teksten', fr.svarTekstFor(land, [d.linjeTilSvar({ 1: ['SE'] })]), ['1. Land: Sverige']);
         sjekk('postnummer vises med sted', fr.svarTekstFor(post, [d.linjeTilSvar({ 1: ['0150', 'Oslo', 'x'] })]), ['1. Post: 0150 Oslo']);
 
         sjekk('gyldige linjer går', fr.valider(felt, linjer.slice(0, 2)), { ok: true });

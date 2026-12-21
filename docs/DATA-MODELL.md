@@ -623,5 +623,10 @@ utelates:
 - Skjematypen som er delskjemaet, har `Er_delskjema: true`. `lagreSkjema`
   avviser skjema av den typen (400), og kortet i oversikten har
   `KanFylle: false` og `ErDelskjema: true`.
+- Felt med `FasteData` i kopien får valgene fylt av serveren når skjemaet
+  hentes, med samme regel som skjemaets egne felt (`fyllDelskjemaer` i
+  `lib/faste-data.js`). Feltene kjøres som en egen seksjon med `Nokkel` som
+  feltnummer, og uten svar: et filter som viser til et annet felt, løses
+  aldri i en linje, og editoren slipper ikke slike felt inn.
 - Serveren tolker ikke linjene. Reglene står i `frontend/js/delskjema.js`;
   kontrollen og visningen i `frontend/js/felt-render.js`.

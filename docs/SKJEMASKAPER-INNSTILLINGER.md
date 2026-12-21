@@ -248,10 +248,15 @@ beholder sine svar: et felt som fortsatt finnes, beholder sin kobling.
 **Begrensninger i første versjon:**
 
 - Felttypene er Informasjon, Tekst, Tall, Valuta, E-post, Fødselsnummer,
-  Kontonummer, Postnummer, Dato, Tidspunkt, Skala og Flervalg med faste
-  alternativer. Opplasting, Sted, datakilder (`FasteData`), Innsenderdata og
-  delskjema i delskjema tas ikke med; editoren sier hvilke felt som ble
-  utelatt.
+  Kontonummer, Postnummer, Dato, Tidspunkt, Skala og Flervalg. Opplasting,
+  Sted, Innsenderdata og delskjema i delskjema tas ikke med; editoren sier
+  hvilke felt som ble utelatt.
+- Flervalg kan hente alternativene fra en datakilde (7.3), for eksempel
+  Land. Lista hentes fersk hver gang skjemaet åpnes, selv om feltene ellers
+  er en kopi. Et filter med fast verdi eller «den som fyller ut» går; et
+  filter som viser til et annet felt, går ikke, og feltet utelates.
+  Datakilder som krever innlogging (Ansatte), er tomme i åpne skjemaer, som
+  ellers.
 - Ingen logikk i delskjemaet: vilkår (`Vises`, `ObligatoriskHvis`) og
   valideringer mot andre felt tas ikke med. Feltenes egne regler gjelder —
   obligatorisk, min/maks, kontrollsiffer.

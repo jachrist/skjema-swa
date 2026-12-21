@@ -22,6 +22,8 @@
  *   datauttrekk og register viser.
  */
 
+import { erFeltreferanse } from './faste-data-ref.js';
+
 /** Felttypene et delskjema kan ha i første versjon. */
 export const TILLATTE_TYPER = [
     'Informasjon', 'Tekst', 'Tall', 'Valuta', 'E-post', 'Fodselsnummer', 'Kontonummer',
@@ -40,13 +42,34 @@ export function grenser(felt) {
 
 /**
  * Hvorfor et felt fra delskjemaet ikke kan tas med, eller null.
- * FasteData slås opp av serveren bare for feltene i hovedskjemaet, og en
- * frossen kopi av et oppslag ville vist gårsdagens valg.
+ *
+ * Valg fra en datakilde (FasteData) går: kopien har bare oppsettet, og
+ * serveren slår opp lista hver gang skjemaet hentes (`fyllDelskjemaer` i
+ * api/src/lib/faste-data.js). Et filter som viser til et annet felt, går
+ * ikke — en linje har ingen logikk, så lista ville stått tom.
  */
 export function avvisFelt(felt) {
     if (!TILLATTE_TYPER.includes(felt?.Type)) return `felttypen ${felt?.Type} kan ikke brukes i et delskjema`;
-    if (felt.FasteData) return 'valg fra en datakilde (FasteData) kan ikke brukes i et delskjema ennå';
+    if (filterverdier(felt.FasteData).some(erFeltreferanse)) {
+        return 'datakildefilteret viser til et annet felt, og det kan ikke brukes i et delskjema';
+    }
     return null;
+}
+
+/**
+ * Verdiene i et datakildefilter, i alle formene FasteData kan ha: DNF
+ * (`EllerAv`/`OgAv`), den gamle (`Filterverdi`) og pipe-teksten
+ * «Datakilde|Kolonne|Op|Verdi» (se parseFasteData i api/src/lib/faste-data.js).
+ */
+function filterverdier(fd) {
+    if (!fd) return [];
+    if (typeof fd === 'string') return [fd.split('|')[3]].filter(v => v !== undefined).map(v => v.trim());
+    const ut = [];
+    for (const g of (Array.isArray(fd.EllerAv) ? fd.EllerAv : [])) {
+        for (const b of (Array.isArray(g?.OgAv) ? g.OgAv : [])) ut.push(b?.Verdi);
+    }
+    if (fd.Filterverdi !== undefined) ut.push(fd.Filterverdi);
+    return ut;
 }
 
 /**
