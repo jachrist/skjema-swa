@@ -18,8 +18,14 @@
  * SVARET: én tekst per linje, som JSON: `{"1":["Ola"],"2":["2026-03-01"]}`.
  *   Nøkkelen er `Nokkel` (kort, så 50 linjer får plass), og verdien er
  *   feltets svar slik det ellers lagres (alltid en liste). Ved siden av
- *   lagres `SvarTekst` med én lesbar tekst per linje — den er det PDF,
- *   datauttrekk og register viser.
+ *   lagres `SvarTekst` med én lesbar tekst per linje — den er det PDF og
+ *   register viser.
+ *
+ *   Felt med valgliste har også teksten som ble valgt, under `_t`:
+ *   `{"3":["DZ"],"_t":{"3":["Algerie"]}}` — samme grunn som `SvarTekst` på
+ *   skjemaets egne felt: lista er ferskvare, og uttrekket skal vise det
+ *   innsenderen valgte. Datauttrekket leser linjene med en tvilling,
+ *   `api/src/lib/delskjema.js`, og gir én rad eller ett objekt per linje.
  */
 
 import { erFeltreferanse } from './faste-data-ref.js';
@@ -126,11 +132,21 @@ export function linjeTilSvar(linje) {
     if (linje?._rå !== undefined) return linje._rå;
     const ut = {};
     for (const [k, v] of Object.entries(linje || {})) {
+        if (k === TEKSTER) continue;
         const liste = (Array.isArray(v) ? v : [v]).map(x => (x == null ? '' : String(x)));
         if (liste.some(x => x !== '')) ut[k] = liste;
     }
+    // Tekstene bare for felt som fortsatt har et svar.
+    const t = {};
+    for (const [k, v] of Object.entries(linje?.[TEKSTER] || {})) {
+        if (ut[k] && Array.isArray(v)) t[k] = v.map(x => (x == null ? '' : String(x)));
+    }
+    if (Object.keys(t).length) ut[TEKSTER] = t;
     return JSON.stringify(ut);
 }
+
+/** Nøkkelen for de valgte tekstene i en linje. */
+export const TEKSTER = '_t';
 
 /**
  * Lagret tekst → linje. Tåler det som ikke er en linje (et kryptert svar,
@@ -155,11 +171,22 @@ export function linjeTekst(felt, linje, formater) {
     if (linje?._rå !== undefined) return linje._rå;
     const deler = [];
     for (const f of svarfelter(felt)) {
-        const v = linje?.[f.Nokkel];
-        const liste = Array.isArray(v) ? v : (v == null ? [] : [v]);
-        if (!liste.some(x => x !== '' && x != null)) continue;
-        const tekst = formater(f, liste);
+        const tekst = feltTekst(f, linje, formater);
         if (tekst) deler.push(`${f.Tekst?.Verdi || f.Nokkel}: ${tekst}`);
     }
     return deler.join('; ');
+}
+
+/**
+ * Teksten for ett felt i en linje: den lagrede teksten (`_t`) når den
+ * finnes, ellers `formater(felt, svar)`. Tom tekst når feltet ikke er
+ * besvart.
+ */
+export function feltTekst(f, linje, formater) {
+    const v = linje?.[f.Nokkel];
+    const liste = Array.isArray(v) ? v : (v == null ? [] : [v]);
+    if (!liste.some(x => x !== '' && x != null)) return '';
+    const lagret = linje?.[TEKSTER]?.[f.Nokkel];
+    if (Array.isArray(lagret) && lagret.some(x => x)) return lagret.filter(x => x).join(', ');
+    return formater(f, liste) || '';
 }

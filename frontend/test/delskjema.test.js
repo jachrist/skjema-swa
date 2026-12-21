@@ -214,6 +214,9 @@ const DEFINISJON = {
         sjekk('feltrenderen tegner feltet', /case 'Delskjema': return _lagDelskjema\(/.test(fr2), true);
         sjekk('og viser det', /felt\.Type === 'Delskjema'\) return _delskjemaVisning\(/.test(fr2), true);
         sjekk('og leser det ut', /type === 'Delskjema'[\s\S]{0,200}linjeTilSvar/.test(fr2), true);
+        // Dialogen lagrer valgteksten per felt (_t), som uttrekket viser.
+        sjekk('dialogen lagrer valgteksten', /const t = svarTekstFor\(f, svar\);\s*if \(t\) tekster\[f\.Nokkel\] = t;[\s\S]{0,40}ut\[delskjema\.TEKSTER\] = tekster;/.test(fr2), true);
+        sjekk('tabellene bruker feltTekst', (fr2.match(/delskjema\.feltTekst\(f, linje, _delskjemaFeltTekst\)/g) || []).length, 2);
 
         const forside = les('frontend', 'velgskjematype.html');
         sjekk('forsiden gir et delskjema bare Rediger', /t\.ErEier && t\.ErDelskjema/.test(forside), true);
