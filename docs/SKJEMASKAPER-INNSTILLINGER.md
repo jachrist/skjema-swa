@@ -145,6 +145,7 @@ Bare visning for skjemaskaperen. Estimat og rapportering settes av admin
 | **Flervalg-dropdown** | Som over | Nedtrekk med søk |
 | **Opplasting** | **Maks antall filer** · **Tillatte filtyper**: Office, PDF, Bilder (standard alle tre) | Filopplasting, maks 4 MB per fil |
 | **Innsenderdata** | **Opplysning**: avdeling, enhet, tjenestested, en av lederne (HR) eller emnene studenten tar (FS). Kan ikke være obligatorisk | Verdien, låst, med «🔒 Hentet fra HR. Er noe feil, meld fra til HR …» (se 7.4) |
+| **Delskjema** | **Delskjema** (en skjematype du eier, merket som delskjema) · **Navn på én linje** · **Minst** / **Høyst** linjer (høyst 50) · **Hent felt på nytt** | Tabell med én linje per deltaker e.l., fylt ut i en dialog (se 7.5) |
 
 «Merk alle» opphever maksgrensen.
 
@@ -219,6 +220,44 @@ studieadministrasjonen og rettes i kilden.
   diagnosen.
 - **Tjenestested** krever at FHSMasterdata leverer kolonnen
   (`skjema-kontrakt.js`), og at HR-jobben har kjørt etter det.
+
+### 7.5 Felt som gjentas (`Delskjema`)
+
+Når et sett felt skal fylles ut flere ganger — én linje per deltaker på en
+reise, per kjøretøy, per post — lages settet som en egen skjematype, og
+hovedskjemaet får et felt av typen **Delskjema** som viser til den.
+
+1. **Lag delskjemaet.** En ny skjematype med feltene for én linje. Kryss av
+   for **Dette er et delskjema** under Personvern. Et delskjema vises bare
+   for eiere og admin i oversikten, og kan ikke fylles ut eller sendes inn
+   alene — serveren avviser det.
+2. **Legg feltet i hovedskjemaet.** Velg delskjemaet, gi linjen et navn
+   («deltaker» gir knappen «+ Legg til deltaker»), og sett eventuelt hvor
+   mange linjer som kreves. Høyst 50 uansett.
+
+**Utfylleren** ser en tabell med de tre første feltene, og fyller ut eller
+endrer en linje i en dialog med alle feltene. En linje kan kopieres og
+slettes. Linjene er en del av skjemaet: de mellomlagres og sendes inn med
+resten, og kan endres ved ompuss og i registeret.
+
+**Feltene kopieres.** Editoren tar en kopi av delskjemaets felt når det
+velges. Endres delskjemaet senere, må **Hent felt på nytt** trykkes i
+hovedskjemaet for at endringen skal gjelde. Skjemaer som alt er fylt ut,
+beholder sine svar: et felt som fortsatt finnes, beholder sin kobling.
+
+**Begrensninger i første versjon:**
+
+- Felttypene er Informasjon, Tekst, Tall, Valuta, E-post, Fødselsnummer,
+  Kontonummer, Postnummer, Dato, Tidspunkt, Skala og Flervalg med faste
+  alternativer. Opplasting, Sted, datakilder (`FasteData`), Innsenderdata og
+  delskjema i delskjema tas ikke med; editoren sier hvilke felt som ble
+  utelatt.
+- Ingen logikk i delskjemaet: vilkår (`Vises`, `ObligatoriskHvis`) og
+  valideringer mot andre felt tas ikke med. Feltenes egne regler gjelder —
+  obligatorisk, min/maks, kontrollsiffer.
+- PDF, register og datauttrekk viser én tekstlinje per linje
+  («1. Navn: Ola; Fødselsdato: 04.03.2001»). Egne kolonner per felt i
+  datauttrekket, plassholdere og SharePoint-lista kommer senere.
 
 ---
 

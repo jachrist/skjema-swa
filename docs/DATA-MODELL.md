@@ -7,12 +7,25 @@ Alle tabeller er PK+RK-basert. Ingen indekser utover partition scan.
 ### Skjemadefinisjoner
 - PK = "Skjematype"
 - RK = `<Skjematype_id>` (heltall som streng)
-- Egenskaper: `JSON` (hele skjematype-definisjonen), `Fase`, `Skjema_navn`, `SistOppdatert`
+- Egenskaper: `JSON`…`JSON8` (hele skjematype-definisjonen, se «Store
+  JSON-er»), `Fase`, `Skjema_navn`, `SistOppdatert`
 
 ### Skjema
 - PK = `<Skjematype_id>`
 - RK = `<Skjema_id>` (`SKJ-YYYY-NNN`)
-- Egenskaper: `JSON` (skjemadata, kompakt eller fullt format), `Fase`, `Innsender_epost`, `SistOppdatert`
+- Egenskaper: `JSON`…`JSON8` (skjemadata, kompakt eller fullt format, se
+  «Store JSON-er»), `Fase`, `Innsender_epost`, `SistOppdatert`
+
+### Store JSON-er
+
+En egenskap i Table Storage tar høyst 32 768 tegn. JSON-en deles derfor i
+biter på 30 000 tegn over `JSON`, `JSON2`, … (`lib/json-deler.js`), og
+leses ved å skjøte dem til første tomme. Alle delene skrives hver gang, de
+ubrukte som tomme, så en JSON som krymper ikke etterlater en hale fra
+forrige lagring. Skjematyper og utfylte skjema tar opptil 8 deler (240 000
+tegn), rapporttyper 4. Et utfylt skjema som er større, avvises med en
+melding som sier det. Regelen står ett sted; før 21.12.2026 var den kopiert
+i to lagringsmoduler, og utfylte skjema hadde bare `JSON`.
 
 ### Token
 - PK = "Token"
@@ -577,3 +590,38 @@ Visning bruker teksten når den finnes, ellers slås verdien opp i feltets
 `Valg`-liste, ellers vises råverdien. Det gjelder behandlingssiden, visning,
 register, PDF og datauttrekk. Rapportmotoren filtrerer fortsatt på **verdien** —
 filtre skal matche det som er lagret, ikke visningsteksten.
+
+## Delskjema (`Type: "Delskjema"`)
+
+Et felt som gjentar et sett felt, én linje per deltaker. Definisjonen på
+feltet i hovedskjemaet har en **frossen kopi** av delskjemaets felt, tatt i
+editoren:
+
+```json
+{ "Type": "Delskjema", "Min_linjer": 1, "Maks_linjer": 10,
+  "Delskjema": { "Skjematype_id": "42", "Navn": "deltaker",
+                 "Hentet": "2026-12-21T10:00:00Z",
+                 "Felter": [ { "Id": "…", "Type": "Tekst", "Nokkel": "1", … } ] } }
+```
+
+Svaret er én tekst per linje, som JSON nøklet på `Nokkel`. Verdiene har
+samme form som feltets svar ellers (alltid en liste), og tomme felt
+utelates:
+
+```json
+{ "Svar": ["{\"1\":[\"Ola\"],\"2\":[\"2001-03-04\"]}", "{\"1\":[\"Kari\"]}"],
+  "SvarTekst": ["1. Navn: Ola; Fødselsdato: 04.03.2001", "2. Navn: Kari"] }
+```
+
+- `SvarTekst` har én lesbar tekst per linje. Den er det PDF, register og
+  datauttrekk viser, uten egen kode for delskjema.
+- `Nokkel` beholdes på feltets `Id` når kopien hentes på nytt, og en fjernet
+  nøkkel brukes ikke om igjen. Gamle linjer peker derfor alltid på riktig
+  felt, eller på ingenting.
+- En tekst som ikke er en linje (kryptert, eller fra før feltet var et
+  delskjema), vises som den er og skrives tilbake urørt ved ompuss.
+- Skjematypen som er delskjemaet, har `Er_delskjema: true`. `lagreSkjema`
+  avviser skjema av den typen (400), og kortet i oversikten har
+  `KanFylle: false` og `ErDelskjema: true`.
+- Serveren tolker ikke linjene. Reglene står i `frontend/js/delskjema.js`;
+  kontrollen og visningen i `frontend/js/felt-render.js`.

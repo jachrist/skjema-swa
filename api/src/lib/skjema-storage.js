@@ -11,39 +11,19 @@
  * med filtrerTyperPåTilgang og tilhørende logikk.
  */
 const { tabellKlient, sikreTabell } = require('./storage');
+const { delJson, samleJson } = require('./json-deler');
 
 const TABELL = 'Skjemadefinisjoner';
 const PK = 'Def';
 
-// Azure Table Storage tillater 64 KB per property (UTF-16 = 32K tegn max).
-// Vi splitter JSON over flere properties: JSON, JSON2, JSON3, JSON4 → opptil 128K tegn.
-// Ligger godt under bounds med bevisst margin (30K per chunk).
-const CHUNK_STR = 30000;
-const MAKS_CHUNKS = 8; // gir 240K tegn — mer enn nok for enhver realistisk skjematype
-
-function splittJson(streng) {
-    const chunks = [];
-    for (let i = 0; i < streng.length; i += CHUNK_STR) {
-        chunks.push(streng.slice(i, i + CHUNK_STR));
-    }
-    return chunks;
-}
-
-function samleJson(entity) {
-    if (!entity) return '';
-    let s = String(entity.JSON || '');
-    for (let i = 2; i <= MAKS_CHUNKS; i++) {
-        const c = entity[`JSON${i}`];
-        if (c === undefined || c === null || c === '') break;
-        s += String(c);
-    }
-    return s;
-}
+// JSON-en deles over `JSON`, `JSON2` … — se lib/json-deler.js. 8 deler gir
+// 240 000 tegn, mer enn nok for enhver realistisk skjematype.
+const MAKS_CHUNKS = 8;
 
 function entityTilSkjema(entity) {
     if (!entity) return null;
     let data = null;
-    const streng = samleJson(entity);
+    const streng = samleJson(entity, MAKS_CHUNKS);
     if (streng) {
         try { data = JSON.parse(streng); }
         catch (_) { data = null; }
@@ -91,9 +71,10 @@ async function lagreSkjematype(skjemaData) {
     if (!skjematypeId) throw new Error('Skjematype_id mangler');
 
     const jsonStreng = JSON.stringify(skjemaData);
-    const chunks = splittJson(jsonStreng);
-    if (chunks.length > MAKS_CHUNKS) {
-        throw new Error(`Skjematypen er for stor (${jsonStreng.length} tegn, maks ${MAKS_CHUNKS * CHUNK_STR}). Reduser Skjemaforklaring, felttekster eller antall behandlingssteg.`);
+    let deler;
+    try { deler = delJson(jsonStreng, MAKS_CHUNKS, 'Skjematypen'); }
+    catch (e) {
+        throw new Error(`${e.message}. Reduser Skjemaforklaring, felttekster eller antall behandlingssteg.`);
     }
 
     const entity = {
@@ -101,15 +82,8 @@ async function lagreSkjematype(skjemaData) {
         rowKey: skjematypeId,
         Tittel: skjemaData.Skjema_navn || '',
         Oppdatert: new Date().toISOString(),
-        JSON: chunks[0] || ''
+        ...deler
     };
-    for (let i = 1; i < chunks.length; i++) {
-        entity[`JSON${i + 1}`] = chunks[i];
-    }
-    // Rydd bort tidligere chunks som ikke lenger er i bruk (Replace overskriver ikke ubrukte)
-    for (let i = chunks.length + 1; i <= MAKS_CHUNKS; i++) {
-        entity[`JSON${i}`] = null;
-    }
     await tabell.upsertEntity(entity, 'Replace');
 }
 

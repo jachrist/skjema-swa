@@ -870,6 +870,9 @@
             const forklaring = t.Skjema_forklaring?.Verdi
                 ? `<div class="forklaring">${forklaringHtml}</div>`
                 : '';
+            const delskjemaInfo = t.ErDelskjema
+                ? '<div style="margin-top: 8px; font-size: 13px; color: var(--text-secondary);">Delskjema — fylles ut som linjer i et annet skjema.</div>'
+                : '';
             const utenforPeriode = (t.KanFylle === false && t.ErIPeriode === false);
             const periodeAdvarsel = utenforPeriode && !t.ErEier
                 ? '<div style="margin-top: 8px; padding: 8px 12px; background: rgba(255,149,0,0.1); border-radius: 6px; font-size: 13px; color: #cc7a00;">Utenfor tilgjengelighetsperioden — kan ikke fylles ut nå.</div>'
@@ -885,7 +888,11 @@
             if (t.KanFylle) {
                 knapper.push(`<a class="knapp primær" href="/index.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}">Fyll ut nytt</a>`);
             }
-            if (t.ErEier) {
+            if (t.ErEier && t.ErDelskjema) {
+                // Et delskjema har ingen saker, register eller uttrekk av sitt
+                // eget: linjene står i skjemaet som bruker det.
+                knapper.push(`<a class="knapp sekundær" href="/editor.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}">Rediger</a>`);
+            } else if (t.ErEier) {
                 knapper.push(`<a class="knapp sekundær" href="/register.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}">Register</a>`);
                 knapper.push(`<a class="knapp sekundær" href="/register.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}&status=5">Arkiv</a>`);
                 knapper.push(`<a class="knapp sekundær" href="/datauttrekk.html?skjematype_id=${encodeURIComponent(t.Skjematype_id)}">Datauttrekk</a>`);
@@ -981,7 +988,7 @@
                     <div class="kort-innhold">
                         ${forklaring}
                         ${periodeAdvarsel}
-                        ${plassInfo}
+                        ${plassInfo}${delskjemaInfo}
                         ${knapperadHtml}
                         ${behandlingHtml}
                         ${mellomlagretHtml}

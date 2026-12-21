@@ -102,7 +102,11 @@ function tilKortformat(st, erEier, kanFylle, erOppfortSomEier = erEier) {
         // for nettopp den som har flest kort å se gjennom.
         ErOppfortSomEier: erOppfortSomEier,
         // Utfylling blokkeres utenfor tilgjengelighetsperioden — eier ser kortet uansett
-        KanFylle: kanFylle && iPeriode,
+        // Et delskjema fylles bare ut som linjer i et annet skjema. Eieren
+        // ser kortet for å redigere det, men ingen kan fylle det ut alene —
+        // lagreSkjema avviser det uansett (skjemaer.js).
+        KanFylle: kanFylle && iPeriode && data.Er_delskjema !== true,
+        ErDelskjema: data.Er_delskjema === true,
         ErIPeriode: iPeriode,
         Tilgjengelighetsperioder: periode.perioderFra(data),
         AlleTilgang: data.Publikum?.AlleTilgang === true
@@ -159,7 +163,8 @@ app.http('mineSkjematyper', {
             // Historisk 'Test'-fase behandles som Utvikling.
             const filtrertPåFase = aktuelle.filter(t => {
                 const fase = t.JSON?.Fase || 'Produksjon';
-                if (fase === 'Produksjon') return true;
+                // Delskjemaer vises som Utvikling: bare for eiere og admin.
+                if (fase === 'Produksjon' && t.JSON?.Er_delskjema !== true) return true;
                 if (erAdmin(request)) return true;
                 if (eierIder.has(String(t.id))) return true;
                 return false;

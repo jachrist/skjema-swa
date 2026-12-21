@@ -8,6 +8,7 @@
  *     Egenskaper: Tittel, InnsenderEpost, Skjemastatus, Opprettet, Oppdatert, JSON
  */
 const { tabellKlient, sikreTabell } = require('./storage');
+const { delJson, samleJson } = require('./json-deler');
 const { erKompaktFormat, ekspanderSkjema } = require('./skjema-kompakt');
 const skjemaStorage = require('./skjema-storage');
 const svargrense = require('./svargrense');
@@ -35,11 +36,16 @@ async function sikrFulltFormat(skjemaData, defCache = null) {
     return ekspanderSkjema(skjemaData, def.JSON);
 }
 
+// JSON-en deles over `JSON`, `JSON2` … (lib/json-deler.js). 8 deler gir
+// 240 000 tegn; et skjema med et delskjema på 50 linjer er godt under.
+const MAKS_DELER = 8;
+
+/** Hele raden som skjema, eller null. Lim delene sammen her, aldri `entity.JSON`. */
 function entityTilSkjema(entity) {
-    if (!entity) return null;
-    if (!entity.JSON) return null;
+    const streng = samleJson(entity, MAKS_DELER);
+    if (!streng) return null;
     try {
-        return JSON.parse(entity.JSON);
+        return JSON.parse(streng);
     } catch (_) {
         return null;
     }
@@ -108,7 +114,7 @@ async function lagreSkjema(skjemaData, erNytt = false) {
         InnsenderEpost: skjemaData.Innsender_Epost || skjemaData.Innsender_epost || '',
         Skjemastatus: skjemaData.Skjema_status || 0,
         Oppdatert: naa,
-        JSON: JSON.stringify(skjemaData)
+        ...delJson(JSON.stringify(skjemaData), MAKS_DELER, 'Skjemaet')
     };
     if (erNytt) entity.Opprettet = naa;
 
@@ -348,7 +354,7 @@ async function erstattJson(skjematypeId, skjemaId, data) {
     await tabell.upsertEntity({
         partitionKey: String(skjematypeId),
         rowKey: String(skjemaId),
-        JSON: JSON.stringify(data)
+        ...delJson(JSON.stringify(data), MAKS_DELER, 'Skjemaet')
     }, 'Merge');
 }
 
@@ -364,5 +370,6 @@ module.exports = {
     hentMetadataForType,
     hentMineMellomlagrede,
     slettSkjema,
-    sikrFulltFormat
+    sikrFulltFormat,
+    entityTilSkjema
 };
