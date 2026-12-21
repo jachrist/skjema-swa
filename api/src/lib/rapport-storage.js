@@ -13,36 +13,18 @@
  *     Egenskaper: Tittel, Oppdatert, JSON, JSON2..JSON4
  */
 const { tabellKlient, sikreTabell } = require('./storage');
+const { delJson, samleJson } = require('./json-deler');
 
 const TABELL = 'Rapporttyper';
 const PK = 'Def';
 
-const CHUNK_STR = 30000;
+// JSON-en deles over `JSON`, `JSON2` … — se lib/json-deler.js.
 const MAKS_CHUNKS = 4;
-
-function splittJson(streng) {
-    const chunks = [];
-    for (let i = 0; i < streng.length; i += CHUNK_STR) {
-        chunks.push(streng.slice(i, i + CHUNK_STR));
-    }
-    return chunks;
-}
-
-function samleJson(entity) {
-    if (!entity) return '';
-    let s = String(entity.JSON || '');
-    for (let i = 2; i <= MAKS_CHUNKS; i++) {
-        const c = entity[`JSON${i}`];
-        if (c === undefined || c === null || c === '') break;
-        s += String(c);
-    }
-    return s;
-}
 
 function entityTilRapport(entity) {
     if (!entity) return null;
     let data = null;
-    const streng = samleJson(entity);
+    const streng = samleJson(entity, MAKS_CHUNKS);
     if (streng) {
         try { data = JSON.parse(streng); }
         catch (_) { data = null; }
@@ -84,24 +66,17 @@ async function lagreRapporttype(data) {
     if (!rapporttypeId) throw new Error('Rapporttype_id mangler');
 
     const jsonStreng = JSON.stringify(data);
-    const chunks = splittJson(jsonStreng);
-    if (chunks.length > MAKS_CHUNKS) {
-        throw new Error(`Rapporttypen er for stor (${jsonStreng.length} tegn). Reduser antall kolonner/filtre.`);
-    }
+    let deler;
+    try { deler = delJson(jsonStreng, MAKS_CHUNKS, 'Rapporttypen'); }
+    catch (e) { throw new Error(`${e.message}. Reduser antall kolonner/filtre.`); }
 
     const entity = {
         partitionKey: PK,
         rowKey: rapporttypeId,
         Tittel: data.Rapport_navn || '',
         Oppdatert: new Date().toISOString(),
-        JSON: chunks[0] || ''
+        ...deler
     };
-    for (let i = 1; i < chunks.length; i++) {
-        entity[`JSON${i + 1}`] = chunks[i];
-    }
-    for (let i = chunks.length + 1; i <= MAKS_CHUNKS; i++) {
-        entity[`JSON${i}`] = null;
-    }
     await tabell.upsertEntity(entity, 'Replace');
 }
 

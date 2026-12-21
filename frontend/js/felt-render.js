@@ -18,6 +18,7 @@ import { formatStorrelse } from './storrelse.js';
 import { forsteBrudd } from './vilkar.js';
 import { api } from './api-client.js';
 import { tilMgrs, tolkKoordinater, stedSvar, stedTekst, kartlenke } from './sted.js';
+import * as delskjema from './delskjema.js';
 
 
 export const FELTTYPER = [
@@ -36,7 +37,8 @@ export const FELTTYPER = [
     'Flervalg-knapper',
     'Flervalg-dropdown',
     'Opplasting',
-    'Innsenderdata'
+    'Innsenderdata',
+    'Delskjema'
 ];
 
 // Maks fil-størrelse (må matche backend-grensen)
@@ -114,6 +116,7 @@ export function byggEditWidget(felt, feltId, initialSvar = []) {
         case 'Flervalg-dropdown': return _lagFlervalgDropdown(felt, feltId, initialSvar);
         case 'Opplasting': return _lagOpplasting(felt, feltId, initialSvar);
         case 'Innsenderdata': return _lagInnsenderdata(felt, feltId, initialSvar);
+        case 'Delskjema': return _lagDelskjema(felt, feltId, initialSvar);
         default: return _lagUkjentType(felt.Type);
     }
 }
@@ -1292,6 +1295,272 @@ function _lagUkjentType(type) {
     return p;
 }
 
+// ==================== DELSKJEMA ====================
+//
+// Linjene vises som en tabell i skjemaet, og hver linje fylles ut i en
+// dialog med delskjemaets felt. Formen og reglene står i js/delskjema.js.
+// Dialogen tegner feltene med byggEditWidget og leser dem med
+// hentSvarFraDom, så et felt i en linje oppfører seg som det samme feltet
+// ellers i skjemaet. Ingen egen fane: linjene er en del av skjemaet og
+// lagres i samme utkast.
+
+const DELSKJEMA_STIL_ID = 'delskjema-stil';
+function _sikreDelskjemaStil() {
+    if (document.getElementById(DELSKJEMA_STIL_ID)) return;
+    const stil = document.createElement('style');
+    stil.id = DELSKJEMA_STIL_ID;
+    stil.textContent = `
+.delskjema-wrapper { display: flex; flex-direction: column; gap: 8px; }
+.delskjema-rull { overflow-x: auto; }
+.delskjema-tabell { width: 100%; border-collapse: collapse; font-size: 14px; }
+.delskjema-tabell th, .delskjema-tabell td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border-color, rgba(0,0,0,0.08)); vertical-align: top; }
+.delskjema-tabell th { font-size: 12px; color: var(--text-secondary, #6e6e73); font-weight: 600; }
+.delskjema-tabell td.nr { color: var(--text-secondary, #6e6e73); width: 28px; }
+.delskjema-tabell td.handlinger { white-space: nowrap; text-align: right; }
+/* Smal skjerm: knappene stables, så navnet står synlig uten sideveis rulling. */
+@media (max-width: 600px) {
+    .delskjema-tabell td.handlinger { white-space: normal; width: 1%; }
+    .delskjema-tabell td.handlinger button { display: block; width: 100%; margin: 0 0 4px; }
+}
+.delskjema-tabell button, .delskjema-knapp {
+    border: 1px solid var(--accent, #0a84ff); background: transparent; color: var(--accent, #0a84ff);
+    border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer; margin-left: 4px;
+}
+.delskjema-tabell button.slett { border-color: var(--error, #d70015); color: var(--error, #d70015); }
+.delskjema-knapp.primær { background: var(--accent, #0a84ff); color: #fff; }
+.delskjema-knapp:disabled { opacity: 0.45; cursor: default; }
+.delskjema-info { font-size: 12px; color: var(--text-secondary, #6e6e73); }
+.delskjema-dialog-bakgrunn {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 1000;
+    display: flex; align-items: flex-start; justify-content: center; overflow-y: auto; padding: 24px 12px;
+}
+.delskjema-dialog {
+    background: var(--bg-input, #fff); color: var(--text-primary, #1c1c1e);
+    border-radius: 16px; padding: 20px; width: 100%; max-width: 640px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+}
+.delskjema-dialog h3 { margin: 0 0 12px; }
+.delskjema-dialog .felt { margin-bottom: 14px; }
+.delskjema-dialog .felt-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.delskjema-dialog .felt-feilmelding { color: var(--error, #d70015); font-size: 13px; margin-top: 4px; }
+.delskjema-dialog .knapper { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 8px; }
+`;
+    document.head.appendChild(stil);
+}
+
+/** Teksten for ett felt i en linje, som i resten av skjemaet. */
+function _delskjemaFeltTekst(f, liste) {
+    const verdier = (liste || []).filter(v => v !== '' && v != null);
+    if (verdier.length === 0) return '';
+    if (f.Type === 'Postnummer') return verdier.slice(0, 2).join(' ');
+    return verdier.map(v => formatSvarVerdi(f, v)).join(', ');
+}
+
+/** Hvor mange kolonner tabellen i skjemaet viser. Dialogen har alle. */
+const DELSKJEMA_KOLONNER = 3;
+
+function _lagDelskjema(felt, feltId, initialSvar) {
+    _sikreDelskjemaStil();
+    const wrapper = document.createElement('div');
+    wrapper.className = 'delskjema-wrapper';
+    wrapper.dataset.feltId = feltId;
+    wrapper._linjer = (initialSvar || []).map(delskjema.svarTilLinje);
+
+    const felter = delskjema.svarfelter(felt);
+    const navn = felt.Delskjema?.Navn || 'linje';
+    const { min, maks } = delskjema.grenser(felt);
+
+    if (felter.length === 0) {
+        const p = document.createElement('p');
+        p.className = 'delskjema-info';
+        p.textContent = 'Delskjemaet har ingen felt. Skjemaskaperen må velge et delskjema i editoren.';
+        wrapper.append(p);
+        return wrapper;
+    }
+
+    const rull = document.createElement('div');
+    rull.className = 'delskjema-rull';
+    const leggTil = document.createElement('button');
+    leggTil.type = 'button';
+    leggTil.className = 'delskjema-knapp';
+    leggTil.textContent = `+ Legg til ${navn}`;
+    const info = document.createElement('div');
+    info.className = 'delskjema-info';
+    wrapper.append(rull, leggTil, info);
+
+    const endret = () => {
+        tegn();
+        wrapper.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+
+    function tegn() {
+        rull.replaceChildren();
+        const linjer = wrapper._linjer;
+        if (linjer.length > 0) {
+            const tabell = document.createElement('table');
+            tabell.className = 'delskjema-tabell';
+            const kol = felter.slice(0, DELSKJEMA_KOLONNER);
+            const thead = document.createElement('thead');
+            const hr = document.createElement('tr');
+            for (const t of ['', ...kol.map(f => f.Tekst?.Verdi || ''), '']) {
+                const th = document.createElement('th');
+                th.textContent = t;
+                hr.append(th);
+            }
+            thead.append(hr);
+            const tbody = document.createElement('tbody');
+            linjer.forEach((linje, i) => {
+                const tr = document.createElement('tr');
+                const nr = document.createElement('td');
+                nr.className = 'nr';
+                nr.textContent = `${i + 1}.`;
+                tr.append(nr);
+                // En linje som ikke kan leses (kryptert, eller tekst fra før
+                // feltet var et delskjema) vises som den er, over alle
+                // kolonnene. Den kan slettes, men ikke endres: dialogen ville
+                // lagret den tom.
+                const ulesbar = linje._rå !== undefined;
+                if (ulesbar) {
+                    const td = document.createElement('td');
+                    td.colSpan = Math.max(1, kol.length);
+                    td.textContent = linje._rå;
+                    tr.append(td);
+                } else {
+                    for (const f of kol) {
+                        const td = document.createElement('td');
+                        td.textContent = _delskjemaFeltTekst(f, linje[f.Nokkel]);
+                        tr.append(td);
+                    }
+                }
+                const h = document.createElement('td');
+                h.className = 'handlinger';
+                const knapp = (tekst, klasse, tittel, fn) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = tekst;
+                    b.title = tittel;
+                    if (klasse) b.className = klasse;
+                    b.onclick = fn;
+                    return b;
+                };
+                if (!ulesbar) h.append(
+                    knapp('Endre', '', `Endre ${navn} ${i + 1}`, () => apne(i)),
+                    knapp('Kopier', '', `Ny ${navn} med de samme svarene`, () => {
+                        if (wrapper._linjer.length >= maks) return;
+                        wrapper._linjer.splice(i + 1, 0, JSON.parse(JSON.stringify(linje)));
+                        endret();
+                    }));
+                h.append(
+                    knapp('Slett', 'slett', `Slett ${navn} ${i + 1}`, () => {
+                        if (!confirm(`Slette ${navn} ${i + 1}?`)) return;
+                        wrapper._linjer.splice(i, 1);
+                        endret();
+                    })
+                );
+                tr.append(h);
+                tbody.append(tr);
+            });
+            tabell.append(thead, tbody);
+            rull.append(tabell);
+        }
+        leggTil.disabled = linjer.length >= maks;
+        info.textContent = `${linjer.length} ${linjer.length === 1 ? 'linje' : 'linjer'}`
+            + (min > 0 ? `, minst ${min}` : '') + `, maks ${maks}.`
+            + (felter.length > DELSKJEMA_KOLONNER ? ` Tabellen viser de ${DELSKJEMA_KOLONNER} første feltene; «Endre» viser alle.` : '');
+    }
+
+    /** Dialogen for linje `indeks`, eller en ny linje når indeks er null. */
+    function apne(indeks) {
+        const ny = indeks === null;
+        const linje = ny ? {} : wrapper._linjer[indeks];
+        const bakgrunn = document.createElement('div');
+        bakgrunn.className = 'delskjema-dialog-bakgrunn';
+        const dialog = document.createElement('div');
+        dialog.className = 'delskjema-dialog';
+        dialog.setAttribute('role', 'dialog');
+        dialog.setAttribute('aria-modal', 'true');
+        const h = document.createElement('h3');
+        h.textContent = ny ? `Ny ${navn}` : `${navn[0].toUpperCase()}${navn.slice(1)} ${indeks + 1}`;
+        dialog.append(h);
+
+        const delId = (f) => `${feltId}-l-${f.Nokkel}`;
+        const feilEl = new Map();
+        for (const f of (felt.Delskjema?.Felter || [])) {
+            const d = document.createElement('div');
+            d.className = 'felt';
+            if (f.Type !== 'Informasjon') {
+                const label = document.createElement('label');
+                label.className = 'felt-label';
+                label.htmlFor = delId(f);
+                label.innerHTML = `${renderTekstInline(f.Tekst)}${f.Obligatorisk ? ' <span class="oblig-markering">*</span>' : ''}`;
+                d.append(label);
+                if (f.Undertittel?.Verdi) {
+                    const u = document.createElement('div');
+                    u.className = 'felt-undertittel';
+                    u.innerHTML = renderTekstInline(f.Undertittel);
+                    d.append(u);
+                }
+            }
+            d.append(byggEditWidget(f, delId(f), linje[f.Nokkel] || []));
+            const fe = document.createElement('div');
+            fe.className = 'felt-feilmelding';
+            d.append(fe);
+            feilEl.set(f.Nokkel, fe);
+            dialog.append(d);
+        }
+
+        const lukk = () => { bakgrunn.remove(); document.removeEventListener('keydown', esc); leggTil.focus(); };
+        const esc = (e) => { if (e.key === 'Escape') lukk(); };
+        document.addEventListener('keydown', esc);
+
+        /** Les og kontroller dialogen. Gir linja, eller null ved feil. */
+        const les = () => {
+            const ut = {};
+            let ok = true;
+            for (const f of felter) {
+                const svar = hentSvarFraDom(delId(f), f.Type);
+                const r = valider(f, svar);
+                feilEl.get(f.Nokkel).textContent = r.ok ? '' : (r.feilmelding || 'Ugyldig verdi');
+                if (!r.ok) ok = false;
+                ut[f.Nokkel] = svar;
+            }
+            return ok ? JSON.parse(delskjema.linjeTilSvar(ut)) : null;
+        };
+        const lagre = (ogNy) => {
+            const ut = les();
+            if (!ut) return;
+            if (ny) wrapper._linjer.push(ut);
+            else wrapper._linjer[indeks] = ut;
+            lukk();
+            endret();
+            if (ogNy && wrapper._linjer.length < maks) apne(null);
+        };
+
+        const knapper = document.createElement('div');
+        knapper.className = 'knapper';
+        const b = (tekst, klasse, fn) => {
+            const k = document.createElement('button');
+            k.type = 'button';
+            k.className = `delskjema-knapp ${klasse}`;
+            k.textContent = tekst;
+            k.onclick = fn;
+            return k;
+        };
+        knapper.append(b('Avbryt', '', lukk));
+        if (ny && wrapper._linjer.length + 1 < maks) knapper.append(b(`Lagre og legg til ny`, '', () => lagre(true)));
+        knapper.append(b(ny ? `Legg til` : 'Lagre', 'primær', () => lagre(false)));
+        dialog.append(knapper);
+        bakgrunn.append(dialog);
+        bakgrunn.addEventListener('mousedown', (e) => { if (e.target === bakgrunn) lukk(); });
+        document.body.append(bakgrunn);
+        dialog.querySelector('input, select, textarea, button')?.focus();
+    }
+
+    leggTil.onclick = () => apne(null);
+    tegn();
+    return wrapper;
+}
+
 // ==================== READONLY VISNING ====================
 
 /**
@@ -1315,6 +1584,8 @@ export function byggReadonlyVisning(felt, svar = [], ctx = null, svarTekst = nul
 
     const svarEl = document.createElement('div');
     svarEl.className = 'felt-svar';
+
+    if (felt.Type === 'Delskjema') return _delskjemaVisning(felt, svar, svarEl);
 
     // Sted: navnet, posisjonen og en kartlenke. Formen står i js/sted.js.
     if (felt.Type === 'Sted' && Array.isArray(svar) && (svar[0] || svar[1])) {
@@ -1370,6 +1641,55 @@ export function byggReadonlyVisning(felt, svar = [], ctx = null, svarTekst = nul
         });
         svarEl.appendChild(ul);
     }
+    return svarEl;
+}
+
+/** Linjene i et delskjema som tabell, med alle feltene. */
+function _delskjemaVisning(felt, svar, svarEl) {
+    const linjer = (Array.isArray(svar) ? svar : []).filter(x => x !== '').map(delskjema.svarTilLinje);
+    if (linjer.length === 0) {
+        svarEl.classList.add('tomt');
+        svarEl.textContent = '(ikke besvart)';
+        return svarEl;
+    }
+    _sikreDelskjemaStil();
+    const felter = delskjema.svarfelter(felt);
+    const rull = document.createElement('div');
+    rull.className = 'delskjema-rull';
+    const tabell = document.createElement('table');
+    tabell.className = 'delskjema-tabell';
+    const hr = document.createElement('tr');
+    for (const t of ['', ...felter.map(f => f.Tekst?.Verdi || '')]) {
+        const th = document.createElement('th');
+        th.textContent = t;
+        hr.append(th);
+    }
+    const thead = document.createElement('thead');
+    thead.append(hr);
+    const tbody = document.createElement('tbody');
+    linjer.forEach((linje, i) => {
+        const tr = document.createElement('tr');
+        const nr = document.createElement('td');
+        nr.className = 'nr';
+        nr.textContent = `${i + 1}.`;
+        tr.append(nr);
+        if (linje._rå !== undefined) {
+            const td = document.createElement('td');
+            td.colSpan = Math.max(1, felter.length);
+            td.textContent = linje._rå;
+            tr.append(td);
+        } else {
+            for (const f of felter) {
+                const td = document.createElement('td');
+                td.textContent = _delskjemaFeltTekst(f, linje[f.Nokkel]);
+                tr.append(td);
+            }
+        }
+        tbody.append(tr);
+    });
+    tabell.append(thead, tbody);
+    rull.append(tabell);
+    svarEl.append(rull);
     return svarEl;
 }
 
@@ -1429,6 +1749,11 @@ export function svarTekstFor(felt, svar = []) {
     if (!Array.isArray(svar) || svar.length === 0) return null;
     // Sted: lesbar tekst for PDF og register (js/sted.js).
     if (felt?.Type === 'Sted') return stedTekst(svar);
+    // Delskjema: én lesbar tekst per linje, «1. Navn: Ola; Dato: 01.03.2026».
+    // Den er det PDF, datauttrekk og register viser (js/delskjema.js).
+    if (felt?.Type === 'Delskjema') {
+        return svar.map((s, i) => `${i + 1}. ${delskjema.linjeTekst(felt, delskjema.svarTilLinje(s), _delskjemaFeltTekst)}`);
+    }
     const tekster = svar.map(v => _tekstFraValg(felt, v) ?? '');
     return tekster.some((t, i) => t && t !== String(svar[i])) ? tekster : null;
 }
@@ -1470,6 +1795,10 @@ export function hentSvarFraDom(feltId, type) {
         // overskriver svaret ved lagring.
         const boks = document.querySelector(`.innsenderdata[data-felt-id="${feltId}"]`);
         return boks ? [...(boks._verdier || [])] : [];
+    }
+    if (type === 'Delskjema') {
+        const wrap = document.querySelector(`.delskjema-wrapper[data-felt-id="${feltId}"]`);
+        return wrap ? (wrap._linjer || []).map(delskjema.linjeTilSvar) : [];
     }
     if (type === 'Flervalg-knapper') {
         const checked = document.querySelectorAll(`input[name="${feltId}[]"]:checked`);
@@ -1553,10 +1882,19 @@ export function valider(felt, svar, ctx) {
     if (felt.Obligatorisk && erTom) {
         return { ok: false, feilmelding: 'Dette feltet er obligatorisk' };
     }
+    // Et delskjema med «minst N linjer» er ikke fornøyd med ingen.
+    if (erTom && felt.Type === 'Delskjema' && delskjema.grenser(felt).min > 0) {
+        return { ok: false, feilmelding: `Legg til minst ${delskjema.grenser(felt).min}` };
+    }
     if (erTom) return { ok: true }; // Ikke-obligatorisk + tomt = greit
 
     const førsteVerdi = svar[0];
     switch (felt.Type) {
+        case 'Delskjema': {
+            const feil = _validerDelskjema(felt, svar);
+            if (feil) return { ok: false, feilmelding: feil };
+            break;
+        }
         case 'E-post':
             if (!_erGyldigEpost(førsteVerdi)) return { ok: false, feilmelding: 'Ugyldig e-postadresse' };
             break;
@@ -1595,6 +1933,26 @@ export function valider(felt, svar, ctx) {
     }
 
     return { ok: true };
+}
+
+/**
+ * Antall linjer og hver linje mot sine felt. Feilen sier hvilken linje og
+ * hvilket felt, så den kan rettes uten å lete. Null når alt er i orden.
+ */
+function _validerDelskjema(felt, svar) {
+    const { min, maks } = delskjema.grenser(felt);
+    if (svar.length < min) return `Legg til minst ${min} (${svar.length} nå)`;
+    if (svar.length > maks) return `Høyst ${maks} linjer (${svar.length} nå)`;
+    const felter = delskjema.svarfelter(felt);
+    for (let i = 0; i < svar.length; i++) {
+        const linje = delskjema.svarTilLinje(svar[i]);
+        if (linje._rå !== undefined) continue; // kryptert eller eldre tekst: kan ikke kontrolleres
+        for (const f of felter) {
+            const r = valider(f, linje[f.Nokkel] || []);
+            if (!r.ok) return `Linje ${i + 1}, ${f.Tekst?.Verdi || f.Nokkel}: ${r.feilmelding}`;
+        }
+    }
+    return null;
 }
 
 function _erGyldigEpost(s) {

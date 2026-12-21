@@ -51,7 +51,7 @@ const avh = (over = {}) => ({
     const iEditor = [...kilde.matchAll(/\{ id: '([^']+)', navn: '([^']+)', kilde: '([^']+)' \}/g)].map(m => [m[1], m[2], m[3]]);
     const iApi = Object.entries(id.OPPLYSNINGER).map(([k, o]) => [k, o.navn, o.kilde]);
     sjekk('editorens opplysninger er API-ets', iEditor, iApi);
-    sjekk('felttypen finnes i felt-render', /'Innsenderdata'\s*\n\];/.test(les('frontend', 'js', 'felt-render.js')), true);
+    sjekk('felttypen finnes i felt-render', /FELTTYPER = \[[^\]]*'Innsenderdata'/.test(les('frontend', 'js', 'felt-render.js')), true);
     sjekk('Tjenestested kopieres fra HR', KOLONNER.Ansatte.includes('Tjenestested'), true);
 
     // ---------- 2. oppslagene ----------

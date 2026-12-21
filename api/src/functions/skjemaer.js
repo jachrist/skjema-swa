@@ -741,9 +741,8 @@ app.http('mineBehandlinger', {
             };
             const gruppert = {};
             for await (const entity of iter) {
-                if (!entity.JSON) continue;
-                let data;
-                try { data = JSON.parse(entity.JSON); } catch { continue; }
+                const data = forekomstStorage.entityTilSkjema(entity);
+                if (!data) continue;
                 const skjema = await forekomstStorage.sikrFulltFormat(data, defCache);
                 if (!Array.isArray(skjema?.Behandling)) continue;
 
@@ -1012,6 +1011,14 @@ app.http('lagreSkjema', {
             // bør vite det.
             {
                 const stGrense = await skjemaStorage.hentSkjematype(skjematypeId);
+
+                // Et delskjema fylles bare ut som linjer i et annet skjema
+                // (feltet «Delskjema», frontend/js/delskjema.js). Det har
+                // ingen behandling og ingen egen innsending: et svar på det
+                // alene ville blitt en sak ingen eier.
+                if (stGrense?.JSON?.Er_delskjema === true) {
+                    return { status: 400, jsonBody: { status: 'feil', melding: 'Et delskjema kan ikke sendes inn alene' } };
+                }
 
                 // Tilgjengelighetsperioden. Samme grunn som grensen under:
                 // kortlista blokkerte utfylling utenfor perioden, men

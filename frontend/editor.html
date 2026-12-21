@@ -671,6 +671,7 @@
         import { hentInnloggetBruker, styrOversiktslenker } from './js/auth.js';
         import { FELTTYPER, renderTekst } from './js/felt-render.js';
         import { OPPLYSNINGER as INNSENDER_OPPLYSNINGER } from './js/innsenderdata.js';
+        import { frysFelter as frysDelskjemaFelter, grenser as grenserDelskjema, MAKS_LINJER as MAKS_DELSKJEMA_LINJER } from './js/delskjema.js';
         import { byggDNFEditor, byggValideringEditor } from './js/dnf-editor.js';
         import { byggTilgangEditor, hentRolleGrupper, hentTeamNavn, invaliderRolleCache } from './js/tilgang-editor.js';
         import { apneMeldingModal, samleFeltreferanser, EPOST_IKON } from './js/melding-editor.js';
@@ -1055,6 +1056,10 @@
                             <label class="checkbox-rad" style="margin: 0;">
                                 <input type="checkbox" ${data.Anonymiseres ? 'checked' : ''} onchange="setAnonymiseres(this.checked)">
                                 Anonymiser innsender
+                            </label>
+                            <label class="checkbox-rad" style="margin: 0;" title="Et delskjema fylles ikke ut alene, bare som linjer i et annet skjema (felttypen Delskjema)">
+                                <input type="checkbox" ${data.Er_delskjema ? 'checked' : ''} onchange="setErDelskjema(this.checked)">
+                                Dette er et delskjema
                             </label>
                             ${eksisterendeId ? `<a class="knapp mini sekundær" style="padding: 4px 10px; text-decoration: none;" href="/admin.html#nokler">Administrer nøkkel</a>` : ''}
                         </div>
@@ -3513,6 +3518,9 @@
                     `;
                     break;
                 }
+                case 'Delskjema':
+                    typeConfig = delskjemaConfigHtml(felt, sIdx, fIdx);
+                    break;
                 case 'Dato':
                     typeConfig = '';
                     break;
@@ -3566,6 +3574,108 @@
 
             return tekstMd + undertittel + oblig + (typeConfig ? '<div style="margin-top: 8px;">' + typeConfig + '</div>' : '');
         }
+
+        // ---- Delskjema (21.12.2026) ----
+        //
+        // Feltet viser til en annen skjematype, merket «Dette er et
+        // delskjema», og tar en FROSSEN kopi av feltene dens (js/delskjema.js).
+        // Lista er skjematypene brukeren eier — samme regel som for
+        // utsendingen, og et delskjema man ikke eier, kan man ikke lese rått.
+        let delskjemaTyper = null;           // null = ikke hentet
+        function lastDelskjemaTyper() {
+            if (delskjemaTyper !== null) return;
+            delskjemaTyper = [];
+            api.get('/api/skjematyper')
+                .then(alle => { delskjemaTyper = (alle || []).filter(t => t.ErEier && t.ErDelskjema); rendrerSeksjoner(); })
+                .catch(e => console.warn('delskjema: kunne ikke hente skjematypene:', e.message));
+        }
+        const delskjemaUtelatt = new Map();  // "sIdx-fIdx" → [{tekst, grunn}] fra siste henting
+
+        function delskjemaConfigHtml(felt, sIdx, fIdx) {
+            lastDelskjemaTyper();
+            const d = felt.Delskjema || null;
+            const valgt = String(d?.Skjematype_id || '');
+            const egenId = String(data.Skjematype_id || eksisterendeId || '');
+            const typer = (delskjemaTyper || []).filter(t => String(t.Skjematype_id) !== egenId);
+            const kjent = !valgt || typer.some(t => String(t.Skjematype_id) === valgt);
+            const { min, maks } = grenserDelskjema(felt);
+            const utelatt = delskjemaUtelatt.get(`${sIdx}-${fIdx}`) || [];
+            const felter = d?.Felter || [];
+            return `
+                <label>Delskjema <small>(skjematyper du eier, merket «Dette er et delskjema»)</small></label>
+                <select onchange="velgDelskjema(${sIdx}, ${fIdx}, this.value)">
+                    <option value="" ${valgt ? '' : 'selected'}>(velg)</option>
+                    ${kjent ? '' : `<option value="${escapeHtml(valgt)}" selected>${escapeHtml(valgt)} (ikke i lista di)</option>`}
+                    ${typer.map(t => `<option value="${escapeHtml(t.Skjematype_id)}" ${String(t.Skjematype_id) === valgt ? 'selected' : ''}>${escapeHtml(t.Skjema_navn || t.Skjematype_id)}</option>`).join('')}
+                </select>
+                ${delskjemaTyper && !typer.length ? '<small style="display: block; margin-top: 4px;">Du eier ingen delskjemaer ennå. Lag en skjematype og kryss av for «Dette er et delskjema» under Personvern.</small>' : ''}
+                <div style="display: flex; gap: 18px; flex-wrap: wrap; margin-top: 8px;">
+                    <div>
+                        <label>Navn på én linje <small>(f.eks. «deltaker»)</small></label>
+                        <input type="text" value="${escapeHtml(d?.Navn || '')}" placeholder="linje"
+                            oninput="setDelskjemaNavn(${sIdx}, ${fIdx}, this.value)" style="width: 160px;">
+                    </div>
+                    <div>
+                        <label>Minst</label>
+                        <input type="number" min="0" max="${MAKS_DELSKJEMA_LINJER}" value="${felt.Min_linjer ?? ''}" placeholder="0"
+                            oninput="setFeltProp(${sIdx}, ${fIdx}, 'Min_linjer', this.value === '' ? null : Number(this.value))" style="width: 80px;">
+                    </div>
+                    <div>
+                        <label>Høyst</label>
+                        <input type="number" min="1" max="${MAKS_DELSKJEMA_LINJER}" value="${felt.Maks_linjer ?? ''}" placeholder="${MAKS_DELSKJEMA_LINJER}"
+                            oninput="setFeltProp(${sIdx}, ${fIdx}, 'Maks_linjer', this.value === '' ? null : Number(this.value))" style="width: 80px;">
+                    </div>
+                </div>
+                <small style="display: block; margin-top: 4px;">Nå: ${min}–${maks} linjer. Høyst ${MAKS_DELSKJEMA_LINJER} uansett.</small>
+                ${valgt ? `
+                    <div style="margin-top: 8px;">
+                        <strong style="font-size: 13px;">Felt i kopien</strong>
+                        ${d?.Hentet ? `<small> — hentet ${escapeHtml(new Date(d.Hentet).toLocaleString('nb-NO'))}</small>` : ''}
+                        <button type="button" class="knapp mini sekundær" style="margin-left: 8px;" onclick="hentDelskjemaPaNytt(${sIdx}, ${fIdx})">Hent felt på nytt</button>
+                        <ul class="delskjema-felter" style="margin: 4px 0 0 18px; font-size: 13px;">
+                            ${felter.length ? felter.map(f => `<li>${escapeHtml(f.Tekst?.Verdi || '(uten tekst)')} <small>(${escapeHtml(f.Type)}${f.Obligatorisk ? ', obligatorisk' : ''})</small></li>`).join('') : '<li><em>Ingen felt</em></li>'}
+                        </ul>
+                        ${utelatt.length ? `<div class="delskjema-utelatt" style="margin-top: 6px; font-size: 12px; color: var(--error, #d70015);">Ikke tatt med:<ul style="margin: 2px 0 0 18px;">${utelatt.map(u => `<li>${escapeHtml(u.tekst)} — ${escapeHtml(u.grunn)}</li>`).join('')}</ul></div>` : ''}
+                        <small style="display: block; margin-top: 4px;">Kopien endres ikke når delskjemaet endres. Hent på nytt for å ta med endringene — skjemaer som alt er fylt ut, beholder sine svar. Vilkår og valideringer i delskjemaet tas ikke med.</small>
+                    </div>` : ''}
+            `;
+        }
+
+        async function frysDelskjema(sIdx, fIdx, id) {
+            const felt = data.Seksjoner[sIdx].Felter[fIdx];
+            try {
+                const def = await api.get(`/api/skjematyper/${encodeURIComponent(id)}?rå=1`);
+                if (!def) throw new Error('fant ikke delskjemaet');
+                // Kopien bygges på den som står, så nøklene til felt som
+                // fortsatt finnes, beholdes.
+                const forrige = String(felt.Delskjema?.Skjematype_id || '') === String(id) ? felt.Delskjema : null;
+                const { delskjema, utelatt } = frysDelskjemaFelter({ ...def, Skjematype_id: id }, forrige);
+                felt.Delskjema = delskjema;
+                delskjemaUtelatt.set(`${sIdx}-${fIdx}`, utelatt);
+            } catch (e) {
+                alert('Kunne ikke hente delskjemaet: ' + e.message);
+            }
+            rendrerSeksjoner();
+        }
+        window.velgDelskjema = (sIdx, fIdx, id) => {
+            const felt = data.Seksjoner[sIdx].Felter[fIdx];
+            if (!id) { delete felt.Delskjema; delskjemaUtelatt.delete(`${sIdx}-${fIdx}`); rendrerSeksjoner(); return; }
+            if (felt.Delskjema?.Felter?.length && String(felt.Delskjema.Skjematype_id) !== String(id)
+                && !bekreftStrukturendring('Bytte delskjema? Linjer som alt er fylt ut, viser til feltene i det gamle.')) {
+                rendrerSeksjoner();
+                return;
+            }
+            frysDelskjema(sIdx, fIdx, id);
+        };
+        window.hentDelskjemaPaNytt = (sIdx, fIdx) => {
+            const id = data.Seksjoner[sIdx].Felter[fIdx].Delskjema?.Skjematype_id;
+            if (id) frysDelskjema(sIdx, fIdx, id);
+        };
+        window.setDelskjemaNavn = (sIdx, fIdx, v) => {
+            const felt = data.Seksjoner[sIdx].Felter[fIdx];
+            if (felt.Delskjema) felt.Delskjema.Navn = v;
+        };
+        window.setErDelskjema = (v) => { if (v) data.Er_delskjema = true; else delete data.Er_delskjema; };
 
         window.setUndertittel = (sIdx, fIdx, v) => {
             const felt = data.Seksjoner[sIdx].Felter[fIdx];
