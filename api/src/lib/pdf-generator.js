@@ -15,10 +15,25 @@ const { PDFDocument, StandardFonts, rgb, PageSizes } = require('pdf-lib');
 const { kommentarerFor } = require('./behandling-kommentar');
 const utfall = require('./behandling-utfall');
 
-const BLAA = rgb(0, 0.47, 0.83);
-const TEKST = rgb(0.2, 0.2, 0.2);
-const MUTED = rgb(0.5, 0.5, 0.5);
-const HVIT = rgb(1, 1, 1);
+// Fargene i forslaget fra 22.12.2026.
+const MORKBLAA = rgb(0.12, 0.31, 0.47); // streker, vedleggsforsider
+const AKSENT = rgb(0.18, 0.42, 0.55);   // «FSKJEMA ID», «OPPRETTET»
+const LYSBLAA = rgb(0.87, 0.92, 0.97);  // seksjonsstripa
+const TEKST = rgb(0.13, 0.13, 0.13);
+const MUTED = rgb(0.42, 0.42, 0.42);
+
+// Størrelser i punkt. Samlet her, så «mer luft» er én endring, ikke tjue.
+const LAYOUT = {
+    sidemarg: 70, toppmarg: 60, bunnmarg: 60,
+    tittel: 20, overskrift: 12, tekst: 10, liten: 9,
+    linjehoyde: 1.3,       // linjeavstand som andel av skriftstørrelsen
+    felt: 9,               // luft mellom to spørsmål
+    foranOverskrift: 22    // luft over en overskrift
+};
+
+// Flere svar i samme felt: kryssbokser på én linje, delskjemalinjer under
+// hverandre.
+const SVARSKILLE = { Delskjema: '\n' };
 
 // Saniter tekst for WinAnsi (StandardFonts). Bruker \uXXXX-escape overalt
 // for å unngå at redigerings-verktøy normaliserer usynlige tegn og lager
@@ -54,12 +69,16 @@ function san(s) {
 
 function flatLinje(s) { return san(s).replace(/\n+/g, ' ').trim(); }
 
+// Norsk tid. Uten tidssonen skrev serveren (UTC) klokkeslettene en eller to
+// timer for tidlig.
+const SONE = 'Europe/Oslo';
+
 function formatDato(iso) {
     if (!iso) return '-';
     try {
         return new Date(iso).toLocaleDateString('no-NO', {
             day: 'numeric', month: 'long', year: 'numeric',
-            hour: '2-digit', minute: '2-digit'
+            hour: '2-digit', minute: '2-digit', timeZone: SONE
         });
     } catch { return String(iso); }
 }
@@ -67,9 +86,30 @@ function formatKortDato(iso) {
     if (!iso) return '';
     try {
         return new Date(iso).toLocaleDateString('no-NO', {
-            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+            day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: SONE
         });
     } catch { return String(iso); }
+}
+
+/** «2026-12-15 11:20» i norsk tid — toppteksten. */
+function tidsstempel(dato) {
+    const d = Object.fromEntries(new Intl.DateTimeFormat('en-GB', {
+        timeZone: SONE, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(dato).map(p => [p.type, p.value]));
+    return `${d.year}-${d.month}-${d.day} ${d.hour}:${d.minute}`;
+}
+
+/** «ID-6-74», eller «ID-74» uten skjematype. */
+function bunnId(typeId, skjemaId) {
+    return ['ID', typeId, skjemaId || '-'].filter(v => v !== '' && v !== null && v !== undefined).join('-');
+}
+
+/** «Navn (e-post)», eller det som finnes. */
+function personTekst(navn, epost) {
+    const n = String(navn || '').trim(), e = String(epost || '').trim();
+    if (n && e && n.toLowerCase() !== e.toLowerCase()) return `${n} (${e})`;
+    return n || e || '-';
 }
 
 function utledFerdigDato(skjema) {
@@ -103,32 +143,48 @@ function byggTekstMap(skjematype) {
 /**
  * Generer oppsummerings-PDF.
  *
+ * Utseendet følger forslaget fra 22.12.2026 («mer luft, lettere å lese»):
+ * tittel med strek under, skjematypen i kursiv, metadata i 10 pt,
+ * behandlingshistorikk med strek under overskriften, seksjoner med lys
+ * blå stripe, og spørsmål over svar i stedet for to spalter. «Opprettet»
+ * øverst til høyre er når PDF-en ble laget; bunnteksten er
+ * «ID-<skjematype>-<skjema> | Side N».
+ *
  * @param {Object} skjema - fullt format med Seksjoner/Felter/Svar + Behandling + Dialog
  * @param {Array}  vedleggData - [{ name, data (base64) }]
  * @param {Object} [skjematype] - definisjon for oppslag av spm-tekst
+ * @param {{ naa?: Date }} [valg] - tidspunktet i toppteksten (testbart)
  * @returns {Promise<Buffer>}
  */
-async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = null) {
+async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = null, { naa = new Date() } = {}) {
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+    const fontKursiv = await doc.embedFont(StandardFonts.HelveticaOblique);
 
     const pageW = PageSizes.A4[0];
     const pageH = PageSizes.A4[1];
-    const margin = 50;
+    const margin = LAYOUT.sidemarg;
     const contentW = pageW - 2 * margin;
+    const topp = pageH - LAYOUT.toppmarg;
+    const bunn = LAYOUT.bunnmarg;
 
-    let page = doc.addPage(PageSizes.A4);
-    let y = pageH - margin;
+    // Sidene vi tegner selv. Innflettede PDF-vedlegg får bunnteksten, men
+    // ikke toppteksten — den kunne lagt seg oppå vedleggets eget innhold.
+    const egneSider = new Set();
+    function nySide() {
+        page = doc.addPage(PageSizes.A4);
+        egneSider.add(page);
+        y = topp;
+    }
+    let page, y;
+    nySide();
 
     const tekstMap = byggTekstMap(skjematype);
 
-    function nyLinje(høyde) {
-        y -= høyde;
-        if (y < margin + 20) {
-            page = doc.addPage(PageSizes.A4);
-            y = pageH - margin;
-        }
+    /** Flytter ned. Får ikke `plass` plass på siden, begynner en ny først. */
+    function sikrePlass(plass) {
+        if (y - plass < bunn) nySide();
     }
 
     function skrivTekst(tekst, størrelse, skrifttype, farge, x) {
@@ -137,16 +193,42 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
         });
     }
 
+    /**
+     * «Etikett: verdi», etiketten i fet. Verdien brytes; linjene etter den
+     * første står under etiketten. Ingenting kuttes.
+     */
+    function skrivEtikett(etikett, verdi, størrelse, x = margin) {
+        const lh = størrelse * LAYOUT.linjehoyde;
+        const e = flatLinje(etikett) + ' ';
+        const ex = fontBold.widthOfTextAtSize(e, størrelse);
+        const [forste = '', ...resten] = wrapTekst(verdi, størrelse, font, contentW - (x - margin) - ex);
+        sikrePlass(lh);
+        y -= størrelse;
+        page.drawText(e, { x, y, size: størrelse, font: fontBold, color: TEKST });
+        page.drawText(forste, { x: x + ex, y, size: størrelse, font, color: TEKST });
+        y -= lh - størrelse;
+        if (resten.length) skrivLinjer(wrapTekst(resten.join(' '), størrelse, font, contentW - (x - margin)), størrelse, font, TEKST, x);
+    }
+
     function wrapTekst(tekst, størrelse, skrifttype, maxBredde) {
+        const bredde = (t) => skrifttype.widthOfTextAtSize(t, størrelse);
         const sanitert = san(tekst);
         const allLinjer = [];
         for (const orgLinje of sanitert.split('\n')) {
             if (orgLinje === '') { allLinjer.push(''); continue; }
-            const ord = orgLinje.split(' ');
             let linje = '';
-            for (const o of ord) {
+            for (let o of orgLinje.split(' ')) {
+                // Et ord som er bredere enn linja (en lang lenke) deles,
+                // ellers renner det ut over kanten.
+                while (bredde(o) > maxBredde && o.length > 1) {
+                    if (linje) { allLinjer.push(linje); linje = ''; }
+                    let n = o.length - 1;
+                    while (n > 1 && bredde(o.slice(0, n)) > maxBredde) n--;
+                    allLinjer.push(o.slice(0, n));
+                    o = o.slice(n);
+                }
                 const test = linje ? linje + ' ' + o : o;
-                if (skrifttype.widthOfTextAtSize(test, størrelse) > maxBredde && linje) {
+                if (bredde(test) > maxBredde && linje) {
                     allLinjer.push(linje);
                     linje = o;
                 } else {
@@ -158,28 +240,62 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
         return allLinjer;
     }
 
-    // === HEADER ===
-    skrivTekst(skjema.Overskrift || skjema.Skjema_navn || 'Oppsummering', 16, fontBold, BLAA);
-    nyLinje(20);
+    /** Linjer med fast linjeavstand, med sideskift mellom linjene ved behov. */
+    function skrivLinjer(linjer, størrelse, skrifttype, farge, x = margin) {
+        const lh = størrelse * LAYOUT.linjehoyde;
+        for (const l of linjer) {
+            sikrePlass(lh);
+            y -= størrelse;
+            skrivTekst(l, størrelse, skrifttype, farge, x);
+            y -= lh - størrelse;
+        }
+    }
+
+    /**
+     * Overskrift. `stripe` er seksjonenes lyse blå bånd; uten er det bare en
+     * strek under (behandlingshistorikk, samtale). Overskriften flyttes til
+     * neste side hvis den ellers blir stående alene nederst.
+     */
+    function overskrift(tekst, { stripe = false } = {}) {
+        const h = LAYOUT.overskrift + 10;
+        sikrePlass(LAYOUT.foranOverskrift + h + LAYOUT.felt * 3);
+        if (y !== topp) y -= LAYOUT.foranOverskrift;
+        if (stripe) page.drawRectangle({ x: margin, y: y - h, width: contentW, height: h, color: LYSBLAA });
+        page.drawText(flatLinje(tekst), {
+            x: margin + 2, y: y - h + 6, size: LAYOUT.overskrift, font: fontBold, color: TEKST
+        });
+        page.drawLine({ start: { x: margin, y: y - h }, end: { x: margin + contentW, y: y - h }, thickness: 1, color: MORKBLAA });
+        y -= h + 10;
+    }
+
+    // === TOPP ===
+    const typeId = skjema.Skjematype_id ?? skjematype?.Skjematype_id ?? '';
+    const tittel = skjema.Overskrift || skjema.Skjema_navn || 'Oppsummering';
+    for (const l of wrapTekst(tittel, LAYOUT.tittel, font, contentW)) {
+        y -= LAYOUT.tittel;
+        skrivTekst(l, LAYOUT.tittel, font, TEKST);
+        y -= 4;
+    }
+    y -= 2;
+    page.drawLine({ start: { x: margin, y }, end: { x: margin + contentW, y }, thickness: 1, color: MORKBLAA });
+    y -= 6;
+    if (typeId !== '') {
+        y -= 12;
+        skrivTekst(`FSKJEMA ID ${typeId}`, 12, fontKursiv, AKSENT);
+        y -= 8;
+    }
+    y -= 6;
 
     const ferdigDato = utledFerdigDato(skjema);
     const opprettetDato = skjema.Opprettet_dato || skjema.Opprettet || skjema.Innsendt_dato || '';
-
     const meta = [
-        ['Skjema-ID', skjema.Skjema_id || '-'],
-        ['Innsender', skjema.Innsender_Navn || skjema.Innsender || '-'],
-        ['E-post', skjema.Innsender_Epost || skjema.Innsender_epost || '-'],
-        ['Opprettet', formatDato(opprettetDato)],
-        ['Ferdigbehandlet', ferdigDato ? formatDato(ferdigDato) : '-']
+        ['Skjemanummer:', skjema.Skjema_id || '-'],
+        ['Innsender:', personTekst(skjema.Innsender_Navn || skjema.Innsender, skjema.Innsender_Epost || skjema.Innsender_epost)],
+        ['Opprettet:', formatDato(opprettetDato)],
+        ['Ferdigbehandlet:', ferdigDato ? formatDato(ferdigDato) : '-']
     ];
-    for (const [nøkkel, verdi] of meta) {
-        skrivTekst(nøkkel + ': ', 8, fontBold, MUTED);
-        page.drawText(flatLinje(verdi), {
-            x: margin + fontBold.widthOfTextAtSize(nøkkel + ': ', 8),
-            y, size: 8, font, color: TEKST
-        });
-        nyLinje(12);
-    }
+    for (const [nøkkel, verdi] of meta) skrivEtikett(nøkkel, verdi, LAYOUT.tekst);
+    y -= 14;
 
     // === BEHANDLINGSHISTORIKK ===
     // Avgjorte steg, og steg med svar fra før en retting — et steg som venter
@@ -187,9 +303,9 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
     const behandling = (skjema.Behandling || []).filter(b =>
         (b.Beslutning && b.Beslutning !== 0) || utfall.tidligereRunder(b).length > 0);
     if (behandling.length > 0) {
-        nyLinje(8);
-        skrivTekst('Behandlingshistorikk', 10, fontBold, BLAA);
-        nyLinje(14);
+        overskrift('Behandlingshistorikk');
+        const inn = margin + 12;
+        const smal = LAYOUT.liten;
         for (const b of behandling) {
             // Utfallet kommer fra behandling-utfall.js — samme regel som
             // evaluering.html og visning.html. Linja leste `b.Beslutning`
@@ -200,20 +316,18 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
             const avgjort = Number(b.Beslutning || 0) !== 0;
             const beslTekst = samlet.tekst || (Number(b.Beslutning) === 5 ? 'Hoppet over' : String(b.Beslutning));
             const dato = formatKortDato(b.BehandletDato || b.Tidspunkt);
-            skrivTekst(
-                avgjort
-                    ? `Steg ${b.Steg}: ${b.Stegnavn || ''} - ${beslTekst} (${b.BehandletAv || b.Epost || ''}, ${dato})`
-                    : `Steg ${b.Steg}: ${b.Stegnavn || ''} - Venter på ny behandling etter retting`,
-                7, font, TEKST
-            );
-            nyLinje(10);
+            sikrePlass(LAYOUT.tekst * LAYOUT.linjehoyde * 2);
+            skrivLinjer(wrapTekst(`${b.Steg}: ${b.Stegnavn || ''}.`, LAYOUT.tekst, fontBold, contentW), LAYOUT.tekst, fontBold, TEKST);
+            const status = avgjort
+                ? [beslTekst, dato, b.BehandletAv || b.Epost || ''].filter(Boolean).join(' / ')
+                : 'Venter på ny behandling etter retting';
+            skrivEtikett('Status:', status, LAYOUT.tekst, inn);
             // Hver behandlers eget svar, når det er flere. Står det «Ulike
             // vurderinger» over, er det denne linja som bærer innholdet.
             const enkelt = utfall.enkeltutfall(b);
             if (enkelt.length > 1) {
                 for (const e of enkelt) {
-                    skrivTekst(`    ${e.aktor}: ${e.tekst}`, 7, font, TEKST);
-                    nyLinje(9);
+                    skrivLinjer(wrapTekst(`${e.aktor}: ${e.tekst}`, smal, font, contentW - 24), smal, font, TEKST, inn + 12);
                 }
             }
             // Kommentaren ligger i steg.Kommentar i standardmodus og i
@@ -224,25 +338,19 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
                 const merket = kommentarerFor(b).length > 1 && k.aktor
                     ? `Kommentar (${k.aktor}): ${k.kommentar}`
                     : `Kommentar: ${k.kommentar}`;
-                for (const l of wrapTekst(merket, 7, font, contentW - 10)) {
-                    skrivTekst(l, 7, font, MUTED, margin + 10);
-                    nyLinje(9);
-                }
+                skrivLinjer(wrapTekst(merket, smal, font, contentW - 12), smal, font, MUTED, inn);
             }
             // Svar fra før en retting (ompuss i «alle må avgjøre»). De teller
             // ikke lenger, men de er en del av saken — og kommentarene i dem
             // finnes ikke noe annet sted i arkivet.
             for (const r of utfall.tidligereRunder(b)) {
-                skrivTekst(`Før retting (sendt tilbake ${formatKortDato(r.nullstilt)}):`, 7, font, MUTED, margin + 10);
-                nyLinje(9);
+                skrivLinjer([`Før retting (sendt tilbake ${formatKortDato(r.nullstilt)}):`], smal, font, MUTED, inn);
                 for (const e of r.utfall) {
                     const linje = `${e.aktor}: ${e.tekst}` + (e.kommentar ? ` - ${e.kommentar}` : '');
-                    for (const l of wrapTekst(linje, 7, font, contentW - 20)) {
-                        skrivTekst(l, 7, font, MUTED, margin + 20);
-                        nyLinje(9);
-                    }
+                    skrivLinjer(wrapTekst(linje, smal, font, contentW - 24), smal, font, MUTED, inn + 12);
                 }
             }
+            y -= 6;
         }
     }
 
@@ -255,14 +363,7 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
         if (!harSvar) continue;
 
         const sekNr = String(seksjon.Seksjon_nummer || seksjon.Nummer || '');
-
-        nyLinje(10);
-        page.drawRectangle({ x: margin, y: y - 2, width: contentW, height: 14, color: BLAA });
-        page.drawText(
-            flatLinje(seksjon.Seksjon_overskrift || seksjon.Overskrift || 'Seksjon ' + sekNr),
-            { x: margin + 5, y: y + 1, size: 9, font: fontBold, color: HVIT }
-        );
-        nyLinje(18);
+        overskrift(seksjon.Seksjon_overskrift || seksjon.Overskrift || 'Seksjon ' + sekNr, { stripe: true });
 
         let visningsTeller = 0;
         for (const felt of felter) {
@@ -277,25 +378,15 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
 
             const nokkel = `${sekNr}-${String(felt.Nummer).padStart(2, '0')}`;
             const spørsmål = felt.Tekst?.Verdi || tekstMap[nokkel] || 'Felt ' + visningsTeller;
-            const svarTekst = svar.join(', ');
+            const svarTekst = svar.join(SVARSKILLE[felt.Type] || ', ');
 
-            const spLinjer = wrapTekst(visningsTeller + '. ' + spørsmål, 7, fontBold, contentW / 2 - 5);
-            const svLinjer = wrapTekst(svarTekst, 7, font, contentW / 2 - 5);
-            const radHøyde = Math.max(spLinjer.length, svLinjer.length) * 9 + 4;
-
-            nyLinje(radHøyde);
-            page.drawRectangle({ x: margin, y: y - 2, width: contentW, height: radHøyde, color: rgb(0.97, 0.97, 0.97) });
-
-            let tempY = y + radHøyde - 10;
-            for (const l of spLinjer) {
-                page.drawText(flatLinje(l), { x: margin + 3, y: tempY, size: 7, font: fontBold, color: TEKST });
-                tempY -= 9;
-            }
-            tempY = y + radHøyde - 10;
-            for (const l of svLinjer) {
-                page.drawText(flatLinje(l), { x: margin + contentW / 2, y: tempY, size: 7, font, color: TEKST });
-                tempY -= 9;
-            }
+            const spLinjer = wrapTekst(visningsTeller + '. ' + spørsmål, LAYOUT.tekst, fontBold, contentW);
+            const svLinjer = wrapTekst(svarTekst, LAYOUT.tekst, font, contentW);
+            // Spørsmålet og første svarlinje holdes sammen på samme side.
+            sikrePlass((spLinjer.length + 1) * LAYOUT.tekst * LAYOUT.linjehoyde);
+            skrivLinjer(spLinjer, LAYOUT.tekst, fontBold, TEKST);
+            skrivLinjer(svLinjer, LAYOUT.tekst, font, TEKST);
+            y -= LAYOUT.felt;
         }
     }
 
@@ -310,18 +401,17 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
     // av kalleren før den kommer hit.
     const samtale = Array.isArray(skjema.Samtale) ? skjema.Samtale : [];
     if (samtale.length > 0) {
-        nyLinje(15);
-        skrivTekst('Samtale', 10, fontBold, BLAA);
-        nyLinje(14);
-        for (const i of samtale) {
-            const dato = formatKortDato(i.Dato);
-            skrivTekst(`${i.AvsenderNavn || i.Avsender || '-'} - ${dato}`, 6, font, MUTED);
-            nyLinje(9);
-            for (const l of wrapTekst(i.Tekst || '', 7, font, contentW - 10)) {
-                skrivTekst(l, 7, font, TEKST, margin + 5);
-                nyLinje(9);
-            }
-            nyLinje(3);
+        overskrift('Samtale');
+        skrivInnlegg(samtale);
+    }
+
+    function skrivInnlegg(innlegg) {
+        for (const i of innlegg) {
+            const dato = formatKortDato(i.Dato || i.Tidspunkt);
+            sikrePlass(LAYOUT.liten * LAYOUT.linjehoyde + LAYOUT.tekst * LAYOUT.linjehoyde);
+            skrivLinjer([`${i.AvsenderNavn || i.Avsender || '-'} - ${dato}`], LAYOUT.liten, fontBold, MUTED);
+            skrivLinjer(wrapTekst(i.Tekst || '', LAYOUT.tekst, font, contentW), LAYOUT.tekst, font, TEKST);
+            y -= LAYOUT.felt;
         }
     }
 
@@ -335,20 +425,8 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
         // følger grensesnittet, så en PDF og en skjerm sier det samme.
         for (const [tittel, innlegg] of [['Tidligere meldinger', ekstern], ['Intern dialog (kun saksbehandlere)', intern]]) {
             if (innlegg.length === 0) continue;
-            nyLinje(15);
-            skrivTekst(tittel, 10, fontBold, BLAA);
-            nyLinje(14);
-            for (const i of innlegg) {
-                const dato = formatKortDato(i.Dato || i.Tidspunkt);
-                skrivTekst(`${i.AvsenderNavn || i.Avsender || '-'} - ${dato}`, 6, font, MUTED);
-                nyLinje(9);
-                const linjer = wrapTekst(i.Tekst || '', 7, font, contentW - 10);
-                for (const l of linjer) {
-                    skrivTekst(l, 7, font, TEKST, margin + 5);
-                    nyLinje(9);
-                }
-                nyLinje(3);
-            }
+            overskrift(tittel);
+            skrivInnlegg(innlegg);
         }
     }
 
@@ -359,11 +437,11 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
             const ext = (v.name || '').split('.').pop().toLowerCase();
             const buffer = Buffer.from(v.data, 'base64');
 
-            page = doc.addPage(PageSizes.A4);
+            nySide();
             y = pageH / 2 + 20;
             const tittelBredde = fontBold.widthOfTextAtSize(`Vedlegg ${vi + 1}`, 28);
             page.drawText(`Vedlegg ${vi + 1}`, {
-                x: pageW / 2 - tittelBredde / 2, y, size: 28, font: fontBold, color: BLAA
+                x: pageW / 2 - tittelBredde / 2, y, size: 28, font: fontBold, color: MORKBLAA
             });
             y -= 30;
             const filnavnSafe = flatLinje(v.name);
@@ -375,10 +453,10 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
             if (['png', 'jpg', 'jpeg'].includes(ext)) {
                 try {
                     const img = ext === 'png' ? await doc.embedPng(buffer) : await doc.embedJpg(buffer);
-                    const dims = img.scaleToFit(contentW, pageH - 2 * margin - 30);
-                    page = doc.addPage(PageSizes.A4);
+                    const dims = img.scaleToFit(contentW, topp - bunn - 20);
+                    nySide();
                     page.drawImage(img, {
-                        x: margin, y: pageH - margin - dims.height - 20,
+                        x: margin, y: topp - dims.height - 10,
                         width: dims.width, height: dims.height
                     });
                 } catch (_) { /* ikke embed-bar */ }
@@ -388,28 +466,34 @@ async function genererOppsummeringPdf(skjema, vedleggData = [], skjematype = nul
                     const sider = await doc.copyPages(vedleggPdf, vedleggPdf.getPageIndices());
                     for (const s of sider) doc.addPage(s);
                 } catch (e) {
-                    page = doc.addPage(PageSizes.A4);
+                    nySide();
                     page.drawText(flatLinje('Kunne ikke embedde PDF-vedlegg: ' + (e.message || '')), {
-                        x: margin, y: pageH - margin - 20, size: 8, font, color: MUTED
+                        x: margin, y: topp - 20, size: 8, font, color: MUTED
                     });
                 }
             }
         }
     }
 
-    // === FOOTER ===
+    // === TOPP- OG BUNNTEKST ===
+    const opprettet = `OPPRETTET ${tidsstempel(naa)}`;
+    const id = bunnId(typeId, skjema.Skjema_id);
     const sider = doc.getPages();
     for (let i = 0; i < sider.length; i++) {
         const s = sider[i];
-        s.drawText(flatLinje(`Skjema-ID: ${skjema.Skjema_id || '-'}`), {
-            x: margin, y: 20, size: 6, font, color: MUTED
-        });
-        s.drawText(flatLinje(`Side ${i + 1} av ${sider.length}`), {
-            x: pageW - margin - 50, y: 20, size: 6, font, color: MUTED
+        if (egneSider.has(s)) {
+            const t = flatLinje(opprettet);
+            s.drawText(t, {
+                x: pageW - margin - fontBold.widthOfTextAtSize(t, 8), y: pageH - 38, size: 8, font: fontBold, color: AKSENT
+            });
+        }
+        const b = flatLinje(`${id} | Side ${i + 1}`);
+        s.drawText(b, {
+            x: pageW - margin - font.widthOfTextAtSize(b, 9), y: 30, size: 9, font, color: TEKST
         });
     }
 
     return Buffer.from(await doc.save());
 }
 
-module.exports = { genererOppsummeringPdf };
+module.exports = { genererOppsummeringPdf, tidsstempel, bunnId, personTekst };
