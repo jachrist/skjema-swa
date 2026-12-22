@@ -15,7 +15,7 @@ const vm = require('vm');
 
 const HTML = path.join(__dirname, '..', 'editor.html');
 const START = '// ==================== AUTOLAGRING OG UTKAST ====================';
-const SLUTT = '// ---- Lagre / Slett / Kopier ----';
+const SLUTT = '// ---- Lagre / Slett / Dupliser ----';
 
 let ok = 0, feil = 0;
 function sjekk(navn, faktisk, forventet) {

@@ -655,7 +655,7 @@ async function kjor() {
         sjekk('den kjøres etter lagringen', iPost > -1 && iDiag > iPost, true);
         sjekk('og lagringen venter ikke på den',
             /\n\s*kjorDiagnose\(\{ stille: true \}\);/.test(editor), true);
-        sjekk('knappen finnes', /sjekkOppsettet\(\)/.test(editor), true);
+        sjekk('menypunktet finnes', /gjor: 'sjekkOppsettet'/.test(editor), true);
     }
 
     // ---------- avhengighet mellom steg ----------

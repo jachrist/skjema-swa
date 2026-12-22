@@ -104,16 +104,109 @@
             min-width: 0; overflow-wrap: anywhere; font-size: 13px; color: var(--text-secondary); }
         .brukerinfo .upn { font-weight: 500; color: var(--text-primary); }
 
-        .knappelinje {
+        /* Verktøylinja (22.12.2026): én linje som følger med nedover siden.
+           Til venstre «☰ Meny», som åpner skuffen med alle verktøyene. Til
+           høyre det man trenger hele tiden: Vis alle, Skjul alle og Lagre
+           med lagringsstatus.
+
+           Den erstatter både knappelinja og den flytende Vis alle /
+           Skjul alle-stripa, som var to striper som kjempet om plassen.
+
+           De negative margene drar båndet ut til containerens kant (28px
+           padding), så innhold ikke titter fram langs sidene når det glir
+           under. Bakgrunnen er containerens egen, med samme blur. */
+        .verktoylinje {
+            position: sticky;
+            top: 0;
+            /* Over panelene, under skuffen (900) og modalene (1000, 9999). */
+            z-index: 20;
             display: flex;
+            align-items: center;
             gap: 10px;
-            flex-wrap: wrap;
-            margin: 16px 0;
-            padding: 12px 16px;
-            background: var(--bg-section);
-            border-radius: var(--radius-md);
-            border: 1px solid var(--border-color);
+            margin: 12px -28px 14px;
+            padding: 10px 28px;
+            background: var(--bg-container);
+            backdrop-filter: blur(20px);
+            border-top: 1px solid var(--border-color);
+            border-bottom: 1px solid var(--border-color);
         }
+        /* «Gå til» skal ikke legge panelets overskrift under linja. */
+        .panel[data-panel-id] { scroll-margin-top: 72px; }
+        .verktoylinje .meny-knapp { position: relative; }
+        .meny-merke {
+            position: absolute; top: -6px; right: -6px;
+            min-width: 18px; height: 18px; padding: 0 5px;
+            border-radius: 9px; background: var(--warning); color: white;
+            font-size: 11px; line-height: 18px; text-align: center;
+        }
+        .meny-merke.feil { background: var(--danger); }
+        .verktoylinje .linje-navn {
+            flex: 1; min-width: 0; font-weight: 600; font-size: 14px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .verktoylinje .linje-hoyre { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+        .verktoylinje .knapp { white-space: nowrap; }
+        .verktoylinje .knapp.mini { padding: 6px 10px; font-size: 12px; }
+        .verktoylinje .skillestrek { width: 1px; height: 24px; background: var(--border-color); margin: 0 2px; }
+        .verktoylinje .lagre-status { max-width: 220px; text-align: right; line-height: 1.25; }
+        @media (max-width: 640px) {
+            .verktoylinje { gap: 6px; }
+            .verktoylinje .linje-navn, .verktoylinje .skillestrek, .verktoylinje .vt { display: none; }
+            .verktoylinje .knapp { padding: 8px 10px; }
+            .verktoylinje .lagre-status { max-width: 80px; font-size: 11px; }
+        }
+
+        /* Skuffen med verktøyene. Fast plassert, så den ikke ruller med
+           siden. Lukket er den `visibility: hidden`, så knappene i den ikke
+           kan nås med Tab. */
+        .skuff-bakgrunn {
+            position: fixed; inset: 0; background: rgba(0, 0, 0, 0.32);
+            opacity: 0; visibility: hidden; transition: opacity .18s, visibility .18s;
+            z-index: 900;
+        }
+        .skuff {
+            position: fixed; top: 0; bottom: 0; left: 0;
+            width: min(320px, 86vw);
+            display: flex; flex-direction: column;
+            background: var(--bg-input);
+            box-shadow: 8px 0 30px rgba(0, 0, 0, 0.15);
+            transform: translateX(-102%); visibility: hidden;
+            transition: transform .2s ease, visibility .2s;
+            z-index: 901;
+        }
+        body.skuff-apen .skuff-bakgrunn { opacity: 1; visibility: visible; }
+        body.skuff-apen .skuff { transform: none; visibility: visible; }
+        .skuff-topp {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 16px; border-bottom: 1px solid var(--border-color);
+        }
+        .skuff-topp b { font-size: 15px; }
+        .skuff-lukk {
+            width: 40px; height: 40px; border: 0; border-radius: var(--radius-sm);
+            background: transparent; color: var(--text-primary); font-size: 22px; cursor: pointer;
+        }
+        .skuff-lukk:hover { background: var(--accent-light); }
+        .skuff-innhold { overflow-y: auto; padding: 8px 8px 16px; flex: 1; }
+        .skuff-gruppe { padding: 10px 8px 4px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+        .skuff-punkt {
+            display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px;
+            padding: 8px 10px; border: 0; border-radius: var(--radius-sm);
+            background: transparent; color: var(--text-primary);
+            font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer;
+        }
+        .skuff-punkt:hover { background: var(--accent-light); }
+        .skuff-punkt:focus-visible, .skuff-lukk:focus-visible { outline: 3px solid var(--accent); outline-offset: -2px; }
+        .skuff-punkt .ikon { width: 22px; text-align: center; flex: none; }
+        .skuff-punkt small { display: block; font-size: 12px; color: var(--text-secondary); }
+        .skuff-punkt .punkt-merke {
+            margin-left: auto; flex: none; font-size: 11px; font-weight: 600; white-space: nowrap;
+            color: var(--warning); border: 1px solid var(--warning); border-radius: 10px; padding: 1px 7px;
+        }
+        .skuff-punkt .punkt-merke.feil { color: var(--danger); border-color: var(--danger); }
+        .skuff-punkt.fare { color: var(--danger); }
+        .skuff-punkt.fare:hover { background: var(--danger-light); }
+        .skuff-skille { border: 0; border-top: 1px solid var(--border-color); margin: 8px 6px; }
+        @media (prefers-reduced-motion: reduce) { .skuff, .skuff-bakgrunn { transition: none; } }
 
         .panel {
             padding: 18px 20px;
@@ -158,35 +251,10 @@
         }
         .kollaps-verktoy .knapp.mini { padding: 4px 10px; font-size: 12px; }
 
-        /* Vis alle / Skjul alle følger med nedover siden.
-           Skjemaeditoren er lang — tjue seksjoner med felter er vanlig — og
-           behovet for å kollapse alt oppstår nettopp når man har blad langt
-           ned. Måtte man tilbake til toppen for å nå knappen, var den ikke
-           der da den trengtes.
-
-           Bare den øverste linja flyter. Den inne i Seksjoner-panelet har
-           samme klasse, og uten `flytende` ville vi fått to striper som
-           kjempet om samme plass på skjermen.
-
-           De negative margene drar båndet ut til containerens kant (28px
-           padding), så innhold ikke titter fram langs sidene når det glir
-           under. Bakgrunnen er containerens egen, med samme blur — stripa
-           skal se ut som en del av flaten, ikke som et nytt panel. */
-        .kollaps-verktoy.flytende {
-            position: sticky;
-            top: 0;
-            /* Over panelene, godt under modalene (1000) og AI-importen (9999). */
-            z-index: 20;
-            margin: 0 -28px 10px;
-            padding: 8px 28px;
-            background: var(--bg-container);
-            backdrop-filter: blur(20px);
-            border-bottom: 1px solid var(--border-color);
-        }
 
         /* Sticky krever at ingen forelder klipper. Står det her som en
-           påminnelse: setter noen overflow på .container, slutter stripa å
-           feste seg — uten feilmelding noe sted. */
+           påminnelse: setter noen overflow på .container, slutter
+           verktøylinja å feste seg — uten feilmelding noe sted. */
         .container { overflow: visible; }
 
         .seksjon.kollapset .seksjon-innhold { display: none !important; }
@@ -655,6 +723,15 @@
 
     <div class="status-toast" id="toast"></div>
 
+    <div class="skuff-bakgrunn" id="skuff-bakgrunn"></div>
+    <aside class="skuff" id="skuff" role="dialog" aria-modal="true" aria-labelledby="skuff-tittel">
+        <div class="skuff-topp">
+            <b id="skuff-tittel">Verktøy</b>
+            <button class="skuff-lukk" id="skuff-lukk" aria-label="Lukk menyen">×</button>
+        </div>
+        <div class="skuff-innhold" id="skuff-innhold"></div>
+    </aside>
+
     <div class="modal-bakteppe" id="slettModal">
         <div class="modal">
             <h3>Slett skjematype?</h3>
@@ -934,8 +1011,7 @@
                 </div>
             `;
             el.querySelector('button').addEventListener('click', () => el.remove());
-            const innhold = document.getElementById('innhold');
-            innhold.insertBefore(el, innhold.firstChild);
+            settInnOverst(el);
         }
 
         function visFeil(tekst) {
@@ -947,29 +1023,21 @@
             const innhold = document.getElementById('innhold');
             innhold.className = '';
 
-            const kanSlett = !!eksisterendeId;
-            const knappeLinje = `
-                <div class="knappelinje">
-                    <button class="knapp primær" onclick="lagre()">💾 Lagre</button>
-                    <span id="lagre-status" class="lagre-status"></span>
-                    <button class="knapp sekundær" onclick="visForhandsvisning()" title="Åpne skjemaet i ny fane med gjeldende (ulagrede) endringer">👁 Vis skjema</button>
-                    <button class="knapp sekundær" onclick="visLogikkart()" title="Vilkårene på seksjoner, felt og behandlingssteg som et tre — med ulagrede endringer">🗺 Logikkart</button>
-                    ${eksisterendeId ? `<a class="knapp sekundær" href="/index.html?skjematype_id=${encodeURIComponent(eksisterendeId)}&fra=editor" target="_blank">🧪 Test utfylling (lagret)</a>` : ''}
-                    ${eksisterendeId ? `<button class="knapp sekundær" onclick="sjekkOppsettet()" title="Finner roller uten medlemmer, oppsett som ikke brukes og referanser til felter som ikke finnes">🩺 Sjekk oppsettet</button>` : ''}
-                    ${eksisterendeId ? `<button class="knapp sekundær" onclick="kopier()">📋 Kopier</button>` : ''}
-                    ${meg?.erAdmin ? `<button class="knapp sekundær" onclick="apneAiImportModal()" title="Last opp bilde eller PDF av papirskjema — AI genererer definisjonen">🤖 Importer med AI…</button>` : ''}
-                    ${kanSlett ? `<button class="knapp danger" style="margin-left: auto;" onclick="aapneSlettModal()">🗑 Slett</button>` : ''}
+            const verktoylinje = `
+                <div class="verktoylinje" id="verktoylinje">
+                    <button class="knapp sekundær meny-knapp" id="meny-knapp" aria-haspopup="dialog" aria-controls="skuff" aria-expanded="false" aria-label="Meny" onclick="apneSkuff()">☰<span class="vt"> Meny</span><span class="meny-merke" id="meny-merke" hidden></span></button>
+                    <span class="linje-navn" id="linje-navn"></span>
+                    <span class="linje-hoyre">
+                        <button class="knapp mini sekundær" onclick="ekspanderAlt()" title="Vis alle avsnitt og seksjoner" aria-label="Vis alle">▸<span class="vt"> Vis alle</span></button>
+                        <button class="knapp mini sekundær" onclick="kollapsAlt()" title="Skjul alle avsnitt og seksjoner" aria-label="Skjul alle">▾<span class="vt"> Skjul alle</span></button>
+                        <span class="skillestrek"></span>
+                        <span id="lagre-status" class="lagre-status" aria-live="polite"></span>
+                        <button class="knapp primær" onclick="lagre()" title="Lagre (Ctrl+S)">💾 Lagre</button>
+                    </span>
                 </div>
             `;
 
-            const kollapsVerktoy = `
-                <div class="kollaps-verktoy flytende">
-                    <button class="knapp mini sekundær" onclick="ekspanderAlt()" title="Vis alle avsnitt og seksjoner">▸ Vis alle</button>
-                    <button class="knapp mini sekundær" onclick="kollapsAlt()" title="Skjul alle avsnitt og seksjoner">▾ Skjul alle</button>
-                </div>
-            `;
-
-            innhold.innerHTML = knappeLinje + kollapsVerktoy + `
+            innhold.innerHTML = verktoylinje + `
                 <div class="panel" data-panel-id="grunnleggende">
                     <h2 onclick="togglePanel('grunnleggende')"><span class="kollaps-pil">▼</span>Grunnleggende <small style="font-weight: 400; text-transform: none;">— navn, fase og forklaringen utfylleren møter</small></h2>
                     <div class="rad">
@@ -1220,7 +1288,144 @@
             oppdaterSPOppsummering();
             appliserKollapsState();
             fyllGevinstoppfolging();
+            byggSkuff();
+            oppdaterMenyMerke();
             oppdaterLagreStatus();
+        }
+
+        // ==================== VERKTØYLINJA OG SKUFFEN ====================
+        //
+        // Skuffen holder alle verktøyene som før sto i knappelinja. Hvem som
+        // ser hva er uendret: Test utfylling, Sjekk oppsettet, Dupliser og
+        // Slett bare for en lagret skjematype, Importer med AI bare for admin.
+
+        /** Verktøyene i skuffen, gruppert. Et punkt som er `false`, vises ikke. */
+        function verktoy() {
+            const lagret = !!eksisterendeId;
+            return [
+                ['Se og prøve', [
+                    { ikon: '👁', tekst: 'Vis skjema', under: 'Med ulagrede endringer, i ny fane', gjor: 'visForhandsvisning' },
+                    { ikon: '🗺', tekst: 'Logikkart', under: 'Vilkårene som et tre, med ulagrede endringer', gjor: 'visLogikkart' },
+                    lagret && { ikon: '🧪', tekst: 'Test utfylling (lagret)', under: 'Fyll ut den lagrede versjonen, i ny fane',
+                        href: `/index.html?skjematype_id=${encodeURIComponent(eksisterendeId)}&fra=editor` }
+                ]],
+                ['Kontroll', [
+                    lagret && { ikon: '🩺', tekst: 'Sjekk oppsettet', under: 'Roller uten medlemmer, oppsett som ikke brukes, referanser som ikke finnes', gjor: 'sjekkOppsettet', merke: true }
+                ]],
+                ['Skjematypen', [
+                    lagret && { ikon: '📋', tekst: 'Dupliser', under: 'Ny skjematype med samme innhold', gjor: 'kopier' },
+                    meg?.erAdmin && { ikon: '🤖', tekst: 'Importer med AI…', under: 'Fra bilde eller PDF av et papirskjema', gjor: 'apneAiImportModal' }
+                ]]
+            ].map(([gruppe, punkter]) => [gruppe, punkter.filter(Boolean)]).filter(([, p]) => p.length > 0);
+        }
+
+        /** «Gå til»: panelene slik de står på siden, med overskriftens tekst. */
+        function panelerForGaaTil() {
+            return [...document.querySelectorAll('#innhold .panel[data-panel-id] > h2')].map(h => {
+                const kopi = h.cloneNode(true);
+                kopi.querySelectorAll('small, .kollaps-pil').forEach(e => e.remove());
+                return { id: h.parentElement.dataset.panelId, tekst: kopi.textContent.trim() };
+            }).filter(p => p.tekst);
+        }
+
+        function byggSkuff() {
+            const punkt = (p) => {
+                const innhold = `<span class="ikon">${p.ikon}</span><span>${escapeHtml(p.tekst)}${p.under ? `<small>${escapeHtml(p.under)}</small>` : ''}</span>`
+                    + (p.merke ? '<span class="punkt-merke" id="punkt-merke" hidden></span>' : '');
+                return p.href
+                    ? `<a class="skuff-punkt" href="${escapeHtml(p.href)}" target="_blank" data-lukk>${innhold}</a>`
+                    : `<button class="skuff-punkt" data-gjor="${escapeHtml(p.gjor)}">${innhold}</button>`;
+            };
+            const grupper = verktoy().map(([g, punkter]) =>
+                `<div class="skuff-gruppe">${escapeHtml(g)}</div>${punkter.map(punkt).join('')}`);
+            const paneler = panelerForGaaTil();
+            if (paneler.length) {
+                grupper.push(`<div class="skuff-gruppe">Gå til</div>` + paneler.map(p =>
+                    `<button class="skuff-punkt" data-gaa="${escapeHtml(p.id)}"><span class="ikon">↳</span><span>${escapeHtml(p.tekst)}</span></button>`).join(''));
+            }
+            if (eksisterendeId) {
+                grupper.push(`<hr class="skuff-skille"><button class="skuff-punkt fare" data-gjor="aapneSlettModal"><span class="ikon">🗑</span><span>Slett skjematypen<small>Spør om bekreftelse først</small></span></button>`);
+            }
+            document.getElementById('skuff-innhold').innerHTML = grupper.join('');
+        }
+
+        let skuffFokus = null;
+        const skuffKnapper = () => [...document.querySelectorAll('#skuff button, #skuff a')];
+        window.apneSkuff = () => {
+            skuffFokus = document.activeElement;
+            document.body.classList.add('skuff-apen');
+            document.getElementById('meny-knapp')?.setAttribute('aria-expanded', 'true');
+            // Etter overgangen: et element med visibility: hidden kan ikke få fokus.
+            setTimeout(() => skuffKnapper()[1]?.focus(), 50);
+        };
+        function lukkSkuff({ gjenopprettFokus = true } = {}) {
+            if (!document.body.classList.contains('skuff-apen')) return;
+            document.body.classList.remove('skuff-apen');
+            document.getElementById('meny-knapp')?.setAttribute('aria-expanded', 'false');
+            if (gjenopprettFokus) (skuffFokus || document.getElementById('meny-knapp'))?.focus?.();
+        }
+        document.getElementById('skuff-lukk').addEventListener('click', () => lukkSkuff());
+        document.getElementById('skuff-bakgrunn').addEventListener('click', () => lukkSkuff());
+        document.getElementById('skuff').addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { e.preventDefault(); lukkSkuff(); return; }
+            if (e.key !== 'Tab') return;
+            const k = skuffKnapper(), forst = k[0], sist = k[k.length - 1];
+            if (e.shiftKey && document.activeElement === forst) { e.preventDefault(); sist.focus(); }
+            else if (!e.shiftKey && document.activeElement === sist) { e.preventDefault(); forst.focus(); }
+        });
+        document.getElementById('skuff-innhold').addEventListener('click', (e) => {
+            const el = e.target.closest('.skuff-punkt');
+            if (!el) return;
+            if (el.dataset.gaa) {
+                const panel = document.querySelector(`.panel[data-panel-id="${CSS.escape(el.dataset.gaa)}"]`);
+                lukkSkuff({ gjenopprettFokus: false });
+                if (panel?.classList.contains('kollapset')) togglePanel(el.dataset.gaa);
+                panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                return;
+            }
+            // Lukk først: verktøyet kan åpne en modal, og den skal få fokus.
+            lukkSkuff({ gjenopprettFokus: false });
+            if (el.dataset.gjor) window[el.dataset.gjor]?.();
+        });
+
+        // Ctrl+S / ⌘S lagrer, også når fokus står i et felt.
+        document.addEventListener('keydown', (e) => {
+            if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+                e.preventDefault();
+                if (data) window.lagre();
+            }
+        });
+
+        /**
+         * Siste «Sjekk oppsettet» som merke på menyknappen og i skuffen.
+         * Diagnosen bor nå i skuffen, og et funn skal ikke forsvinne inn der.
+         * «Kan ikke sjekkes» (info) gir ikke merke.
+         */
+        let sisteDiagnose = null;
+        function oppdaterMenyMerke() {
+            const s = sisteDiagnose || {};
+            const antall = (s.feil || 0) + (s.advarsel || 0);
+            const tekst = [s.feil ? `${s.feil} feil` : '', s.advarsel ? antallAdvarsler(s.advarsel) : '']
+                .filter(Boolean).join(', ');
+            for (const [id, verdi] of [['meny-merke', String(antall)], ['punkt-merke', tekst]]) {
+                const el = document.getElementById(id);
+                if (!el) continue;
+                el.hidden = antall === 0;
+                el.textContent = verdi;
+                el.classList.toggle('feil', (s.feil || 0) > 0);
+            }
+            const knapp = document.getElementById('meny-knapp');
+            if (knapp) knapp.title = antall ? `Meny — siste sjekk av oppsettet: ${tekst}` : 'Meny';
+        }
+
+        /** «1 advarsel», «2 advarsler». Brukes av diagnoseboksen og menymerket. */
+        function antallAdvarsler(n) { return `${n} ${n === 1 ? 'advarsel' : 'advarsler'}`; }
+
+        /** Varsler settes inn rett under verktøylinja, ikke over den. */
+        function settInnOverst(el) {
+            const innhold = document.getElementById('innhold');
+            const linje = document.getElementById('verktoylinje');
+            innhold.insertBefore(el, linje ? linje.nextSibling : innhold.firstChild);
         }
 
         function rendrerTilgang() {
@@ -1868,8 +2073,7 @@
                 </div>
             `;
             el.querySelector('button').addEventListener('click', () => el.remove());
-            const innhold = document.getElementById('innhold');
-            innhold.insertBefore(el, innhold.firstChild);
+            settInnOverst(el);
             el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
@@ -1901,6 +2105,8 @@
             document.getElementById('diagnose-boks')?.remove();
             const funn = res?.funn || [];
             const s = res?.sammendrag || {};
+            sisteDiagnose = s;
+            oppdaterMenyMerke();
 
             // Ingenting å si, og ingen som spurte: ikke ta plass.
             if (funn.length === 0 && stille) return;
@@ -1910,7 +2116,7 @@
             el.className = 'diagnose';
             const tall = [
                 s.feil ? `${s.feil} feil` : '',
-                s.advarsel ? `${s.advarsel} advarsel${s.advarsel === 1 ? '' : 'er'}` : '',
+                s.advarsel ? antallAdvarsler(s.advarsel) : '',
                 s.info ? `${s.info} kan ikke sjekkes` : ''
             ].filter(Boolean).join(' · ');
 
@@ -1937,8 +2143,7 @@
                     </div>`).join('')}</div>`}
             `;
             el.querySelector('button').addEventListener('click', () => el.remove());
-            const innhold = document.getElementById('innhold');
-            innhold.insertBefore(el, innhold.firstChild);
+            settInnOverst(el);
             if (!stille) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
@@ -4380,6 +4585,8 @@
          */
         function oppdaterLagreStatus() {
             if (!data) return;
+            const navn = document.getElementById('linje-navn');
+            if (navn) navn.textContent = data.Skjema_navn?.trim() || 'Ny skjematype';
             // rendrer() kaller hit også før vakten er startet. Uten dette ville
             // editoren blinket rødt «Ulagrede endringer» ved hver åpning.
             if (sistLagretSerialisert === null) return;
@@ -4512,7 +4719,7 @@
             return svar ? 'ja' : 'avbryt';
         }
 
-        // ---- Lagre / Slett / Kopier ----
+        // ---- Lagre / Slett / Dupliser ----
         window.lagre = async () => {
             if (!data.Skjema_navn?.trim()) {
                 toast('Skjema-navn er påkrevd', 'feil');
@@ -4553,7 +4760,7 @@
                     const nyUrl = `/editor.html?skjematype_id=${encodeURIComponent(svar.Skjematype_id)}`;
                     window.history.replaceState({}, '', nyUrl);
                     forlatUtenAdvarsel();
-                    // Re-rendrer med knappelinje som viser Test/Kopier/Slett
+                    // Re-rendrer, så skuffen får Test utfylling, Dupliser og Slett
                     location.reload();
                 }
             } catch (e) {

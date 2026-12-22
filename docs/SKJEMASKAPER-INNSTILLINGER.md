@@ -14,18 +14,24 @@ trenger dem ikke.
 
 ---
 
-## 0. Knapperaden øverst
+## 0. Verktøylinja øverst
 
-| Knapp | Gjør |
+Verktøylinja følger med når du blar (fra 22.12.2026). Til høyre står **Vis
+alle / Skjul alle** og **💾 Lagre** med tidspunktet for siste lagring;
+**Ctrl+S** (⌘S på Mac) lagrer også. Resten ligger i **☰ Meny** til venstre,
+som åpner en skuff. Har siste «Sjekk oppsettet» funn, viser menyknappen
+antallet. Skuffen har også **Gå til**, som hopper til et panel.
+
+| Verktøy | Gjør |
 |---|---|
 | 💾 Lagre | Lagrer skjematypen. Ulagrede endringer holdes som utkast i nettleseren, og tilbys gjenopprettet neste gang editoren åpnes |
 | 👁 Vis skjema | Åpner skjemaet i ny fane med endringene som ikke er lagret ennå |
 | 🧪 Test utfylling | Åpner den **lagrede** versjonen for utfylling |
 | 🗺 Logikkart | Viser vilkårene som et tre i ny fane, med ulagrede endringer: felt som vises på vilkår om ett felt i samme seksjon henger under det feltet, andre vilkår står som merkelapp, og steg henger under steget de venter på. «Vis bare logikken» skjuler felt uten vilkår. Kan skrives ut eller lastes ned som HTML |
 | 🩺 Sjekk oppsettet | Diagnose: roller uten medlemmer, oppsett som ikke brukes, referanser til felt som ikke finnes, frister uten gyldig valg osv. Tre grader: feil, advarsel, info |
-| 📋 Kopier | Ny skjematype med samme innhold, i fase Utvikling, med «(kopi)» bak navnet |
+| 📋 Dupliser | Ny skjematype med samme innhold, i fase Utvikling, med «(kopi)» bak navnet |
 | 🤖 Importer med AI | (Bare admin) Last opp bilde eller PDF av et papirskjema, og få en definisjon foreslått |
-| 🗑 Slett | Sletter skjematypen |
+| 🗑 Slett | Sletter skjematypen. Står nederst i menyen, og spør først |
 
 Editoren advarer når en endring flytter feltnumre på en skjematype som alt har
 innsendte skjemaer, og viser et banner når en feltreferanse i en melding peker
