@@ -30,7 +30,7 @@
  */
 const { finnFeltViaRef, finnFeltViaId } = require('./placeholder');
 const feltperson = require('./feltperson');
-const { lederFor, LEDERE } = require('./innsenders-leder');
+const { lederFor, LEDERE, harAndreBehandlere } = require('./innsenders-leder');
 const { harAvhengighet, fristFor, finnBeslutningsvalg, erOmpussValg, stegSomVentesPaa } = require('./behandling');
 const { samleRefererteFelter, stegnummerFraRef, migrerTilDNF, IDAG_REF } = require('./vilkar');
 const { erUtsendingssteg, utsendingsvalg } = require('./utsending-steg');
@@ -389,6 +389,75 @@ function sjekkInnsenderdata(def, funn) {
             });
         }
     }
+}
+
+/** Datakildene som leses fra HR-kopien (`_hentAnsatte`/`_hentEnheter` i oppslag.js). */
+const HR_DATAKILDER = new Set(['Ansatte', 'Enheter']);
+
+/** Er HR-kopien tom i dette miljøet? Ingen ansatte er tom. */
+async function standardHrErTom() {
+    return (await require('./hr-storage').hentAnsatte()).length === 0;
+}
+
+/**
+ * Bruker skjematypen HR, og er HR-kopien tom? (22.12.2026)
+ *
+ * Uten `MASTERDATA_ACCOUNT_NAME` kopieres ingen ansatte, og tabellene står
+ * tomme — slik prod er til HR-overføringen fra FHSMasterdata er på plass.
+ * Da virker koden, men svarene er tomme, og det verste er stille:
+ * innsenderens leder finnes aldri, og et lederssteg uten andre behandlere
+ * avslutter HVER sak som «Ikke behandlet» (innsenders-leder.js).
+ *
+ * HR-kopien slås bare opp når skjematypen bruker HR. Feiler oppslaget, sier
+ * diagnosen det (info) i stedet for å late som HR er i orden.
+ */
+async function sjekkHrTom(def, funn, hrErTom) {
+    const bruk = [];
+    const steg = Array.isArray(def?.Behandling) ? def.Behandling : [];
+    steg.forEach((s, i) => {
+        if (erUtsendingssteg(s) || !lederFor(s)) return;
+        const alene = !harAndreBehandlere(s) && s?.InnsenderBehandler !== true;
+        bruk.push({
+            alvor: alene ? 'feil' : 'advarsel', kode: 'hr.tom-leder', sted: stedFor(s, s?.Steg ?? (i + 1), ''),
+            melding: 'HR-kopien er tom i dette miljøet, så innsenderens leder finnes ikke. '
+                + (alene
+                    ? 'Lederen er eneste behandler: hver sak avsluttes som «Ikke behandlet» når steget blir aktivt.'
+                    : 'Steget går bare til de andre behandlerne.')
+        });
+    });
+    const { OPPLYSNINGER, innsenderfelter } = require('./innsenderdata');
+    for (const { seksjon, felt } of innsenderfelter(def)) {
+        if (OPPLYSNINGER[felt.Opplysning]?.kilde !== 'HR') continue;
+        bruk.push({
+            alvor: 'advarsel', kode: 'hr.tom-innsenderdata',
+            sted: `Seksjon ${seksjon.Seksjon_nummer} · felt ${String(felt.Nummer).padStart(2, '0')}`,
+            melding: 'HR-kopien er tom i dette miljøet, så feltet blir tomt for alle.'
+        });
+    }
+    const { parseFasteData } = require('./faste-data');
+    for (const seksjon of (def?.Seksjoner || [])) {
+        for (const felt of (seksjon.Felter || [])) {
+            const kilde = parseFasteData(felt?.FasteData)?.Datakilde;
+            if (!HR_DATAKILDER.has(kilde)) continue;
+            bruk.push({
+                alvor: 'advarsel', kode: 'hr.tom-datakilde',
+                sted: `Seksjon ${seksjon.Seksjon_nummer} · felt ${String(felt.Nummer).padStart(2, '0')}`,
+                melding: `HR-kopien er tom i dette miljøet, så datakilden «${kilde}» gir ingen valg.`
+            });
+        }
+    }
+    if (bruk.length === 0) return;
+    let tom;
+    try {
+        tom = await hrErTom();
+    } catch (e) {
+        funn.push({
+            alvor: 'info', kode: 'hr.ukjent', sted: 'Skjematypen',
+            melding: `Skjematypen bruker HR, men HR-kopien kunne ikke sjekkes: ${e.message}`
+        });
+        return;
+    }
+    if (tom) funn.push(...bruk);
 }
 
 /**
@@ -1063,7 +1132,8 @@ function beskrivReferanse(ref) {
  */
 async function diagnoser(def, {
     antallInnehavere = standardAntallInnehavere,
-    hentSkjematype = (id) => require('./skjema-storage').hentSkjematype(id)
+    hentSkjematype = (id) => require('./skjema-storage').hentSkjematype(id),
+    hrErTom = standardHrErTom
 } = {}) {
     const funn = [];
     const seksjoner = def?.Seksjoner || [];
@@ -1071,6 +1141,7 @@ async function diagnoser(def, {
     sjekkSPListe(def, funn);
     sjekkInnsenderdata(def, funn);
     sjekkRolleeierIkkeBrukt(def, funn);
+    await sjekkHrTom(def, funn, hrErTom);
 
     const steg = Array.isArray(def?.Behandling) ? def.Behandling : [];
     const alleStegNumre = new Set(steg.map((s, i) => Number(s?.Steg ?? (i + 1))));
