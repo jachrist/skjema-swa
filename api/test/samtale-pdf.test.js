@@ -62,7 +62,7 @@ const generator = les('lib/pdf-generator.js');
     sjekk('generatoren leser skjema.Samtale',
         /Array\.isArray\(skjema\.Samtale\)/.test(generator), true);
     sjekk('og gir seksjonen en overskrift',
-        /skrivTekst\('Samtale'/.test(generator), true);
+        /overskrift\('Samtale'/.test(generator), true);
 
     // Avsender, dato og tekst — uten dem er utskriften en vegg av tekst der
     // ingen kan se hvem som sa hva.
@@ -77,7 +77,7 @@ const generator = les('lib/pdf-generator.js');
     const blokk = generator.slice(start, slutt);
 
     sjekk('avsenderen skrives ut', /AvsenderNavn \|\| i\.Avsender/.test(blokk), true);
-    sjekk('datoen skrives ut', /formatKortDato\(i\.Dato\)/.test(blokk), true);
+    sjekk('datoen skrives ut', /formatKortDato\(i\.Dato\b/.test(blokk), true);
     sjekk('teksten brytes over linjer', /wrapTekst\(i\.Tekst/.test(blokk), true);
 
     // Ingen filtrering her — og det skal det ikke være. Samtalen har ingen
