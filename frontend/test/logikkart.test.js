@@ -125,7 +125,7 @@ async function kjor() {
     const editor = fs.readFileSync(path.join(rot, 'frontend', 'editor.html'), 'utf8');
     const side = fs.readFileSync(path.join(rot, 'frontend', 'logikkart.html'), 'utf8');
     const lagrer = /localStorage\.setItem\('([^']+)', JSON\.stringify\(data\)\);\s*localStorage\.setItem\('[^']+-tid'[\s\S]{0,80}?window\.open\('\/logikkart\.html'/.exec(editor);
-    sjekk('editoren har knappen', /onclick="visLogikkart\(\)"/.test(editor), true);
+    sjekk('editoren har menypunktet', /gjor: 'visLogikkart'/.test(editor), true);
     sjekk('siden leser nøkkelen editoren skriver', !!lagrer && side.includes(`localStorage.getItem('${lagrer[1]}')`), true);
     for (const f of ['staticwebapp.config.dev.json', 'staticwebapp.config.prod.json']) {
         const ruter = JSON.parse(fs.readFileSync(path.join(rot, f), 'utf8')).routes || [];
